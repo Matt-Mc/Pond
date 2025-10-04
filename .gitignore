@@ -24,6 +24,10 @@ expo-env.d.ts
 # Metro
 .metro-health-check*
 
+#AI
+.claude/
+CLAUDE.md
+
 # debug
 npm-debug.*
 yarn-debug.*
