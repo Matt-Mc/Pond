@@ -1,0 +1,329 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Platform, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../lib/AuthContext';
+import { supabase } from '../lib/supabase';
+import { Post, Profile } from '../types/database';
+import ImageGallery from '../components/ImageGallery';
+
+interface UserProfileScreenProps {
+  userId: string;
+  onBack: () => void;
+}
+
+export default function UserProfileScreen({ userId, onBack }: UserProfileScreenProps) {
+  const { user } = useAuth();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [friendshipStatus, setFriendshipStatus] = useState<'none' | 'pending_sent' | 'pending_received' | 'accepted'>('none');
+  const [friendsCount, setFriendsCount] = useState(0);
+
+  useEffect(() => {
+    fetchUserProfile();
+    fetchUserPosts();
+    checkFriendshipStatus();
+    fetchFriendsCount();
+  }, [userId]);
+
+  const fetchUserProfile = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
+      setProfile(data);
+    } catch (error: any) {
+      console.error('Error fetching user profile:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to load profile: ' + error.message);
+      } else {
+        Alert.alert('Error', 'Failed to load profile: ' + error.message);
+      }
+    }
+  };
+
+  const fetchUserPosts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('posts')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        throw error;
+      }
+
+      setPosts(data || []);
+    } catch (error: any) {
+      console.error('Error fetching user posts:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to load posts: ' + error.message);
+      } else {
+        Alert.alert('Error', 'Failed to load posts: ' + error.message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const checkFriendshipStatus = async () => {
+    if (!user) return;
+
+    try {
+      // Order user IDs so smaller ID is always first
+      const [smallerId, largerId] = [user.id, userId].sort();
+
+      const { data, error } = await supabase
+        .from('friendships')
+        .select('status, requester_id')
+        .eq('user_id_1', smallerId)
+        .eq('user_id_2', largerId)
+        .maybeSingle();
+
+      if (error && error.code !== 'PGRST116') {
+        throw error;
+      }
+
+      if (!data) {
+        setFriendshipStatus('none');
+      } else if (data.status === 'accepted') {
+        setFriendshipStatus('accepted');
+      } else if (data.requester_id === user.id) {
+        setFriendshipStatus('pending_sent');
+      } else {
+        setFriendshipStatus('pending_received');
+      }
+    } catch (error: any) {
+      console.error('Error checking friendship status:', error);
+    }
+  };
+
+  const fetchFriendsCount = async () => {
+    try {
+      // Count accepted friendships where this user is involved
+      const { count, error } = await supabase
+        .from('friendships')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'accepted')
+        .or(`user_id_1.eq.${userId},user_id_2.eq.${userId}`);
+
+      if (error) throw error;
+
+      setFriendsCount(count || 0);
+    } catch (error: any) {
+      console.error('Error fetching friends count:', error);
+    }
+  };
+
+  const handleFriendAction = async () => {
+    if (!user) return;
+
+    try {
+      // Order user IDs so smaller ID is always first
+      const [smallerId, largerId] = [user.id, userId].sort();
+
+      if (friendshipStatus === 'none') {
+        // Send friend request
+        const { error } = await supabase
+          .from('friendships')
+          .insert({
+            user_id_1: smallerId,
+            user_id_2: largerId,
+            status: 'pending',
+            requester_id: user.id,
+          });
+
+        if (error) throw error;
+
+        setFriendshipStatus('pending_sent');
+      } else if (friendshipStatus === 'pending_sent') {
+        // Cancel friend request
+        const { error } = await supabase
+          .from('friendships')
+          .delete()
+          .eq('user_id_1', smallerId)
+          .eq('user_id_2', largerId);
+
+        if (error) throw error;
+
+        setFriendshipStatus('none');
+      } else if (friendshipStatus === 'pending_received') {
+        // Accept friend request
+        const { error } = await supabase
+          .from('friendships')
+          .update({ status: 'accepted', updated_at: new Date().toISOString() })
+          .eq('user_id_1', smallerId)
+          .eq('user_id_2', largerId);
+
+        if (error) throw error;
+
+        setFriendshipStatus('accepted');
+        setFriendsCount(prev => prev + 1);
+      } else if (friendshipStatus === 'accepted') {
+        // Unfriend
+        const { error } = await supabase
+          .from('friendships')
+          .delete()
+          .eq('user_id_1', smallerId)
+          .eq('user_id_2', largerId);
+
+        if (error) throw error;
+
+        setFriendshipStatus('none');
+        setFriendsCount(prev => prev - 1);
+      }
+    } catch (error: any) {
+      console.error('Error handling friend action:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to update friendship: ' + error.message);
+      } else {
+        Alert.alert('Error', 'Failed to update friendship: ' + error.message);
+      }
+    }
+  };
+
+  const formatTimestamp = (dateString: string): string => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffMins < 1) {
+      return 'Just now';
+    } else if (diffMins < 60) {
+      return `${diffMins}m ago`;
+    } else if (diffHours < 24) {
+      return `${diffHours}h ago`;
+    } else if (diffDays < 7) {
+      return `${diffDays}d ago`;
+    } else {
+      return date.toLocaleDateString();
+    }
+  };
+
+  const displayName = profile?.display_name || 'User';
+  const initials = displayName.slice(0, 2).toUpperCase();
+  const joinedDate = profile?.created_at
+    ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    : 'Recently';
+
+  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+
+  return (
+    <Container className="flex-1 bg-slate-900">
+      {/* Header with back button */}
+      <View className="bg-slate-800 border-b border-slate-700 py-3 px-4">
+        <TouchableOpacity onPress={onBack} className="flex-row items-center">
+          <Text className="text-teal-400 text-lg mr-2">←</Text>
+          <Text className="text-teal-400 text-base">Back to Feed</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView className="flex-1">
+        <View className="w-full max-w-3xl mx-auto px-4 py-6">
+          {/* Profile Header */}
+          <View className="items-center mb-8">
+            <View className="w-24 h-24 rounded-full bg-teal-600 items-center justify-center mb-4">
+              <Text className="text-white font-bold text-3xl">{initials}</Text>
+            </View>
+            <Text className="text-2xl font-bold text-slate-100 mb-2">{displayName}</Text>
+            {profile?.bio && (
+              <Text className="text-slate-400 text-base mb-2 text-center">{profile.bio}</Text>
+            )}
+            <Text className="text-slate-500 text-sm mb-4">Joined {joinedDate}</Text>
+
+            {/* Friend action button */}
+            <TouchableOpacity
+              onPress={handleFriendAction}
+              className={`px-6 py-2 ${
+                friendshipStatus === 'accepted'
+                  ? 'border border-slate-600 bg-slate-800'
+                  : friendshipStatus === 'pending_received'
+                  ? 'bg-teal-600 border border-teal-600'
+                  : friendshipStatus === 'pending_sent'
+                  ? 'border border-slate-600 bg-slate-800'
+                  : 'bg-teal-600 border border-teal-600'
+              }`}
+            >
+              <Text className={`text-sm font-semibold ${
+                friendshipStatus === 'accepted' || friendshipStatus === 'pending_sent'
+                  ? 'text-slate-200'
+                  : 'text-white'
+              }`}>
+                {friendshipStatus === 'none' && 'Add Friend'}
+                {friendshipStatus === 'pending_sent' && 'Request Sent'}
+                {friendshipStatus === 'pending_received' && 'Accept Request'}
+                {friendshipStatus === 'accepted' && 'Friends ✓'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Stats */}
+          <View className="flex-row justify-center mb-8 pb-8 border-b border-slate-700">
+            <View className="items-center mx-8">
+              <Text className="text-2xl font-bold text-teal-400">{posts.length}</Text>
+              <Text className="text-slate-400 text-sm">Posts</Text>
+            </View>
+            <View className="items-center mx-8">
+              <Text className="text-2xl font-bold text-teal-400">{friendsCount}</Text>
+              <Text className="text-slate-400 text-sm">Friends</Text>
+            </View>
+          </View>
+
+          {/* Posts */}
+          <Text className="text-xl font-bold text-slate-100 mb-6">Posts</Text>
+
+          {loading ? (
+            <View className="py-8">
+              <Text className="text-slate-400 text-center text-base">
+                Loading posts...
+              </Text>
+            </View>
+          ) : posts.length > 0 ? (
+            posts.map((post) => (
+              <View
+                key={post.id}
+                className="mb-8 pb-8 border-b border-slate-700"
+              >
+                {/* Post header */}
+                <View className="flex-row items-center mb-3">
+                  <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2">
+                    <Text className="text-white font-bold text-xs">{initials}</Text>
+                  </View>
+                  <View>
+                    <Text className="text-slate-100 font-semibold text-base">{displayName}</Text>
+                    <Text className="text-slate-400 text-sm">{formatTimestamp(post.created_at)}</Text>
+                  </View>
+                </View>
+
+                {/* Post content */}
+                <Text className="text-slate-200 text-base leading-relaxed mb-3">
+                  {post.content}
+                </Text>
+
+                {/* Post images */}
+                {post.image_url && <ImageGallery imageUrls={post.image_url} />}
+              </View>
+            ))
+          ) : (
+            <View className="py-8">
+              <Text className="text-slate-400 text-center text-base">
+                No posts yet.
+              </Text>
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </Container>
+  );
+}
