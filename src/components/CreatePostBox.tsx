@@ -1,0 +1,219 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, Image, Platform, Alert, ScrollView } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { supabase } from '../lib/supabase';
+import { uploadPostImage } from '../lib/storage';
+
+interface CreatePostBoxProps {
+  onPostCreated: () => void;
+}
+
+export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
+  const [content, setContent] = useState('');
+  const [imageUris, setImageUris] = useState<string[]>([]);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isPosting, setIsPosting] = useState(false);
+  const MAX_IMAGES = 5;
+
+  const pickImage = async () => {
+    if (imageUris.length >= MAX_IMAGES) {
+      if (Platform.OS === 'web') {
+        alert(`You can only add up to ${MAX_IMAGES} images per post`);
+      } else {
+        Alert.alert('Limit Reached', `You can only add up to ${MAX_IMAGES} images per post`);
+      }
+      return;
+    }
+
+    // Request permission
+    if (Platform.OS !== 'web') {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        alert('Sorry, we need camera roll permissions to upload images!');
+        return;
+      }
+    }
+
+    // Launch image picker - allow multiple selection
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      quality: 0.8,
+      selectionLimit: MAX_IMAGES - imageUris.length,
+    });
+
+    if (!result.canceled && result.assets) {
+      const newUris = result.assets.map(asset => asset.uri);
+      setImageUris(prev => [...prev, ...newUris].slice(0, MAX_IMAGES));
+    }
+  };
+
+  const handlePost = async () => {
+    if (content.trim().length === 0 && imageUris.length === 0) {
+      return;
+    }
+
+    setIsPosting(true);
+
+    try {
+      // Get current user
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error('Not authenticated');
+      }
+
+      // Upload images to storage if any were selected
+      let imageUrls: string[] | null = null;
+      if (imageUris.length > 0) {
+        console.log(`Uploading ${imageUris.length} images...`);
+        const uploadPromises = imageUris.map(uri => uploadPostImage(uri, user.id));
+        imageUrls = await Promise.all(uploadPromises);
+        console.log('Images uploaded:', imageUrls);
+      }
+
+      // Insert post into database
+      const { data, error } = await supabase
+        .from('posts')
+        .insert({
+          user_id: user.id,
+          content: content.trim(),
+          image_url: imageUrls,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
+      // Reset form
+      setContent('');
+      setImageUris([]);
+      setIsExpanded(false);
+
+      // Notify parent to refresh posts
+      onPostCreated();
+
+      console.log('Post created:', data);
+    } catch (error: any) {
+      console.error('Error creating post:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to create post: ' + error.message);
+      } else {
+        Alert.alert('Error', 'Failed to create post: ' + error.message);
+      }
+    } finally {
+      setIsPosting(false);
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setImageUris(prev => prev.filter((_, i) => i !== index));
+  };
+
+  return (
+    <View className="border border-slate-600 bg-slate-800 p-4 mb-4">
+      <Text className="text-slate-100 font-semibold text-base mb-3">
+        What's on your mind?
+      </Text>
+
+      <TextInput
+        className="border border-slate-600 bg-slate-900 px-3 py-2 text-base min-h-[100px] mb-3 text-slate-200"
+        placeholder="Share your thoughts... (Take your time, this is slow social)"
+        placeholderTextColor="#94a3b8"
+        value={content}
+        onChangeText={setContent}
+        multiline
+        textAlignVertical="top"
+        onFocus={() => setIsExpanded(true)}
+      />
+
+      {imageUris.length > 0 && (
+        <View className="mb-3">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={Platform.OS === 'web'}
+            className="mb-2"
+            contentContainerStyle={{ gap: 8 }}
+            style={Platform.OS === 'web' ? { paddingBottom: 10 } : {}}
+          >
+            {imageUris.map((uri, index) => (
+              <View
+                key={index}
+                className="relative bg-slate-950 rounded"
+                style={{ width: 300 }}
+              >
+                <Image
+                  source={{ uri }}
+                  style={{
+                    width: 300,
+                    height: 200,
+                    borderRadius: 4,
+                  }}
+                  resizeMode="contain"
+                />
+                <TouchableOpacity
+                  onPress={() => removeImage(index)}
+                  className="absolute top-2 right-2 bg-slate-800 w-7 h-7 items-center justify-center border border-slate-600 rounded-full"
+                >
+                  <Text className="text-white text-xs font-bold">✕</Text>
+                </TouchableOpacity>
+                {/* Image indicator */}
+                <View className="absolute bottom-2 right-2 bg-slate-800/80 px-2 py-1 rounded">
+                  <Text className="text-white text-xs">{index + 1}/{imageUris.length}</Text>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+          <Text className="text-slate-400 text-xs">
+            {imageUris.length}/{MAX_IMAGES} images • Swipe to see all
+          </Text>
+        </View>
+      )}
+
+      {isExpanded && (
+        <View className="flex-row justify-between items-center">
+          <TouchableOpacity
+            onPress={pickImage}
+            className="flex-row items-center border border-slate-600 px-3 py-2"
+            disabled={imageUris.length >= MAX_IMAGES}
+          >
+            <Text className={`text-sm ${imageUris.length >= MAX_IMAGES ? 'text-slate-500' : 'text-slate-200'}`}>
+              📷 Add Image{imageUris.length > 0 ? 's' : ''} {imageUris.length >= MAX_IMAGES ? '(Max)' : ''}
+            </Text>
+          </TouchableOpacity>
+
+          <View className="flex-row gap-2">
+            <TouchableOpacity
+              onPress={() => {
+                setContent('');
+                setImageUris([]);
+                setIsExpanded(false);
+              }}
+              className="border border-slate-600 px-3 py-2"
+            >
+              <Text className="text-slate-200 text-sm">Cancel</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handlePost}
+              disabled={content.trim().length === 0 && imageUris.length === 0 || isPosting}
+              className={`px-4 py-2 ${
+                content.trim().length === 0 && imageUris.length === 0 || isPosting
+                  ? 'bg-slate-700 border border-slate-600'
+                  : 'bg-teal-600 border border-teal-600'
+              }`}
+            >
+              <Text className={`text-sm font-semibold ${
+                content.trim().length === 0 && imageUris.length === 0 || isPosting
+                  ? 'text-slate-500'
+                  : 'text-white'
+              }`}>{isPosting ? 'Posting...' : 'Post'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}

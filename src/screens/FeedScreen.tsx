@@ -1,0 +1,245 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import FeedHeader from '../components/FeedHeader';
+import CreatePostBox from '../components/CreatePostBox';
+import ImageGallery from '../components/ImageGallery';
+import { supabase } from '../lib/supabase';
+import { PostWithProfile } from '../types/database';
+
+interface FeedScreenProps {
+  onNavigateToProfile: () => void;
+  onNavigateToSettings: () => void;
+  onNavigateToUserProfile: (userId: string) => void;
+}
+
+export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile }: FeedScreenProps) {
+  const [refreshing, setRefreshing] = useState(false);
+  const [posts, setPosts] = useState<PostWithProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [displayedPostsCount, setDisplayedPostsCount] = useState(5);
+  const POSTS_PER_PAGE = 5;
+
+  const fetchPosts = async () => {
+    try {
+      // Get current user
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error('Not authenticated');
+      }
+
+      // Get list of accepted friends
+      const { data: friendshipsData, error: friendshipsError } = await supabase
+        .from('friendships')
+        .select('user_id_1, user_id_2')
+        .eq('status', 'accepted')
+        .or(`user_id_1.eq.${user.id},user_id_2.eq.${user.id}`);
+
+      if (friendshipsError) {
+        throw friendshipsError;
+      }
+
+      // Extract friend IDs (the other user in each friendship)
+      const friendIds = friendshipsData?.map(friendship =>
+        friendship.user_id_1 === user.id ? friendship.user_id_2 : friendship.user_id_1
+      ) || [];
+
+      // Fetch posts from friends only (if any), otherwise show empty feed
+      let postsData;
+      if (friendIds.length > 0) {
+        const { data, error: postsError } = await supabase
+          .from('posts')
+          .select('*')
+          .in('user_id', friendIds)
+          .order('created_at', { ascending: false });
+
+        if (postsError) {
+          throw postsError;
+        }
+
+        postsData = data;
+      } else {
+        // No friends, show empty feed
+        postsData = [];
+      }
+
+      // Fetch profiles for all unique user IDs
+      const userIds = [...new Set(postsData?.map(post => post.user_id) || [])];
+
+      let profilesData = [];
+      if (userIds.length > 0) {
+        const { data, error: profilesError } = await supabase
+          .from('profiles')
+          .select('*')
+          .in('id', userIds);
+
+        if (profilesError) {
+          throw profilesError;
+        }
+
+        profilesData = data || [];
+      }
+
+      // Map profiles to posts
+      const postsWithProfiles = postsData?.map(post => ({
+        ...post,
+        profiles: profilesData?.find(profile => profile.id === post.user_id) || null,
+      })) || [];
+
+      setPosts(postsWithProfiles as PostWithProfile[]);
+    } catch (error: any) {
+      console.error('Error fetching posts:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPosts();
+  }, []);
+
+  const onRefresh = React.useCallback(async () => {
+    setRefreshing(true);
+    setDisplayedPostsCount(POSTS_PER_PAGE);
+    await fetchPosts();
+    setRefreshing(false);
+  }, []);
+
+  const handlePostCreated = () => {
+    // Refresh the feed after a new post is created
+    setDisplayedPostsCount(POSTS_PER_PAGE);
+    fetchPosts();
+  };
+
+  const handleLoadMore = () => {
+    setDisplayedPostsCount(prev => prev + POSTS_PER_PAGE);
+  };
+
+  const formatTimestamp = (dateString: string): string => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffMins < 1) {
+      return 'Just now';
+    } else if (diffMins < 60) {
+      return `${diffMins}m ago`;
+    } else if (diffHours < 24) {
+      return `${diffHours}h ago`;
+    } else if (diffDays < 7) {
+      return `${diffDays}d ago`;
+    } else {
+      return date.toLocaleDateString();
+    }
+  };
+
+  const getDisplayName = (post: PostWithProfile): string => {
+    return post.profiles?.display_name || 'Anonymous';
+  };
+
+  const getInitials = (post: PostWithProfile): string => {
+    const name = getDisplayName(post);
+    return name.slice(0, 2).toUpperCase();
+  };
+
+  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+
+  return (
+    <Container className="flex-1 bg-slate-900">
+      <FeedHeader
+        onNavigateToProfile={onNavigateToProfile}
+        onNavigateToSettings={onNavigateToSettings}
+        onNavigateToUserProfile={onNavigateToUserProfile}
+      />
+
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ alignItems: 'center' }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        <View className="w-full max-w-3xl px-4 py-6">
+          <Text className="text-3xl font-bold text-teal-400 mb-8 text-center">
+            🌊 Pond 🌊
+          </Text>
+
+          <CreatePostBox onPostCreated={handlePostCreated} />
+
+          <View className="border-b border-slate-700 my-8" />
+
+          {loading ? (
+            <View className="py-8">
+              <Text className="text-slate-400 text-center text-base">
+                Loading posts...
+              </Text>
+            </View>
+          ) : posts.length > 0 ? (
+            <>
+              {posts.slice(0, displayedPostsCount).map((post) => (
+                <View
+                  key={post.id}
+                  className="mb-8 pb-8 border-b border-slate-700"
+                >
+                  {/* Post header */}
+                  <View className="flex-row items-center mb-3">
+                    <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2">
+                      <Text className="text-white font-bold text-xs">
+                        {getInitials(post)}
+                      </Text>
+                    </View>
+                    <View>
+                      <Text className="text-slate-100 font-semibold text-base">
+                        {getDisplayName(post)}
+                      </Text>
+                      <Text className="text-slate-400 text-sm">
+                        {formatTimestamp(post.created_at)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Post content */}
+                  <Text className="text-slate-200 text-base leading-relaxed mb-3">
+                    {post.content}
+                  </Text>
+
+                  {/* Post images */}
+                  {post.image_url && <ImageGallery imageUrls={post.image_url} />}
+                </View>
+              ))}
+
+              {/* Load More Button */}
+              {displayedPostsCount < posts.length && (
+                <View className="py-6 items-center">
+                  <TouchableOpacity
+                    onPress={handleLoadMore}
+                    className="border border-teal-600 px-6 py-3"
+                  >
+                    <Text className="text-teal-400 text-base font-semibold">
+                      Load More Posts ({posts.length - displayedPostsCount} remaining)
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </>
+          ) : null}
+
+          {!loading && posts.length === 0 && (
+            <View className="py-8">
+              <Text className="text-slate-400 text-center text-base mb-4">
+                No posts in your feed yet.
+              </Text>
+              <Text className="text-slate-500 text-center text-sm">
+                Add friends to see their posts here. Use the search bar to find people!
+              </Text>
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </Container>
+  );
+}

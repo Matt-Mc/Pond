@@ -44,6 +44,7 @@ export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -61,6 +62,10 @@ export default function SignInScreen() {
     }
 
     if (isSignUp) {
+      if (!displayName) {
+        setError('Please enter a display name');
+        return;
+      }
       if (!confirmPassword) {
         setError('Please confirm your password');
         return;
@@ -74,7 +79,7 @@ export default function SignInScreen() {
     setLoading(true);
     try {
       if (isSignUp) {
-        await signUp(email, password);
+        await signUp(email, password, displayName);
         setError('');
         setSuccess('Account created! Please check your email to verify your account.');
       } else {
@@ -97,36 +102,51 @@ export default function SignInScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      className="flex-1 bg-gradient-to-br from-blue-400 to-purple-500"
+      className="flex-1 bg-slate-900"
     >
       <View className="flex-1 items-center justify-center p-6">
-        <View className="bg-white rounded-3xl p-8 shadow-2xl w-full max-w-md">
+        <View className="border border-slate-600 bg-slate-800 p-8 w-full max-w-md">
           <View className="mb-8">
-            <Text className="text-4xl font-bold text-purple-600 mb-2 text-center">
+            <Text className="text-3xl font-bold text-slate-100 mb-2 text-center">
               Welcome to Pond 🌊
             </Text>
-            <Text className="text-gray-600 text-center text-base">
+            <Text className="text-slate-300 text-center text-base">
               {isSignUp ? 'Create your account' : 'Sign in to continue'}
             </Text>
           </View>
 
           {error ? (
-            <View className="mb-4 bg-red-50 border border-red-200 rounded-xl p-3">
-              <Text className="text-red-600 text-sm text-center">{error}</Text>
+            <View className="mb-4 border border-red-500 bg-red-950 p-3">
+              <Text className="text-red-300 text-sm text-center">{error}</Text>
             </View>
           ) : null}
 
           {success ? (
-            <View className="mb-4 bg-green-50 border border-green-200 rounded-xl p-3">
-              <Text className="text-green-600 text-sm text-center">{success}</Text>
+            <View className="mb-4 border border-green-500 bg-green-950 p-3">
+              <Text className="text-green-300 text-sm text-center">{success}</Text>
             </View>
           ) : null}
 
+          {isSignUp && (
+            <View className="mb-4">
+              <Text className="text-slate-200 font-medium mb-2">Display Name</Text>
+              <TextInput
+                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
+                placeholder="Your Name"
+                placeholderTextColor="#94a3b8"
+                value={displayName}
+                onChangeText={setDisplayName}
+                editable={!loading}
+              />
+            </View>
+          )}
+
           <View className="mb-4">
-            <Text className="text-gray-700 font-medium mb-2">Email</Text>
+            <Text className="text-slate-200 font-medium mb-2">Email</Text>
             <TextInput
-              className="bg-gray-100 rounded-xl px-4 py-3 text-base"
+              className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
               placeholder="your@email.com"
+              placeholderTextColor="#94a3b8"
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -136,10 +156,11 @@ export default function SignInScreen() {
           </View>
 
           <View className={isSignUp ? "mb-4" : "mb-6"}>
-            <Text className="text-gray-700 font-medium mb-2">Password</Text>
+            <Text className="text-slate-200 font-medium mb-2">Password</Text>
             <TextInput
-              className="bg-gray-100 rounded-xl px-4 py-3 text-base"
+              className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
               placeholder="••••••••"
+              placeholderTextColor="#94a3b8"
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -149,10 +170,11 @@ export default function SignInScreen() {
 
           {isSignUp && (
             <View className="mb-6">
-              <Text className="text-gray-700 font-medium mb-2">Confirm Password</Text>
+              <Text className="text-slate-200 font-medium mb-2">Confirm Password</Text>
               <TextInput
-                className="bg-gray-100 rounded-xl px-4 py-3 text-base"
+                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
                 placeholder="••••••••"
+                placeholderTextColor="#94a3b8"
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 secureTextEntry
@@ -162,7 +184,7 @@ export default function SignInScreen() {
           )}
 
           <TouchableOpacity
-            className={`rounded-xl py-4 mb-4 ${loading ? 'bg-purple-300' : 'bg-purple-600'}`}
+            className={`py-3 mb-4 ${loading ? 'bg-slate-700 border border-slate-600' : 'bg-teal-600 border border-teal-600'}`}
             onPress={handleAuth}
             disabled={loading}
           >
@@ -175,7 +197,7 @@ export default function SignInScreen() {
             onPress={() => setIsSignUp(!isSignUp)}
             disabled={loading}
           >
-            <Text className="text-purple-600 text-center text-sm">
+            <Text className="text-teal-400 text-center text-sm underline">
               {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
             </Text>
           </TouchableOpacity>
