@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
+import { SvgXml } from 'react-native-svg';
 
 interface SignInScreenProps {
   onNavigateToResetPassword?: (email: string) => void;
@@ -43,6 +44,37 @@ function getErrorMessage(error: any): string {
   // Return original message if no specific handling
   return message || 'Authentication failed. Please try again.';
 }
+
+const LOGO_SVG = `
+<svg width="120" height="120" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="100" cy="110" r="65" fill="#4A9FCC" opacity="0.3"/>
+  <ellipse cx="100" cy="110" rx="60" ry="40" fill="#5DADE2"/>
+  <ellipse cx="100" cy="110" rx="45" ry="30" fill="#85C1E9" opacity="0.5"/>
+  <ellipse cx="100" cy="110" rx="30" ry="20" fill="#AED6F1" opacity="0.5"/>
+  <line x1="40" y1="150" x2="40" y2="80" stroke="#2E7D32" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="40" cy="70" rx="4" ry="12" fill="#6D4C41"/>
+  <line x1="160" y1="150" x2="160" y2="85" stroke="#2E7D32" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="160" cy="75" rx="4" ry="12" fill="#6D4C41"/>
+  <ellipse cx="75" cy="105" rx="15" ry="12" fill="#43A047"/>
+  <path d="M 75 105 L 80 105 L 80 110" fill="none" stroke="#2E7D32" stroke-width="1.5"/>
+  <ellipse cx="125" cy="115" rx="14" ry="11" fill="#43A047"/>
+  <path d="M 125 115 L 130 115 L 130 120" fill="none" stroke="#2E7D32" stroke-width="1.5"/>
+  <circle cx="125" cy="112" r="3" fill="#FFE082"/>
+  <circle cx="122" cy="110" r="2.5" fill="#FFF9C4"/>
+  <circle cx="128" cy="110" r="2.5" fill="#FFF9C4"/>
+  <circle cx="125" cy="108" r="2.5" fill="#FFF9C4"/>
+  <path d="M 25 150 Q 20 120 18 100" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 28 150 Q 25 125 25 105" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 32 150 Q 30 130 28 110" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 175 150 Q 180 120 182 100" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 172 150 Q 175 125 175 105" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 168 150 Q 170 130 172 110" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 85 155 Q 87 145 88 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 90 155 Q 92 145 93 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 110 155 Q 108 145 107 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
+  <path d="M 115 155 Q 113 145 112 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
+</svg>
+`;
 
 export default function SignInScreen({ onNavigateToResetPassword }: SignInScreenProps = {}) {
   const [email, setEmail] = useState('');
@@ -173,9 +205,10 @@ export default function SignInScreen({ onNavigateToResetPassword }: SignInScreen
     >
       <View className="flex-1 items-center justify-center p-6">
         <View className="border border-slate-600 bg-slate-800 p-8 w-full max-w-md">
-          <View className="mb-8">
-            <Text className="text-3xl font-bold text-slate-100 mb-2 text-center">
-              Welcome to Pond 🌊
+          <View className="mb-8 items-center">
+            <SvgXml xml={LOGO_SVG} width={120} height={120} />
+            <Text className="text-3xl font-bold text-slate-100 mb-2 text-center mt-4">
+              Welcome to Pond
             </Text>
             <Text className="text-slate-300 text-center text-base">
               {isForgotPassword ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to continue'}
