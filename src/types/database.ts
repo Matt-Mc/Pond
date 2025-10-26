@@ -20,3 +20,18 @@ export interface Profile {
 export interface PostWithProfile extends Post {
   profiles: Profile;
 }
+
+export interface Reaction {
+  id: string;
+  post_id: string;
+  user_id: string;
+  emoji: string;
+  created_at: string;
+}
+
+export interface ReactionGroup {
+  emoji: string;
+  count: number;
+  userHasReacted: boolean;
+  users: string[]; // user_ids who reacted with this emoji
+}

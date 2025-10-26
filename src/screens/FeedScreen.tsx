@@ -4,8 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
 import ImageGallery from '../components/ImageGallery';
+import PostReactions from '../components/PostReactions';
 import { supabase } from '../lib/supabase';
-import { PostWithProfile } from '../types/database';
+import { PostWithProfile, ReactionGroup } from '../types/database';
+import { getPostReactions, addReaction, removeReaction } from '../lib/reactions';
+import { useAuth } from '../lib/AuthContext';
 
 interface FeedScreenProps {
   onNavigateToProfile: () => void;
@@ -14,10 +17,12 @@ interface FeedScreenProps {
 }
 
 export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile }: FeedScreenProps) {
+  const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [displayedPostsCount, setDisplayedPostsCount] = useState(5);
+  const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const POSTS_PER_PAGE = 5;
 
   const fetchPosts = async () => {
@@ -88,10 +93,56 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       })) || [];
 
       setPosts(postsWithProfiles as PostWithProfile[]);
+
+      // Fetch reactions for all posts
+      await fetchReactions(postsWithProfiles.map(p => p.id));
     } catch (error: any) {
       console.error('Error fetching posts:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchReactions = async (postIds: string[]) => {
+    if (!user) return;
+
+    const reactionsMap: Record<string, ReactionGroup[]> = {};
+
+    await Promise.all(
+      postIds.map(async (postId) => {
+        const reactions = await getPostReactions(postId, user.id);
+        reactionsMap[postId] = reactions;
+      })
+    );
+
+    setPostReactions(reactionsMap);
+  };
+
+  const handleAddReaction = async (postId: string, emoji: string) => {
+    if (!user) return;
+
+    const success = await addReaction(postId, user.id, emoji);
+    if (success) {
+      // Refresh reactions for this post
+      const reactions = await getPostReactions(postId, user.id);
+      setPostReactions(prev => ({
+        ...prev,
+        [postId]: reactions,
+      }));
+    }
+  };
+
+  const handleRemoveReaction = async (postId: string, emoji: string) => {
+    if (!user) return;
+
+    const success = await removeReaction(postId, user.id, emoji);
+    if (success) {
+      // Refresh reactions for this post
+      const reactions = await getPostReactions(postId, user.id);
+      setPostReactions(prev => ({
+        ...prev,
+        [postId]: reactions,
+      }));
     }
   };
 
@@ -209,6 +260,14 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
                   {/* Post images */}
                   {post.image_url && <ImageGallery imageUrls={post.image_url} />}
+
+                  {/* Post reactions */}
+                  <PostReactions
+                    postId={post.id}
+                    reactions={postReactions[post.id] || []}
+                    onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
+                    onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
+                  />
                 </View>
               ))}
 
