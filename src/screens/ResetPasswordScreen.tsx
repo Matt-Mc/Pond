@@ -1,0 +1,146 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { useAuth } from '../lib/AuthContext';
+
+interface ResetPasswordScreenProps {
+  onBack: () => void;
+  initialEmail?: string;
+}
+
+export default function ResetPasswordScreen({ onBack, initialEmail = '' }: ResetPasswordScreenProps) {
+  const [email, setEmail] = useState(initialEmail);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+  const { resetPassword } = useAuth();
+
+  const handleResetPassword = async () => {
+    setError('');
+
+    if (!email || email.trim().length === 0) {
+      setError('Please enter your email address');
+      return;
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setError('Please enter a valid email address');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await resetPassword(email);
+      setError('');
+      setSuccess(true);
+    } catch (error: any) {
+      console.error('Password reset error:', error);
+      const errorMessage = error?.message || 'Failed to send reset email. Please try again.';
+      setError(errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      className="flex-1 bg-slate-900"
+    >
+      <View className="flex-1 items-center justify-center p-6">
+        <View className="border border-slate-600 bg-slate-800 p-8 w-full max-w-md">
+          {!success ? (
+            <>
+              <View className="mb-8">
+                <Text className="text-3xl font-bold text-slate-100 mb-2 text-center">
+                  Reset Password
+                </Text>
+                <Text className="text-slate-300 text-center text-base">
+                  Enter your email and we'll send you a link to reset your password
+                </Text>
+              </View>
+
+              {error ? (
+                <View className="mb-4 border border-red-500 bg-red-950 p-3">
+                  <Text className="text-red-300 text-sm text-center">{error}</Text>
+                </View>
+              ) : null}
+
+              <View className="mb-6">
+                <Text className="text-slate-200 font-medium mb-2">Email Address</Text>
+                <TextInput
+                  className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
+                  placeholder="your@email.com"
+                  placeholderTextColor="#94a3b8"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  editable={!loading}
+                  autoFocus={!initialEmail}
+                />
+              </View>
+
+              <TouchableOpacity
+                className={`py-3 mb-4 ${loading ? 'bg-slate-700 border border-slate-600' : 'bg-teal-600 border border-teal-600'}`}
+                onPress={handleResetPassword}
+                disabled={loading}
+              >
+                <Text className="text-white text-center font-bold text-base">
+                  {loading ? 'Sending...' : 'Send Reset Link'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={onBack}
+                disabled={loading}
+              >
+                <Text className="text-teal-400 text-center text-sm underline">
+                  Back to Sign In
+                </Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <View className="mb-8">
+                <Text className="text-3xl font-bold text-teal-400 mb-4 text-center">
+                  ✓ Check Your Email
+                </Text>
+                <Text className="text-slate-300 text-center text-base mb-4">
+                  We've sent a password reset link to:
+                </Text>
+                <Text className="text-white text-center text-base font-semibold mb-6">
+                  {email}
+                </Text>
+                <Text className="text-slate-400 text-center text-sm">
+                  Click the link in the email to reset your password. If you don't see the email, check your spam folder.
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                className="bg-teal-600 border border-teal-600 py-3 mb-4"
+                onPress={onBack}
+              >
+                <Text className="text-white text-center font-bold text-base">
+                  Back to Sign In
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  setSuccess(false);
+                  setEmail('');
+                }}
+              >
+                <Text className="text-slate-400 text-center text-sm">
+                  Didn't receive the email? Try again
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}

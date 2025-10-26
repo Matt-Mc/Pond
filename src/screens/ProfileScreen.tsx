@@ -24,6 +24,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   const [newImageUris, setNewImageUris] = useState<string[]>([]);
   const [friendsCount, setFriendsCount] = useState(0);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const MAX_IMAGES = 5;
 
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
@@ -101,7 +102,27 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     fetchUserPosts();
     fetchFriendsCount();
     fetchPendingRequestsCount();
+    loadProfileData();
   }, [user]);
+
+  const loadProfileData = async () => {
+    if (!user?.id) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('avatar_url')
+        .eq('id', user.id)
+        .single();
+
+      if (error) throw error;
+      if (data?.avatar_url) {
+        setAvatarUrl(data.avatar_url);
+      }
+    } catch (error) {
+      console.error('Error loading profile data:', error);
+    }
+  };
 
   const handleDeletePost = async (postId: string, imageUrls?: string | string[]) => {
     const confirmDelete = () => {
@@ -329,8 +350,16 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           {/* Profile Header */}
           <View className="items-center mb-8">
-            <View className="w-24 h-24 rounded-full bg-teal-600 items-center justify-center mb-4">
-              <Text className="text-white font-bold text-3xl">{initials}</Text>
+            <View className="w-24 h-24 rounded-full bg-teal-600 items-center justify-center mb-4 overflow-hidden">
+              {avatarUrl ? (
+                <Image
+                  source={{ uri: avatarUrl }}
+                  className="w-full h-full"
+                  style={{ resizeMode: 'cover' }}
+                />
+              ) : (
+                <Text className="text-white font-bold text-3xl">{initials}</Text>
+              )}
             </View>
             <Text className="text-2xl font-bold text-slate-100 mb-2">{displayName}</Text>
             <Text className="text-slate-400 text-base mb-1">{email}</Text>
@@ -390,8 +419,16 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                 {/* Post header */}
                 <View className="flex-row items-center justify-between mb-3">
                   <View className="flex-row items-center">
-                    <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2">
-                      <Text className="text-white font-bold text-xs">{initials}</Text>
+                    <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden">
+                      {avatarUrl ? (
+                        <Image
+                          source={{ uri: avatarUrl }}
+                          className="w-full h-full"
+                          style={{ resizeMode: 'cover' }}
+                        />
+                      ) : (
+                        <Text className="text-white font-bold text-xs">{initials}</Text>
+                      )}
                     </View>
                     <View>
                       <Text className="text-slate-100 font-semibold text-base">{displayName}</Text>

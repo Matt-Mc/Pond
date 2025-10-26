@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Platform, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Platform, Alert, Image } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 
@@ -13,10 +13,31 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   const { user, signOut } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [hasPendingRequests, setHasPendingRequests] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
     checkPendingRequests();
+    loadProfileData();
   }, [user]);
+
+  const loadProfileData = async () => {
+    if (!user?.id) return;
+
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('avatar_url')
+        .eq('id', user.id)
+        .single();
+
+      if (error) throw error;
+      if (data?.avatar_url) {
+        setAvatarUrl(data.avatar_url);
+      }
+    } catch (error) {
+      console.error('Error loading profile data:', error);
+    }
+  };
 
   const checkPendingRequests = async () => {
     if (!user) return;
@@ -101,8 +122,16 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           onPress={onNavigateToProfile}
           className="flex-row items-center relative"
         >
-          <View className="w-10 h-10 rounded-full bg-teal-600 items-center justify-center">
-            <Text className="text-white font-bold text-sm">{initials}</Text>
+          <View className="w-10 h-10 rounded-full bg-teal-600 items-center justify-center overflow-hidden">
+            {avatarUrl ? (
+              <Image
+                source={{ uri: avatarUrl }}
+                className="w-full h-full"
+                style={{ resizeMode: 'cover' }}
+              />
+            ) : (
+              <Text className="text-white font-bold text-sm">{initials}</Text>
+            )}
           </View>
           {/* Red dot indicator for pending friend requests */}
           {hasPendingRequests && (
