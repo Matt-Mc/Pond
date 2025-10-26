@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Image } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
@@ -34,6 +34,19 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         throw new Error('Not authenticated');
       }
 
+      // Get user's profile settings
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('show_own_posts_in_feed')
+        .eq('id', user.id)
+        .single();
+
+      if (profileError) {
+        console.error('Error fetching profile settings:', profileError);
+      }
+
+      const showOwnPosts = profileData?.show_own_posts_in_feed || false;
+
       // Get list of accepted friends
       const { data: friendshipsData, error: friendshipsError } = await supabase
         .from('friendships')
@@ -46,17 +59,22 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       }
 
       // Extract friend IDs (the other user in each friendship)
-      const friendIds = friendshipsData?.map(friendship =>
+      let userIdsToFetch = friendshipsData?.map(friendship =>
         friendship.user_id_1 === user.id ? friendship.user_id_2 : friendship.user_id_1
       ) || [];
 
-      // Fetch posts from friends only (if any), otherwise show empty feed
+      // Include own posts if setting is enabled
+      if (showOwnPosts) {
+        userIdsToFetch = [...userIdsToFetch, user.id];
+      }
+
+      // Fetch posts from friends (and optionally self)
       let postsData;
-      if (friendIds.length > 0) {
+      if (userIdsToFetch.length > 0) {
         const { data, error: postsError } = await supabase
           .from('posts')
           .select('*')
-          .in('user_id', friendIds)
+          .in('user_id', userIdsToFetch)
           .order('created_at', { ascending: false });
 
         if (postsError) {
@@ -65,7 +83,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
         postsData = data;
       } else {
-        // No friends, show empty feed
+        // No friends and not showing own posts, show empty feed
         postsData = [];
       }
 
@@ -237,29 +255,48 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
                   className="mb-8 pb-8 border-b border-slate-700"
                 >
                   {/* Post header */}
-                  <View className="flex-row items-center mb-3">
-                    <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden">
-                      {post.profiles?.avatar_url ? (
-                        <Image
-                          source={{ uri: post.profiles.avatar_url }}
-                          className="w-full h-full"
-                          style={{ resizeMode: 'cover' }}
-                        />
-                      ) : (
-                        <Text className="text-white font-bold text-xs">
-                          {getInitials(post)}
-                        </Text>
-                      )}
-                    </View>
-                    <View>
-                      <Text className="text-slate-100 font-semibold text-base">
-                        {getDisplayName(post)}
-                      </Text>
-                      <Text className="text-slate-400 text-sm">
-                        {formatTimestamp(post.created_at)}
-                      </Text>
-                    </View>
-                  </View>
+                  <Pressable
+                    className="flex-row items-center mb-3"
+                    onPress={() => onNavigateToUserProfile(post.user_id)}
+                  >
+                    {({ pressed, hovered }) => (
+                      <>
+                        <View
+                          className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden"
+                          style={{
+                            transform: [{ scale: pressed || hovered ? 1.1 : 1 }],
+                          }}
+                        >
+                          {post.profiles?.avatar_url ? (
+                            <Image
+                              source={{ uri: post.profiles.avatar_url }}
+                              className="w-full h-full"
+                              style={{ resizeMode: 'cover' }}
+                            />
+                          ) : (
+                            <Text className="text-white font-bold text-xs">
+                              {getInitials(post)}
+                            </Text>
+                          )}
+                        </View>
+                        <View>
+                          <Text
+                            className="font-semibold text-base"
+                            style={{
+                              color: pressed || hovered ? '#5eead4' : '#f1f5f9',
+                              textDecorationLine: pressed || hovered ? 'underline' : 'none',
+                              transform: [{ scale: pressed || hovered ? 1.05 : 1 }],
+                            }}
+                          >
+                            {getDisplayName(post)}
+                          </Text>
+                          <Text className="text-slate-400 text-sm">
+                            {formatTimestamp(post.created_at)}
+                          </Text>
+                        </View>
+                      </>
+                    )}
+                  </Pressable>
 
                   {/* Post content */}
                   <Text className="text-slate-200 text-base leading-relaxed mb-3">

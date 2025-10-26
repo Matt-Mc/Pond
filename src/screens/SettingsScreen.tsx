@@ -17,6 +17,7 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [privateAccount, setPrivateAccount] = useState(false);
+  const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -36,13 +37,16 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('avatar_url')
+        .select('avatar_url, show_own_posts_in_feed')
         .eq('id', user?.id)
         .single();
 
       if (error) throw error;
       if (data?.avatar_url) {
         setAvatarUrl(data.avatar_url);
+      }
+      if (data?.show_own_posts_in_feed !== undefined) {
+        setShowOwnPostsInFeed(data.show_own_posts_in_feed);
       }
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -60,6 +64,7 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
         .update({
           display_name: displayName,
           avatar_url: avatarUrl,
+          show_own_posts_in_feed: showOwnPostsInFeed,
           updated_at: new Date().toISOString(),
         })
         .eq('id', user.id);
@@ -287,11 +292,11 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           <Text className="text-2xl font-bold text-slate-100 mb-8">Account Settings</Text>
 
-          {/* Profile Settings Section */}
+          {/* Profile & Privacy Settings - Combined */}
           <View className="mb-8">
-            <Text className="text-xl font-semibold text-slate-100 mb-4">Profile</Text>
+            <Text className="text-xl font-semibold text-slate-100 mb-4">Profile & Privacy</Text>
 
-            <View className="bg-slate-800 border border-slate-600 p-4 mb-4">
+            <View className="bg-slate-800 border border-slate-600 p-4">
               {/* Profile Picture */}
               <Text className="text-slate-200 font-medium mb-3">Profile Picture</Text>
               <View className="flex-row items-center mb-4">
@@ -351,7 +356,7 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
 
               <Text className="text-slate-200 font-medium mb-2">Email</Text>
               <TextInput
-                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-4"
+                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-6"
                 placeholder="your@email.com"
                 placeholderTextColor="#94a3b8"
                 value={email}
@@ -360,73 +365,83 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
                 keyboardType="email-address"
               />
 
+              {/* Privacy Settings */}
+              <View className="border-t border-slate-700 pt-4 mb-4">
+                <Text className="text-slate-200 font-semibold mb-3 text-base">Privacy Settings</Text>
+
+                <View className="flex-row items-center justify-between mb-4">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-slate-200 font-medium mb-1">Private Account</Text>
+                    <Text className="text-slate-400 text-sm">Only approved followers can see your posts</Text>
+                  </View>
+                  <Switch
+                    value={privateAccount}
+                    onValueChange={setPrivateAccount}
+                    trackColor={{ false: '#475569', true: '#14b8a6' }}
+                    thumbColor={privateAccount ? '#fff' : '#cbd5e1'}
+                  />
+                </View>
+
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-slate-200 font-medium mb-1">Show My Posts in Feed</Text>
+                    <Text className="text-slate-400 text-sm">Include your own posts in your feed</Text>
+                  </View>
+                  <Switch
+                    value={showOwnPostsInFeed}
+                    onValueChange={setShowOwnPostsInFeed}
+                    trackColor={{ false: '#475569', true: '#14b8a6' }}
+                    thumbColor={showOwnPostsInFeed ? '#fff' : '#cbd5e1'}
+                  />
+                </View>
+              </View>
+
+              {/* Notification Settings */}
+              <View className="border-t border-slate-700 pt-4 mb-6">
+                <Text className="text-slate-200 font-semibold mb-3 text-base">Notifications</Text>
+
+                <View className="flex-row items-center justify-between mb-4">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-slate-200 font-medium mb-1">Push Notifications</Text>
+                    <Text className="text-slate-400 text-sm">Receive notifications on this device</Text>
+                  </View>
+                  <Switch
+                    value={notificationsEnabled}
+                    onValueChange={setNotificationsEnabled}
+                    trackColor={{ false: '#475569', true: '#14b8a6' }}
+                    thumbColor={notificationsEnabled ? '#fff' : '#cbd5e1'}
+                  />
+                </View>
+
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-slate-200 font-medium mb-1">Email Notifications</Text>
+                    <Text className="text-slate-400 text-sm">Receive updates via email</Text>
+                  </View>
+                  <Switch
+                    value={emailNotifications}
+                    onValueChange={setEmailNotifications}
+                    trackColor={{ false: '#475569', true: '#14b8a6' }}
+                    thumbColor={emailNotifications ? '#fff' : '#cbd5e1'}
+                  />
+                </View>
+              </View>
+
+              {/* Save Button at Bottom */}
               <TouchableOpacity
                 onPress={handleSaveProfile}
                 disabled={isSaving}
-                className="bg-teal-600 border border-teal-600 px-4 py-2"
+                className="bg-teal-600 border border-teal-600 px-4 py-3"
               >
                 {isSaving ? (
                   <View className="flex-row items-center justify-center">
                     <ActivityIndicator size="small" color="#ffffff" />
-                    <Text className="text-white text-center font-semibold text-sm ml-2">Saving...</Text>
+                    <Text className="text-white text-center font-semibold text-base ml-2">Saving Changes...</Text>
                   </View>
                 ) : (
-                  <Text className="text-white text-center font-semibold text-sm">Save Profile</Text>
+                  <Text className="text-white text-center font-semibold text-base">Save Changes</Text>
                 )}
               </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Privacy Settings Section */}
-          <View className="mb-8">
-            <Text className="text-xl font-semibold text-slate-100 mb-4">Privacy</Text>
-
-            <View className="bg-slate-800 border border-slate-600 p-4">
-              <View className="flex-row items-center justify-between mb-4">
-                <View className="flex-1 mr-4">
-                  <Text className="text-slate-200 font-medium mb-1">Private Account</Text>
-                  <Text className="text-slate-400 text-sm">Only approved followers can see your posts</Text>
-                </View>
-                <Switch
-                  value={privateAccount}
-                  onValueChange={setPrivateAccount}
-                  trackColor={{ false: '#475569', true: '#14b8a6' }}
-                  thumbColor={privateAccount ? '#fff' : '#cbd5e1'}
-                />
-              </View>
-            </View>
-          </View>
-
-          {/* Notification Settings Section */}
-          <View className="mb-8">
-            <Text className="text-xl font-semibold text-slate-100 mb-4">Notifications</Text>
-
-            <View className="bg-slate-800 border border-slate-600 p-4">
-              <View className="flex-row items-center justify-between mb-4">
-                <View className="flex-1 mr-4">
-                  <Text className="text-slate-200 font-medium mb-1">Push Notifications</Text>
-                  <Text className="text-slate-400 text-sm">Receive notifications on this device</Text>
-                </View>
-                <Switch
-                  value={notificationsEnabled}
-                  onValueChange={setNotificationsEnabled}
-                  trackColor={{ false: '#475569', true: '#14b8a6' }}
-                  thumbColor={notificationsEnabled ? '#fff' : '#cbd5e1'}
-                />
-              </View>
-
-              <View className="flex-row items-center justify-between border-t border-slate-700 pt-4">
-                <View className="flex-1 mr-4">
-                  <Text className="text-slate-200 font-medium mb-1">Email Notifications</Text>
-                  <Text className="text-slate-400 text-sm">Receive updates via email</Text>
-                </View>
-                <Switch
-                  value={emailNotifications}
-                  onValueChange={setEmailNotifications}
-                  trackColor={{ false: '#475569', true: '#14b8a6' }}
-                  thumbColor={emailNotifications ? '#fff' : '#cbd5e1'}
-                />
-              </View>
             </View>
           </View>
 

@@ -13,6 +13,7 @@ export interface Profile {
   display_name?: string;
   avatar_url?: string;
   bio?: string;
+  show_own_posts_in_feed?: boolean;
   created_at: string;
   updated_at: string;
 }

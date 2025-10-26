@@ -9,7 +9,7 @@ interface PostReactionsProps {
   onRemoveReaction: (emoji: string) => void;
 }
 
-const AVAILABLE_EMOJIS = ['❤️', '👍', '😂', '😮', '😢', '🔥', '🎉', '👏'];
+const AVAILABLE_EMOJIS = ['❤️', '👍', '😂', '😮', '😢', '🔥', '🎉', '👏', '👀', '💯', '🙏', '✨', '💀', '🤔', '😍', '🤣'];
 
 export default function PostReactions({
   postId,

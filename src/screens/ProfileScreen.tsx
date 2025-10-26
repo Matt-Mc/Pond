@@ -148,7 +148,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
       // Delete images from storage if they exist
       if (imageUrls) {
         const urls = Array.isArray(imageUrls) ? imageUrls : [imageUrls];
-        await Promise.all(urls.map(url => deletePostImage(url)));
+        await Promise.all(urls.map(url => deletePostImage(url, user.id)));
       }
 
       // Delete post from database
@@ -263,7 +263,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
       // Delete images that were removed
       const imagesToDelete = originalImageUrls.filter(url => !editImageUrls.includes(url));
       if (imagesToDelete.length > 0) {
-        await Promise.all(imagesToDelete.map(url => deletePostImage(url)));
+        await Promise.all(imagesToDelete.map(url => deletePostImage(url, user.id)));
       }
 
       // Upload new images
