@@ -1,30 +1,266 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, Image, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
+import { uploadProfileImage, deleteProfileImage } from '../lib/storage';
+import { supabase } from '../lib/supabase';
 
 interface SettingsScreenProps {
   onBack: () => void;
 }
 
 export default function SettingsScreen({ onBack }: SettingsScreenProps) {
-  const { user, signOut } = useAuth();
+  const { user, signOut, updatePassword } = useAuth();
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [privateAccount, setPrivateAccount] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  const handleSaveProfile = () => {
-    // TODO: Implement profile update
-    console.log('Save profile:', { displayName, email });
-    alert('Profile settings saved! (Not yet connected to backend)');
+  // Load current profile data
+  useEffect(() => {
+    if (user?.id) {
+      loadProfile();
+    }
+  }, [user?.id]);
+
+  const loadProfile = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('avatar_url')
+        .eq('id', user?.id)
+        .single();
+
+      if (error) throw error;
+      if (data?.avatar_url) {
+        setAvatarUrl(data.avatar_url);
+      }
+    } catch (error) {
+      console.error('Error loading profile:', error);
+    }
   };
 
-  const handleChangePassword = () => {
-    // TODO: Implement password change
-    console.log('Change password');
-    alert('Password change coming soon!');
+  const handleSaveProfile = async () => {
+    if (!user?.id) return;
+
+    setIsSaving(true);
+    try {
+      // Update profile in database
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({
+          display_name: displayName,
+          avatar_url: avatarUrl,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', user.id);
+
+      if (profileError) throw profileError;
+
+      // Update user metadata
+      const { error: metadataError } = await supabase.auth.updateUser({
+        data: { display_name: displayName }
+      });
+
+      if (metadataError) throw metadataError;
+
+      if (Platform.OS === 'web') {
+        alert('Profile settings saved successfully!');
+      } else {
+        Alert.alert('Success', 'Profile settings saved successfully!');
+      }
+    } catch (error) {
+      console.error('Error saving profile:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to save profile settings. Please try again.');
+      } else {
+        Alert.alert('Error', 'Failed to save profile settings. Please try again.');
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const pickImage = async () => {
+    try {
+      // Request permission
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        if (Platform.OS === 'web') {
+          alert('Sorry, we need camera roll permissions to upload a profile picture.');
+        } else {
+          Alert.alert('Permission needed', 'Sorry, we need camera roll permissions to upload a profile picture.');
+        }
+        return;
+      }
+
+      // Launch image picker
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets[0]) {
+        await uploadImage(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error('Error picking image:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to pick image. Please try again.');
+      } else {
+        Alert.alert('Error', 'Failed to pick image. Please try again.');
+      }
+    }
+  };
+
+  const uploadImage = async (uri: string) => {
+    if (!user?.id) return;
+
+    setIsUploading(true);
+    try {
+      // Delete old profile picture if it exists
+      if (avatarUrl) {
+        try {
+          await deleteProfileImage(avatarUrl, user.id);
+        } catch (error) {
+          console.error('Error deleting old profile picture:', error);
+          // Continue with upload even if deletion fails
+        }
+      }
+
+      // Upload new profile picture
+      const publicUrl = await uploadProfileImage(uri, user.id);
+      setAvatarUrl(publicUrl);
+
+      if (Platform.OS === 'web') {
+        alert('Profile picture uploaded! Remember to click "Save Profile" to save your changes.');
+      } else {
+        Alert.alert('Success', 'Profile picture uploaded! Remember to click "Save Profile" to save your changes.');
+      }
+    } catch (error) {
+      console.error('Error uploading profile picture:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to upload profile picture. Please try again.');
+      } else {
+        Alert.alert('Error', 'Failed to upload profile picture. Please try again.');
+      }
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const removeProfilePicture = async () => {
+    if (!user?.id || !avatarUrl) return;
+
+    const confirmed = Platform.OS === 'web'
+      ? confirm('Are you sure you want to remove your profile picture?')
+      : await new Promise((resolve) => {
+          Alert.alert(
+            'Remove Profile Picture',
+            'Are you sure you want to remove your profile picture?',
+            [
+              { text: 'Cancel', onPress: () => resolve(false), style: 'cancel' },
+              { text: 'Remove', onPress: () => resolve(true), style: 'destructive' }
+            ]
+          );
+        });
+
+    if (!confirmed) return;
+
+    setIsUploading(true);
+    try {
+      await deleteProfileImage(avatarUrl, user.id);
+      setAvatarUrl(null);
+
+      if (Platform.OS === 'web') {
+        alert('Profile picture removed! Remember to click "Save Profile" to save your changes.');
+      } else {
+        Alert.alert('Success', 'Profile picture removed! Remember to click "Save Profile" to save your changes.');
+      }
+    } catch (error) {
+      console.error('Error removing profile picture:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to remove profile picture. Please try again.');
+      } else {
+        Alert.alert('Error', 'Failed to remove profile picture. Please try again.');
+      }
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const getInitials = (name: string): string => {
+    if (!name) return '?';
+    const parts = name.trim().split(' ');
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  };
+
+  const handleChangePassword = async () => {
+    if (!newPassword || !confirmNewPassword) {
+      if (Platform.OS === 'web') {
+        alert('Please fill in all password fields');
+      } else {
+        Alert.alert('Error', 'Please fill in all password fields');
+      }
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      if (Platform.OS === 'web') {
+        alert('Password must be at least 6 characters long');
+      } else {
+        Alert.alert('Error', 'Password must be at least 6 characters long');
+      }
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      if (Platform.OS === 'web') {
+        alert('Passwords do not match');
+      } else {
+        Alert.alert('Error', 'Passwords do not match');
+      }
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      await updatePassword(newPassword);
+
+      if (Platform.OS === 'web') {
+        alert('Password changed successfully!');
+      } else {
+        Alert.alert('Success', 'Password changed successfully!');
+      }
+
+      // Reset form
+      setShowPasswordChange(false);
+      setNewPassword('');
+      setConfirmNewPassword('');
+    } catch (error: any) {
+      console.error('Error changing password:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to change password: ' + (error.message || 'Please try again.'));
+      } else {
+        Alert.alert('Error', 'Failed to change password: ' + (error.message || 'Please try again.'));
+      }
+    } finally {
+      setIsChangingPassword(false);
+    }
   };
 
   const handleDeleteAccount = () => {
@@ -56,6 +292,54 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
             <Text className="text-xl font-semibold text-slate-100 mb-4">Profile</Text>
 
             <View className="bg-slate-800 border border-slate-600 p-4 mb-4">
+              {/* Profile Picture */}
+              <Text className="text-slate-200 font-medium mb-3">Profile Picture</Text>
+              <View className="flex-row items-center mb-4">
+                {/* Avatar Display */}
+                <View className="w-20 h-20 rounded-full bg-teal-600 items-center justify-center mr-4 overflow-hidden">
+                  {avatarUrl ? (
+                    <Image
+                      source={{ uri: avatarUrl }}
+                      className="w-full h-full"
+                      style={{ resizeMode: 'cover' }}
+                    />
+                  ) : (
+                    <Text className="text-white text-2xl font-bold">
+                      {getInitials(displayName)}
+                    </Text>
+                  )}
+                </View>
+
+                {/* Upload/Remove Buttons */}
+                <View className="flex-1">
+                  <TouchableOpacity
+                    onPress={pickImage}
+                    disabled={isUploading}
+                    className="bg-slate-700 border border-slate-600 px-4 py-2 mb-2"
+                  >
+                    {isUploading ? (
+                      <View className="flex-row items-center justify-center">
+                        <ActivityIndicator size="small" color="#14b8a6" />
+                        <Text className="text-slate-200 text-center font-medium text-sm ml-2">Uploading...</Text>
+                      </View>
+                    ) : (
+                      <Text className="text-slate-200 text-center font-medium text-sm">
+                        {avatarUrl ? 'Change Picture' : 'Upload Picture'}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+
+                  {avatarUrl && !isUploading && (
+                    <TouchableOpacity
+                      onPress={removeProfilePicture}
+                      className="bg-slate-700 border border-slate-600 px-4 py-2"
+                    >
+                      <Text className="text-red-400 text-center font-medium text-sm">Remove Picture</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+
               <Text className="text-slate-200 font-medium mb-2">Display Name</Text>
               <TextInput
                 className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-4"
@@ -78,9 +362,17 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
 
               <TouchableOpacity
                 onPress={handleSaveProfile}
+                disabled={isSaving}
                 className="bg-teal-600 border border-teal-600 px-4 py-2"
               >
-                <Text className="text-white text-center font-semibold text-sm">Save Profile</Text>
+                {isSaving ? (
+                  <View className="flex-row items-center justify-center">
+                    <ActivityIndicator size="small" color="#ffffff" />
+                    <Text className="text-white text-center font-semibold text-sm ml-2">Saving...</Text>
+                  </View>
+                ) : (
+                  <Text className="text-white text-center font-semibold text-sm">Save Profile</Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>
@@ -144,11 +436,66 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
 
             <View className="bg-slate-800 border border-slate-600 p-4">
               <TouchableOpacity
-                onPress={handleChangePassword}
+                onPress={() => setShowPasswordChange(!showPasswordChange)}
                 className="py-3 border-b border-slate-700"
               >
                 <Text className="text-slate-200 text-base">Change Password</Text>
               </TouchableOpacity>
+
+              {showPasswordChange && (
+                <View className="py-4 border-b border-slate-700">
+                  <Text className="text-slate-200 font-medium mb-2">New Password</Text>
+                  <TextInput
+                    className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-4"
+                    placeholder="Enter new password"
+                    placeholderTextColor="#94a3b8"
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    secureTextEntry
+                    editable={!isChangingPassword}
+                  />
+
+                  <Text className="text-slate-200 font-medium mb-2">Confirm New Password</Text>
+                  <TextInput
+                    className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-4"
+                    placeholder="Confirm new password"
+                    placeholderTextColor="#94a3b8"
+                    value={confirmNewPassword}
+                    onChangeText={setConfirmNewPassword}
+                    secureTextEntry
+                    editable={!isChangingPassword}
+                  />
+
+                  <View className="flex-row gap-2">
+                    <TouchableOpacity
+                      onPress={handleChangePassword}
+                      disabled={isChangingPassword}
+                      className="flex-1 bg-teal-600 border border-teal-600 px-4 py-2"
+                    >
+                      {isChangingPassword ? (
+                        <View className="flex-row items-center justify-center">
+                          <ActivityIndicator size="small" color="#ffffff" />
+                          <Text className="text-white text-center font-medium text-sm ml-2">Changing...</Text>
+                        </View>
+                      ) : (
+                        <Text className="text-white text-center font-medium text-sm">Update Password</Text>
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => {
+                        setShowPasswordChange(false);
+                        setNewPassword('');
+                        setConfirmNewPassword('');
+                      }}
+                      disabled={isChangingPassword}
+                      className="flex-1 border border-slate-600 px-4 py-2"
+                    >
+                      <Text className="text-slate-200 text-center font-medium text-sm">Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
 
               <TouchableOpacity
                 onPress={signOut}

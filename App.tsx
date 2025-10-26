@@ -1,21 +1,23 @@
 import "./global.css";
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './src/lib/AuthContext';
 import SignInScreen from './src/screens/SignInScreen';
+import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import FeedScreen from './src/screens/FeedScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import UserProfileScreen from './src/screens/UserProfileScreen';
 import FriendRequestsScreen from './src/screens/FriendRequestsScreen';
 
-type Screen = 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests';
+type Screen = 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests';
 
 function AppContent() {
   const { user, loading } = useAuth();
-  const [currentScreen, setCurrentScreen] = useState<Screen>('feed');
+  const [currentScreen, setCurrentScreen] = useState<Screen>('signIn');
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
+  const [resetPasswordEmail, setResetPasswordEmail] = useState('');
 
   if (loading) {
     return (
@@ -28,7 +30,20 @@ function AppContent() {
   if (!user) {
     return (
       <>
-        <SignInScreen />
+        {currentScreen === 'signIn' && (
+          <SignInScreen
+            onNavigateToResetPassword={(email) => {
+              setResetPasswordEmail(email);
+              setCurrentScreen('resetPassword');
+            }}
+          />
+        )}
+        {currentScreen === 'resetPassword' && (
+          <ResetPasswordScreen
+            onBack={() => setCurrentScreen('signIn')}
+            initialEmail={resetPasswordEmail}
+          />
+        )}
         <StatusBar style="light" />
       </>
     );
@@ -38,6 +53,13 @@ function AppContent() {
     setViewingUserId(userId);
     setCurrentScreen('userProfile');
   };
+
+  // Set initial screen to feed when user is logged in
+  useEffect(() => {
+    if (user && (currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
+      setCurrentScreen('feed');
+    }
+  }, [user, currentScreen]);
 
   return (
     <>

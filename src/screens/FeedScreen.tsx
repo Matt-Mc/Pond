@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
@@ -238,10 +238,18 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
                 >
                   {/* Post header */}
                   <View className="flex-row items-center mb-3">
-                    <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2">
-                      <Text className="text-white font-bold text-xs">
-                        {getInitials(post)}
-                      </Text>
+                    <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden">
+                      {post.profiles?.avatar_url ? (
+                        <Image
+                          source={{ uri: post.profiles.avatar_url }}
+                          className="w-full h-full"
+                          style={{ resizeMode: 'cover' }}
+                        />
+                      ) : (
+                        <Text className="text-white font-bold text-xs">
+                          {getInitials(post)}
+                        </Text>
+                      )}
                     </View>
                     <View>
                       <Text className="text-slate-100 font-semibold text-base">

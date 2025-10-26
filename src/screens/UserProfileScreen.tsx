@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Platform, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -233,8 +233,16 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           {/* Profile Header */}
           <View className="items-center mb-8">
-            <View className="w-24 h-24 rounded-full bg-teal-600 items-center justify-center mb-4">
-              <Text className="text-white font-bold text-3xl">{initials}</Text>
+            <View className="w-24 h-24 rounded-full bg-teal-600 items-center justify-center mb-4 overflow-hidden">
+              {profile?.avatar_url ? (
+                <Image
+                  source={{ uri: profile.avatar_url }}
+                  className="w-full h-full"
+                  style={{ resizeMode: 'cover' }}
+                />
+              ) : (
+                <Text className="text-white font-bold text-3xl">{initials}</Text>
+              )}
             </View>
             <Text className="text-2xl font-bold text-slate-100 mb-2">{displayName}</Text>
             {profile?.bio && (
@@ -297,8 +305,16 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
               >
                 {/* Post header */}
                 <View className="flex-row items-center mb-3">
-                  <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2">
-                    <Text className="text-white font-bold text-xs">{initials}</Text>
+                  <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden">
+                    {profile?.avatar_url ? (
+                      <Image
+                        source={{ uri: profile.avatar_url }}
+                        className="w-full h-full"
+                        style={{ resizeMode: 'cover' }}
+                      />
+                    ) : (
+                      <Text className="text-white font-bold text-xs">{initials}</Text>
+                    )}
                   </View>
                   <View>
                     <Text className="text-slate-100 font-semibold text-base">{displayName}</Text>
