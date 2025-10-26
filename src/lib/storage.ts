@@ -63,10 +63,26 @@ export async function deletePostImage(imageUrl: string, userId: string): Promise
     // Extract the file path from the URL
     const url = new URL(imageUrl);
     const pathParts = url.pathname.split('/');
-    const fileName = pathParts.slice(-2).join('/'); // Gets "userId/filename.jpg"
+
+    // Debug logging
+    console.log('Delete Image Debug:');
+    console.log('- Full URL:', imageUrl);
+    console.log('- Pathname:', url.pathname);
+    console.log('- Path parts:', pathParts);
+    console.log('- User ID:', userId);
+
+    // Find the bucket name and get everything after it
+    const bucketIndex = pathParts.indexOf('post-images');
+    if (bucketIndex === -1) {
+      throw new Error('Invalid image URL: bucket not found');
+    }
+
+    const fileName = pathParts.slice(bucketIndex + 1).join('/'); // Gets "userId/filename.jpg"
+    console.log('- Extracted fileName:', fileName);
 
     // Only delete if the file belongs to this user
     if (!fileName.startsWith(userId)) {
+      console.error('Authorization failed:', { fileName, userId, startsWith: fileName.startsWith(userId) });
       throw new Error('Unauthorized to delete this image');
     }
 
@@ -77,6 +93,8 @@ export async function deletePostImage(imageUrl: string, userId: string): Promise
     if (error) {
       throw error;
     }
+
+    console.log('Image deleted successfully:', fileName);
   } catch (error) {
     console.error('Error deleting image:', error);
     throw error;
