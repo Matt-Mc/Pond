@@ -19,6 +19,14 @@ function AppContent() {
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [resetPasswordEmail, setResetPasswordEmail] = useState('');
 
+  // Set initial screen to feed when user is logged in
+  // Must be before any conditional returns to follow Rules of Hooks
+  useEffect(() => {
+    if (user && (currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
+      setCurrentScreen('feed');
+    }
+  }, [user]); // Only depend on user to avoid infinite loop
+
   if (loading) {
     return (
       <View className="flex-1 bg-slate-900 items-center justify-center">
@@ -53,13 +61,6 @@ function AppContent() {
     setViewingUserId(userId);
     setCurrentScreen('userProfile');
   };
-
-  // Set initial screen to feed when user is logged in
-  useEffect(() => {
-    if (user && (currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
-      setCurrentScreen('feed');
-    }
-  }, [user, currentScreen]);
 
   return (
     <>
