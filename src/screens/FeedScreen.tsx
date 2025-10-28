@@ -49,14 +49,15 @@ interface FeedScreenProps {
   onNavigateToSearch: (query: string) => void;
 }
 
+type TimeRange = 'today' | 'yesterday' | 'week' | 'month' | 'all';
+
 export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch }: FeedScreenProps) {
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [displayedPostsCount, setDisplayedPostsCount] = useState(5);
+  const [timeRange, setTimeRange] = useState<TimeRange>('today');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
-  const POSTS_PER_PAGE = 5;
 
   const fetchPosts = async () => {
     try {
@@ -201,21 +202,85 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
     fetchPosts();
   }, []);
 
+  // Filter posts based on time range
+  const getFilteredPosts = () => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfYesterday = new Date(startOfToday);
+    startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+    const oneWeekAgo = new Date(now);
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+    const oneMonthAgo = new Date(now);
+    oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+
+    return posts.filter(post => {
+      const postDate = new Date(post.created_at);
+
+      switch (timeRange) {
+        case 'today':
+          return postDate >= startOfToday;
+        case 'yesterday':
+          return postDate >= startOfYesterday;
+        case 'week':
+          return postDate >= oneWeekAgo;
+        case 'month':
+          return postDate >= oneMonthAgo;
+        case 'all':
+        default:
+          return true;
+      }
+    });
+  };
+
+  const getNextTimeRange = (): TimeRange | null => {
+    switch (timeRange) {
+      case 'today':
+        return 'yesterday';
+      case 'yesterday':
+        return 'week';
+      case 'week':
+        return 'month';
+      case 'month':
+        return 'all';
+      case 'all':
+      default:
+        return null;
+    }
+  };
+
+  const getLoadMoreButtonText = (): string => {
+    switch (timeRange) {
+      case 'today':
+        return "See Yesterday's Posts";
+      case 'yesterday':
+        return "See Last Week's Posts";
+      case 'week':
+        return "See Last Month's Posts";
+      case 'month':
+        return "See All Posts";
+      default:
+        return "Load More Posts";
+    }
+  };
+
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
-    setDisplayedPostsCount(POSTS_PER_PAGE);
+    setTimeRange('today');
     await fetchPosts();
     setRefreshing(false);
   }, []);
 
   const handlePostCreated = () => {
     // Refresh the feed after a new post is created
-    setDisplayedPostsCount(POSTS_PER_PAGE);
+    setTimeRange('today');
     fetchPosts();
   };
 
   const handleLoadMore = () => {
-    setDisplayedPostsCount(prev => prev + POSTS_PER_PAGE);
+    const nextRange = getNextTimeRange();
+    if (nextRange) {
+      setTimeRange(nextRange);
+    }
   };
 
   const formatTimestamp = (dateString: string): string => {
@@ -286,7 +351,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
             </View>
           ) : posts.length > 0 ? (
             <>
-              {posts.slice(0, displayedPostsCount).map((post) => (
+              {getFilteredPosts().map((post) => (
                 <View
                   key={post.id}
                   className="mb-8 pb-8 border-b border-slate-700"
@@ -354,14 +419,14 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
               ))}
 
               {/* Load More Button */}
-              {displayedPostsCount < posts.length && (
+              {getNextTimeRange() && (
                 <View className="py-6 items-center">
                   <TouchableOpacity
                     onPress={handleLoadMore}
                     className="border border-teal-600 px-6 py-3"
                   >
                     <Text className="text-teal-400 text-base font-semibold">
-                      Load More Posts ({posts.length - displayedPostsCount} remaining)
+                      {getLoadMoreButtonText()}
                     </Text>
                   </TouchableOpacity>
                 </View>

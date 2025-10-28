@@ -23,6 +23,7 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
   const { user } = useAuth();
   const [friends, setFriends] = useState<Friend[]>([]);
   const [loading, setLoading] = useState(true);
+  const MAX_FRIENDS = 100;
 
   useEffect(() => {
     fetchFriends();
@@ -152,7 +153,25 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
 
       <ScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
-          <Text className="text-2xl font-bold text-slate-100 mb-6">Friends</Text>
+          <View className="mb-6">
+            <Text className="text-2xl font-bold text-slate-100">
+              Friends{' '}
+              <Text className="text-teal-400">
+                {friends.length}
+              </Text>
+              <Text className="text-slate-500">/{MAX_FRIENDS}</Text>
+            </Text>
+            {friends.length < MAX_FRIENDS && (
+              <Text className="text-slate-400 text-sm mt-1">
+                {MAX_FRIENDS - friends.length} slots remaining
+              </Text>
+            )}
+            {friends.length >= MAX_FRIENDS && (
+              <Text className="text-yellow-500 text-sm mt-1">
+                Friend limit reached
+              </Text>
+            )}
+          </View>
 
           {loading ? (
             <View className="py-8">

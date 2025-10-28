@@ -22,10 +22,41 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
   const { user } = useAuth();
   const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [myFriendsCount, setMyFriendsCount] = useState(0);
+  const MAX_FRIENDS = 100;
 
   useEffect(() => {
     fetchPendingRequests();
+    fetchMyFriendsCount();
   }, [user]);
+
+  const fetchMyFriendsCount = async () => {
+    if (!user) return;
+
+    try {
+      // Count my accepted friendships
+      // Using two separate queries and combining them to ensure accurate count
+      const { data: friendships1, error: error1 } = await supabase
+        .from('friendships')
+        .select('id')
+        .eq('status', 'accepted')
+        .eq('user_id_1', user.id);
+
+      const { data: friendships2, error: error2 } = await supabase
+        .from('friendships')
+        .select('id')
+        .eq('status', 'accepted')
+        .eq('user_id_2', user.id);
+
+      if (error1) throw error1;
+      if (error2) throw error2;
+
+      const totalCount = (friendships1?.length || 0) + (friendships2?.length || 0);
+      setMyFriendsCount(totalCount);
+    } catch (error: any) {
+      console.error('Error fetching my friends count:', error);
+    }
+  };
 
   const fetchPendingRequests = async () => {
     if (!user) return;
@@ -82,6 +113,16 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
 
   const handleAccept = async (requestId: string, userId1: string, userId2: string) => {
     try {
+      // Check if current user is at friend cap before accepting
+      if (myFriendsCount >= MAX_FRIENDS) {
+        if (Platform.OS === 'web') {
+          alert(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
+        } else {
+          Alert.alert('Friend Limit Reached', `You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
+        }
+        return;
+      }
+
       const { error } = await supabase
         .from('friendships')
         .update({ status: 'accepted', updated_at: new Date().toISOString() })
@@ -89,8 +130,9 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
 
       if (error) throw error;
 
-      // Remove from local state
+      // Remove from local state and update friend count
       setRequests(prev => prev.filter(req => req.id !== requestId));
+      setMyFriendsCount(prev => prev + 1);
 
       if (Platform.OS === 'web') {
         alert('Friend request accepted!');

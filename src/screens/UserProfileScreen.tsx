@@ -18,13 +18,44 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   const [loading, setLoading] = useState(true);
   const [friendshipStatus, setFriendshipStatus] = useState<'none' | 'pending_sent' | 'pending_received' | 'accepted'>('none');
   const [friendsCount, setFriendsCount] = useState(0);
+  const [myFriendsCount, setMyFriendsCount] = useState(0);
+  const MAX_FRIENDS = 100;
 
   useEffect(() => {
     fetchUserProfile();
     fetchUserPosts();
     checkFriendshipStatus();
     fetchFriendsCount();
+    fetchMyFriendsCount();
   }, [userId]);
+
+  const fetchMyFriendsCount = async () => {
+    if (!user) return;
+
+    try {
+      // Count my accepted friendships
+      // Using two separate queries and combining them to ensure accurate count
+      const { data: friendships1, error: error1 } = await supabase
+        .from('friendships')
+        .select('id')
+        .eq('status', 'accepted')
+        .eq('user_id_1', user.id);
+
+      const { data: friendships2, error: error2 } = await supabase
+        .from('friendships')
+        .select('id')
+        .eq('status', 'accepted')
+        .eq('user_id_2', user.id);
+
+      if (error1) throw error1;
+      if (error2) throw error2;
+
+      const totalCount = (friendships1?.length || 0) + (friendships2?.length || 0);
+      setMyFriendsCount(totalCount);
+    } catch (error: any) {
+      console.error('Error fetching my friends count:', error);
+    }
+  };
 
   const fetchUserProfile = async () => {
     try {
@@ -109,15 +140,24 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   const fetchFriendsCount = async () => {
     try {
       // Count accepted friendships where this user is involved
-      const { count, error } = await supabase
+      // Using two separate queries and combining them to ensure accurate count
+      const { data: friendships1, error: error1 } = await supabase
         .from('friendships')
-        .select('*', { count: 'exact', head: true })
+        .select('id')
         .eq('status', 'accepted')
-        .or(`user_id_1.eq.${userId},user_id_2.eq.${userId}`);
+        .eq('user_id_1', userId);
 
-      if (error) throw error;
+      const { data: friendships2, error: error2 } = await supabase
+        .from('friendships')
+        .select('id')
+        .eq('status', 'accepted')
+        .eq('user_id_2', userId);
 
-      setFriendsCount(count || 0);
+      if (error1) throw error1;
+      if (error2) throw error2;
+
+      const totalCount = (friendships1?.length || 0) + (friendships2?.length || 0);
+      setFriendsCount(totalCount);
     } catch (error: any) {
       console.error('Error fetching friends count:', error);
     }
@@ -131,6 +171,26 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
       const [smallerId, largerId] = [user.id, userId].sort();
 
       if (friendshipStatus === 'none') {
+        // Check if current user is at friend cap
+        if (myFriendsCount >= MAX_FRIENDS) {
+          if (Platform.OS === 'web') {
+            alert(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
+          } else {
+            Alert.alert('Friend Limit Reached', `You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
+          }
+          return;
+        }
+
+        // Check if target user is at friend cap
+        if (friendsCount >= MAX_FRIENDS) {
+          if (Platform.OS === 'web') {
+            alert(`${profile?.display_name || 'This user'} has reached their friend limit of ${MAX_FRIENDS}.`);
+          } else {
+            Alert.alert('Friend Limit Reached', `${profile?.display_name || 'This user'} has reached their friend limit of ${MAX_FRIENDS}.`);
+          }
+          return;
+        }
+
         // Send friend request
         const { error } = await supabase
           .from('friendships')
@@ -156,6 +216,16 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
 
         setFriendshipStatus('none');
       } else if (friendshipStatus === 'pending_received') {
+        // Check if current user is at friend cap before accepting
+        if (myFriendsCount >= MAX_FRIENDS) {
+          if (Platform.OS === 'web') {
+            alert(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
+          } else {
+            Alert.alert('Friend Limit Reached', `You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
+          }
+          return;
+        }
+
         // Accept friend request
         const { error } = await supabase
           .from('friendships')
@@ -167,6 +237,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
 
         setFriendshipStatus('accepted');
         setFriendsCount(prev => prev + 1);
+        setMyFriendsCount(prev => prev + 1);
       } else if (friendshipStatus === 'accepted') {
         // Unfriend
         const { error } = await supabase
@@ -179,6 +250,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
 
         setFriendshipStatus('none');
         setFriendsCount(prev => prev - 1);
+        setMyFriendsCount(prev => prev - 1);
       }
     } catch (error: any) {
       console.error('Error handling friend action:', error);
