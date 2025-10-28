@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Image, Platform, Alert, ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
@@ -15,6 +15,9 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   const [isPosting, setIsPosting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const MAX_IMAGES = 5;
+
+  const containerRef = useRef<any>(null);
+  const textInputRef = useRef<any>(null);
 
   const pickImage = async () => {
     if (imageUris.length >= MAX_IMAGES) {
@@ -118,7 +121,10 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
     e.preventDefault();
     e.stopPropagation();
     if (Platform.OS === 'web') {
-      setIsDragging(true);
+      // Only set dragging if we're entering the container, not a child element
+      if (e.currentTarget === e.target || e.currentTarget.contains(e.target)) {
+        setIsDragging(true);
+      }
     }
   };
 
@@ -126,7 +132,10 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
     e.preventDefault();
     e.stopPropagation();
     if (Platform.OS === 'web') {
-      setIsDragging(false);
+      // Only unset dragging if we're leaving the container itself
+      if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget)) {
+        setIsDragging(false);
+      }
     }
   };
 
@@ -167,21 +176,90 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
     }
   };
 
-  const containerProps = Platform.OS === 'web' ? {
-    onDragEnter: handleDragEnter,
-    onDragOver: handleDragOver,
-    onDragLeave: handleDragLeave,
-    onDrop: handleDrop,
-  } : {};
+  // Attach paste event listener on web
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !textInputRef.current) return;
+
+    const handlePaste = (e: ClipboardEvent) => {
+      const clipboardData = e.clipboardData;
+      if (!clipboardData) return;
+
+      const items = clipboardData.items;
+      if (!items) return;
+
+      const imageFiles: File[] = [];
+
+      // Extract image files from clipboard
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            imageFiles.push(file);
+          }
+        }
+      }
+
+      if (imageFiles.length === 0) return;
+
+      // Prevent default paste behavior if we found images
+      e.preventDefault();
+
+      const remainingSlots = MAX_IMAGES - imageUris.length;
+      if (remainingSlots === 0) {
+        alert(`You can only add up to ${MAX_IMAGES} images per post`);
+        return;
+      }
+
+      const filesToAdd = imageFiles.slice(0, remainingSlots);
+
+      // Convert files to blob URLs for preview
+      const newUris = filesToAdd.map(file => URL.createObjectURL(file));
+      setImageUris(prev => [...prev, ...newUris]);
+
+      if (imageFiles.length > remainingSlots) {
+        alert(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
+      }
+    };
+
+    // Get the actual DOM element
+    const inputElement = textInputRef.current;
+    if (inputElement) {
+      inputElement.addEventListener('paste', handlePaste);
+      return () => {
+        inputElement.removeEventListener('paste', handlePaste);
+      };
+    }
+  }, [imageUris.length]);
+
+  // Attach drag and drop event listeners on web
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !containerRef.current) return;
+
+    const container = containerRef.current;
+
+    container.addEventListener('dragenter', handleDragEnter);
+    container.addEventListener('dragover', handleDragOver);
+    container.addEventListener('dragleave', handleDragLeave);
+    container.addEventListener('drop', handleDrop);
+
+    return () => {
+      container.removeEventListener('dragenter', handleDragEnter);
+      container.removeEventListener('dragover', handleDragOver);
+      container.removeEventListener('dragleave', handleDragLeave);
+      container.removeEventListener('drop', handleDrop);
+    };
+  }, [imageUris.length]);
 
   return (
     <View
+      ref={containerRef}
       className="bg-slate-800 p-4 mb-4"
       style={{
+        position: 'relative',
         borderWidth: isDragging ? 2 : 1,
         borderColor: isDragging ? '#5eead4' : '#475569',
       }}
-      {...containerProps}
     >
       <Text className="text-slate-100 font-semibold text-base mb-3">
         What's on your mind?
@@ -195,21 +273,24 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(94, 234, 212, 0.1)',
+            backgroundColor: 'rgba(94, 234, 212, 0.15)',
             borderWidth: 2,
             borderColor: '#5eead4',
             borderRadius: 4,
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: 10,
+            zIndex: 1000,
             pointerEvents: 'none',
           }}
         >
-          <Text className="text-teal-400 text-lg font-semibold">Drop images here</Text>
+          <View className="bg-teal-500/90 px-6 py-4 rounded-lg">
+            <Text className="text-white text-xl font-bold">📷 Drop images here</Text>
+          </View>
         </View>
       )}
 
       <TextInput
+        ref={textInputRef}
         className="border border-slate-600 bg-slate-900 px-3 py-2 text-base min-h-[100px] mb-3 text-slate-200"
         placeholder="Share your thoughts... (Take your time, this is slow social)"
         placeholderTextColor="#94a3b8"

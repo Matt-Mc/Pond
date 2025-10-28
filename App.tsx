@@ -13,6 +13,7 @@ import UserProfileScreen from './src/screens/UserProfileScreen';
 import FriendRequestsScreen from './src/screens/FriendRequestsScreen';
 import FriendsScreen from './src/screens/FriendsScreen';
 import SearchResultsScreen from './src/screens/SearchResultsScreen';
+import CommunityButton from './src/components/CommunityButton';
 
 type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults';
 
@@ -118,6 +119,7 @@ function AppContent() {
           onNavigateToUserProfile={handleNavigateToUserProfile}
         />
       )}
+      <CommunityButton />
       <StatusBar style="light" />
     </>
   );

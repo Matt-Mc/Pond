@@ -14,9 +14,11 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
   const { user, signOut, updatePassword } = useAuth();
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [email, setEmail] = useState(user?.email || '');
+  const [bio, setBio] = useState('');
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
+  const [showEmail, setShowEmail] = useState(true);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -36,7 +38,7 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('avatar_url, show_own_posts_in_feed')
+        .select('avatar_url, bio, show_own_posts_in_feed, show_email')
         .eq('id', user?.id)
         .single();
 
@@ -44,8 +46,14 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
       if (data?.avatar_url) {
         setAvatarUrl(data.avatar_url);
       }
+      if (data?.bio) {
+        setBio(data.bio);
+      }
       if (data?.show_own_posts_in_feed !== undefined) {
         setShowOwnPostsInFeed(data.show_own_posts_in_feed);
+      }
+      if (data?.show_email !== undefined) {
+        setShowEmail(data.show_email);
       }
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -62,8 +70,10 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
         .from('profiles')
         .update({
           display_name: displayName,
+          bio: bio,
           avatar_url: avatarUrl,
           show_own_posts_in_feed: showOwnPostsInFeed,
+          show_email: showEmail,
           updated_at: new Date().toISOString(),
         })
         .eq('id', user.id);
@@ -355,7 +365,7 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
 
               <Text className="text-slate-200 font-medium mb-2">Email</Text>
               <TextInput
-                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-6"
+                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-4"
                 placeholder="your@email.com"
                 placeholderTextColor="#94a3b8"
                 value={email}
@@ -364,7 +374,41 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
                 keyboardType="email-address"
               />
 
+              <Text className="text-slate-200 font-medium mb-2">Bio</Text>
+              <TextInput
+                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-6"
+                placeholder="Tell us about yourself..."
+                placeholderTextColor="#94a3b8"
+                value={bio}
+                onChangeText={setBio}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                maxLength={200}
+              />
+              <Text className="text-slate-400 text-xs mb-6 -mt-4">
+                {bio.length}/200 characters
+              </Text>
+
               {/* Privacy Settings */}
+              <View className="border-t border-slate-700 pt-4 mb-4">
+                <Text className="text-slate-200 font-semibold mb-3 text-base">Privacy Settings</Text>
+
+                <View className="flex-row items-center justify-between mb-4">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-slate-200 font-medium mb-1">Show Email on Profile</Text>
+                    <Text className="text-slate-400 text-sm">Display your email address on your profile</Text>
+                  </View>
+                  <Switch
+                    value={showEmail}
+                    onValueChange={setShowEmail}
+                    trackColor={{ false: '#475569', true: '#14b8a6' }}
+                    thumbColor={showEmail ? '#fff' : '#cbd5e1'}
+                  />
+                </View>
+              </View>
+
+              {/* Feed Settings */}
               <View className="border-t border-slate-700 pt-4 mb-4">
                 <Text className="text-slate-200 font-semibold mb-3 text-base">Feed Settings</Text>
 

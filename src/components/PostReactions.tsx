@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, ScrollView } from 'react-native';
 import { ReactionGroup } from '../types/database';
+import ReactionUsersModal from './ReactionUsersModal';
+import ReactionTooltip from './ReactionTooltip';
 
 interface PostReactionsProps {
   postId: string;
@@ -18,6 +20,9 @@ export default function PostReactions({
   onRemoveReaction,
 }: PostReactionsProps) {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [selectedReaction, setSelectedReaction] = useState<ReactionGroup | null>(null);
+  const [showUsersModal, setShowUsersModal] = useState(false);
+  const [hoveredReaction, setHoveredReaction] = useState<string | null>(null);
 
   const handleEmojiPress = (emoji: string) => {
     const reaction = reactions.find((r) => r.emoji === emoji);
@@ -33,28 +38,44 @@ export default function PostReactions({
     handleEmojiPress(emoji);
   };
 
+  const handleLongPress = (reaction: ReactionGroup) => {
+    setSelectedReaction(reaction);
+    setShowUsersModal(true);
+  };
+
   return (
     <View className="mt-2">
       <View className="flex-row flex-wrap items-center gap-2">
         {reactions.map((reaction) => (
-          <TouchableOpacity
-            key={reaction.emoji}
-            onPress={() => handleEmojiPress(reaction.emoji)}
-            className={`flex-row items-center px-3 py-1.5 rounded-full ${
-              reaction.userHasReacted
-                ? 'bg-blue-500/20 border border-blue-500'
-                : 'bg-slate-700 border border-slate-600'
-            }`}
-          >
-            <Text className="text-base">{reaction.emoji}</Text>
-            <Text
-              className={`ml-1.5 text-sm font-medium ${
-                reaction.userHasReacted ? 'text-blue-400' : 'text-slate-300'
+          <View key={reaction.emoji} className="relative">
+            <TouchableOpacity
+              onPress={() => handleEmojiPress(reaction.emoji)}
+              onLongPress={() => handleLongPress(reaction)}
+              // @ts-ignore - web-only hover events
+              onMouseEnter={() => setHoveredReaction(reaction.emoji)}
+              onMouseLeave={() => setHoveredReaction(null)}
+              className={`flex-row items-center px-3 py-1.5 rounded-full ${
+                reaction.userHasReacted
+                  ? 'bg-blue-500/20 border border-blue-500'
+                  : 'bg-slate-700 border border-slate-600'
               }`}
             >
-              {reaction.count}
-            </Text>
-          </TouchableOpacity>
+              <Text className="text-base">{reaction.emoji}</Text>
+              <Text
+                className={`ml-1.5 text-sm font-medium ${
+                  reaction.userHasReacted ? 'text-blue-400' : 'text-slate-300'
+                }`}
+              >
+                {reaction.count}
+              </Text>
+            </TouchableOpacity>
+            {hoveredReaction === reaction.emoji && reaction.recentUserNames && (
+              <ReactionTooltip
+                userNames={reaction.recentUserNames}
+                totalCount={reaction.count}
+              />
+            )}
+          </View>
         ))}
 
         <TouchableOpacity
@@ -94,6 +115,13 @@ export default function PostReactions({
           </View>
         </TouchableOpacity>
       </Modal>
+
+      <ReactionUsersModal
+        visible={showUsersModal}
+        onClose={() => setShowUsersModal(false)}
+        emoji={selectedReaction?.emoji || ''}
+        userIds={selectedReaction?.users || []}
+      />
     </View>
   );
 }
