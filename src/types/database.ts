@@ -14,6 +14,7 @@ export interface Profile {
   avatar_url?: string;
   bio?: string;
   show_own_posts_in_feed?: boolean;
+  show_email?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -35,6 +36,7 @@ export interface ReactionGroup {
   count: number;
   userHasReacted: boolean;
   users: string[]; // user_ids who reacted with this emoji
+  recentUserNames?: string[]; // display names of the most recent 5 users
 }
 
 export interface Friendship {

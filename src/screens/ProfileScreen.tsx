@@ -4,9 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
-import { Post } from '../types/database';
+import { Post, ReactionGroup } from '../types/database';
 import { deletePostImage, uploadPostImage } from '../lib/storage';
 import ImageGallery from '../components/ImageGallery';
+import PostReactions from '../components/PostReactions';
+import { getPostReactions, addReaction, removeReaction } from '../lib/reactions';
 
 interface ProfileScreenProps {
   onBack: () => void;
@@ -26,6 +28,9 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   const [friendsCount, setFriendsCount] = useState(0);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [bio, setBio] = useState<string | null>(null);
+  const [showEmail, setShowEmail] = useState(true);
+  const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const MAX_IMAGES = 5;
   const MAX_FRIENDS = 100;
 
@@ -49,6 +54,18 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
       }
 
       setPosts(data || []);
+
+      // Fetch reactions for all posts
+      if (data && data.length > 0) {
+        const reactionsMap: Record<string, ReactionGroup[]> = {};
+        await Promise.all(
+          data.map(async (post) => {
+            const reactions = await getPostReactions(post.id, user.id);
+            reactionsMap[post.id] = reactions;
+          })
+        );
+        setPostReactions(reactionsMap);
+      }
     } catch (error: any) {
       console.error('Error fetching user posts:', error);
       if (Platform.OS === 'web') {
@@ -122,13 +139,19 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('avatar_url')
+        .select('avatar_url, bio, show_email')
         .eq('id', user.id)
         .single();
 
       if (error) throw error;
       if (data?.avatar_url) {
         setAvatarUrl(data.avatar_url);
+      }
+      if (data?.bio) {
+        setBio(data.bio);
+      }
+      if (data?.show_email !== undefined) {
+        setShowEmail(data.show_email);
       }
     } catch (error) {
       console.error('Error loading profile data:', error);
@@ -324,6 +347,32 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     }
   };
 
+  const handleAddReaction = async (postId: string, emoji: string) => {
+    if (!user) return;
+    const success = await addReaction(postId, user.id, emoji);
+    if (success) {
+      // Refresh reactions for this post
+      const reactions = await getPostReactions(postId, user.id);
+      setPostReactions(prev => ({
+        ...prev,
+        [postId]: reactions,
+      }));
+    }
+  };
+
+  const handleRemoveReaction = async (postId: string, emoji: string) => {
+    if (!user) return;
+    const success = await removeReaction(postId, user.id, emoji);
+    if (success) {
+      // Refresh reactions for this post
+      const reactions = await getPostReactions(postId, user.id);
+      setPostReactions(prev => ({
+        ...prev,
+        [postId]: reactions,
+      }));
+    }
+  };
+
   const formatTimestamp = (dateString: string): string => {
     const date = new Date(dateString);
     const now = new Date();
@@ -373,13 +422,24 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
               )}
             </View>
             <Text className="text-2xl font-bold text-slate-100 mb-2">{displayName}</Text>
-            <Text className="text-slate-400 text-base mb-1">{email}</Text>
-            <Text className="text-slate-500 text-sm mb-4">Joined {joinedDate}</Text>
+            {showEmail && <Text className="text-slate-400 text-base mb-1">{email}</Text>}
+            <Text className="text-slate-500 text-sm mb-3">Joined {joinedDate}</Text>
+
+            {/* Bio */}
+            {bio ? (
+              <Text className="text-slate-300 text-center text-base max-w-md px-4 mb-4">
+                {bio}
+              </Text>
+            ) : (
+              <Text className="text-slate-500 text-center text-sm italic mb-4">
+                No bio yet
+              </Text>
+            )}
 
             {/* Account Settings Button */}
             <TouchableOpacity
               onPress={onNavigateToSettings}
-              className="border border-teal-600 px-4 py-2 mt-2"
+              className="border border-teal-600 px-4 py-2"
             >
               <Text className="text-teal-400 text-sm">Account Settings</Text>
             </TouchableOpacity>
@@ -610,6 +670,16 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
 
                 {/* Post images - only show when not editing */}
                 {!editingPostId && post.image_url && <ImageGallery imageUrls={post.image_url} />}
+
+                {/* Post reactions - only show when not editing */}
+                {editingPostId !== post.id && (
+                  <PostReactions
+                    postId={post.id}
+                    reactions={postReactions[post.id] || []}
+                    onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
+                    onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
+                  />
+                )}
               </View>
             ))
           ) : (
