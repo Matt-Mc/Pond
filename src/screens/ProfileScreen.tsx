@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Image, TouchableOpacity, Platform, Alert, TextInput } from 'react-native';
+import { View, Text, ScrollView, Image, TouchableOpacity, Pressable, Platform, Alert, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
@@ -12,9 +12,10 @@ interface ProfileScreenProps {
   onBack: () => void;
   onNavigateToSettings: () => void;
   onNavigateToFriendRequests: () => void;
+  onNavigateToFriends: () => void;
 }
 
-export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigateToFriendRequests }: ProfileScreenProps) {
+export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigateToFriendRequests, onNavigateToFriends }: ProfileScreenProps) {
   const { user } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +27,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const MAX_IMAGES = 5;
+  const MAX_FRIENDS = 100;
 
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
   const initials = displayName.slice(0, 2).toUpperCase();
@@ -64,15 +66,24 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
 
     try {
       // Count accepted friendships where this user is involved
-      const { count, error } = await supabase
+      // Using two separate queries and combining them to ensure accurate count
+      const { data: friendships1, error: error1 } = await supabase
         .from('friendships')
-        .select('*', { count: 'exact', head: true })
+        .select('id')
         .eq('status', 'accepted')
-        .or(`user_id_1.eq.${user.id},user_id_2.eq.${user.id}`);
+        .eq('user_id_1', user.id);
 
-      if (error) throw error;
+      const { data: friendships2, error: error2 } = await supabase
+        .from('friendships')
+        .select('id')
+        .eq('status', 'accepted')
+        .eq('user_id_2', user.id);
 
-      setFriendsCount(count || 0);
+      if (error1) throw error1;
+      if (error2) throw error2;
+
+      const totalCount = (friendships1?.length || 0) + (friendships2?.length || 0);
+      setFriendsCount(totalCount);
     } catch (error: any) {
       console.error('Error fetching friends count:', error);
     }
@@ -375,15 +386,39 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
           </View>
 
           {/* Stats */}
-          <View className="flex-row justify-center mb-8 pb-8 border-b border-slate-700">
+          <View className="flex-row justify-center items-baseline mb-8 pb-8 border-b border-slate-700">
             <View className="items-center mx-8">
               <Text className="text-2xl font-bold text-teal-400">{posts.length}</Text>
               <Text className="text-slate-400 text-sm">Posts</Text>
             </View>
-            <View className="items-center mx-8">
-              <Text className="text-2xl font-bold text-teal-400">{friendsCount}</Text>
-              <Text className="text-slate-400 text-sm">Friends</Text>
-            </View>
+            <Pressable onPress={onNavigateToFriends} className="mx-8">
+              {({ pressed, hovered }) => (
+                <View className="items-center" style={{ transform: [{ scale: pressed || hovered ? 1.1 : 1 }] }}>
+                  <Text className="text-2xl font-bold text-teal-400">
+                    {friendsCount}<Text className="text-slate-500">/{MAX_FRIENDS}</Text>
+                  </Text>
+                  <Text
+                    className="text-sm"
+                    style={{
+                      color: pressed || hovered ? '#5eead4' : '#94a3b8',
+                      textDecorationLine: pressed || hovered ? 'underline' : 'none',
+                    }}
+                  >
+                    Friends
+                  </Text>
+                  {friendsCount < MAX_FRIENDS && (
+                    <Text className="text-slate-500 text-xs mt-1">
+                      {MAX_FRIENDS - friendsCount} slots left
+                    </Text>
+                  )}
+                  {friendsCount >= MAX_FRIENDS && (
+                    <Text className="text-yellow-500 text-xs mt-1">
+                      Friend limit reached
+                    </Text>
+                  )}
+                </View>
+              )}
+            </Pressable>
           </View>
 
           {/* Friend Requests Button */}

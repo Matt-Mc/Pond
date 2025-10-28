@@ -36,3 +36,13 @@ export interface ReactionGroup {
   userHasReacted: boolean;
   users: string[]; // user_ids who reacted with this emoji
 }
+
+export interface Friendship {
+  id: string;
+  user_id_1: string;
+  user_id_2: string;
+  requester_id: string;
+  status: 'pending' | 'accepted';
+  created_at: string;
+  updated_at: string;
+}

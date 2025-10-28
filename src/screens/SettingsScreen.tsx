@@ -16,7 +16,6 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
   const [email, setEmail] = useState(user?.email || '');
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
-  const [privateAccount, setPrivateAccount] = useState(false);
   const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -367,20 +366,7 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
 
               {/* Privacy Settings */}
               <View className="border-t border-slate-700 pt-4 mb-4">
-                <Text className="text-slate-200 font-semibold mb-3 text-base">Privacy Settings</Text>
-
-                <View className="flex-row items-center justify-between mb-4">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-slate-200 font-medium mb-1">Private Account</Text>
-                    <Text className="text-slate-400 text-sm">Only approved followers can see your posts</Text>
-                  </View>
-                  <Switch
-                    value={privateAccount}
-                    onValueChange={setPrivateAccount}
-                    trackColor={{ false: '#475569', true: '#14b8a6' }}
-                    thumbColor={privateAccount ? '#fff' : '#cbd5e1'}
-                  />
-                </View>
+                <Text className="text-slate-200 font-semibold mb-3 text-base">Feed Settings</Text>
 
                 <View className="flex-row items-center justify-between">
                   <View className="flex-1 mr-4">
