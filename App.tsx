@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './src/lib/AuthContext';
+import LandingScreen from './src/screens/LandingScreen';
 import SignInScreen from './src/screens/SignInScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import FeedScreen from './src/screens/FeedScreen';
@@ -10,19 +11,22 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import UserProfileScreen from './src/screens/UserProfileScreen';
 import FriendRequestsScreen from './src/screens/FriendRequestsScreen';
+import FriendsScreen from './src/screens/FriendsScreen';
+import SearchResultsScreen from './src/screens/SearchResultsScreen';
 
-type Screen = 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests';
+type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults';
 
 function AppContent() {
   const { user, loading } = useAuth();
-  const [currentScreen, setCurrentScreen] = useState<Screen>('signIn');
+  const [currentScreen, setCurrentScreen] = useState<Screen>('landing');
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [resetPasswordEmail, setResetPasswordEmail] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Set initial screen to feed when user is logged in
   // Must be before any conditional returns to follow Rules of Hooks
   useEffect(() => {
-    if (user && (currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
+    if (user && (currentScreen === 'landing' || currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
       setCurrentScreen('feed');
     }
   }, [user]); // Only depend on user to avoid infinite loop
@@ -38,12 +42,16 @@ function AppContent() {
   if (!user) {
     return (
       <>
+        {currentScreen === 'landing' && (
+          <LandingScreen onNavigateToSignIn={() => setCurrentScreen('signIn')} />
+        )}
         {currentScreen === 'signIn' && (
           <SignInScreen
             onNavigateToResetPassword={(email) => {
               setResetPasswordEmail(email);
               setCurrentScreen('resetPassword');
             }}
+            onNavigateToLanding={() => setCurrentScreen('landing')}
           />
         )}
         {currentScreen === 'resetPassword' && (
@@ -62,6 +70,11 @@ function AppContent() {
     setCurrentScreen('userProfile');
   };
 
+  const handleNavigateToSearch = (query: string) => {
+    setSearchQuery(query);
+    setCurrentScreen('searchResults');
+  };
+
   return (
     <>
       {currentScreen === 'feed' && (
@@ -69,6 +82,7 @@ function AppContent() {
           onNavigateToProfile={() => setCurrentScreen('profile')}
           onNavigateToSettings={() => setCurrentScreen('settings')}
           onNavigateToUserProfile={handleNavigateToUserProfile}
+          onNavigateToSearch={handleNavigateToSearch}
         />
       )}
       {currentScreen === 'profile' && (
@@ -76,6 +90,7 @@ function AppContent() {
           onBack={() => setCurrentScreen('feed')}
           onNavigateToSettings={() => setCurrentScreen('settings')}
           onNavigateToFriendRequests={() => setCurrentScreen('friendRequests')}
+          onNavigateToFriends={() => setCurrentScreen('friends')}
         />
       )}
       {currentScreen === 'settings' && (
@@ -89,6 +104,19 @@ function AppContent() {
       )}
       {currentScreen === 'friendRequests' && (
         <FriendRequestsScreen onBack={() => setCurrentScreen('profile')} />
+      )}
+      {currentScreen === 'friends' && (
+        <FriendsScreen
+          onBack={() => setCurrentScreen('profile')}
+          onNavigateToUserProfile={handleNavigateToUserProfile}
+        />
+      )}
+      {currentScreen === 'searchResults' && (
+        <SearchResultsScreen
+          searchQuery={searchQuery}
+          onBack={() => setCurrentScreen('feed')}
+          onNavigateToUserProfile={handleNavigateToUserProfile}
+        />
       )}
       <StatusBar style="light" />
     </>

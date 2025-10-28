@@ -46,9 +46,10 @@ interface FeedScreenProps {
   onNavigateToProfile: () => void;
   onNavigateToSettings: () => void;
   onNavigateToUserProfile: (userId: string) => void;
+  onNavigateToSearch: (query: string) => void;
 }
 
-export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile }: FeedScreenProps) {
+export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch }: FeedScreenProps) {
   const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
@@ -255,6 +256,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         onNavigateToProfile={onNavigateToProfile}
         onNavigateToSettings={onNavigateToSettings}
         onNavigateToUserProfile={onNavigateToUserProfile}
+        onNavigateToSearch={onNavigateToSearch}
       />
 
       <ScrollView
@@ -267,8 +269,8 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         <View className="w-full max-w-3xl px-4 py-6">
           <View className="flex-row items-center justify-center mb-8">
             <SvgXml xml={LOGO_SVG} width={50} height={50} />
-            <Text className="text-3xl font-bold text-teal-400 ml-3">
-              Pond
+            <Text className="text-3xl font-bold text-white ml-3">
+              pond.
             </Text>
           </View>
 

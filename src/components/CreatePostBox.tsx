@@ -13,6 +13,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const MAX_IMAGES = 5;
 
   const pickImage = async () => {
@@ -112,11 +113,101 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
     setImageUris(prev => prev.filter((_, i) => i !== index));
   };
 
+  // Drag and drop handlers (web only)
+  const handleDragEnter = (e: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (Platform.OS === 'web') {
+      setIsDragging(true);
+    }
+  };
+
+  const handleDragLeave = (e: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (Platform.OS === 'web') {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDragOver = (e: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const handleDrop = async (e: any) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+
+    if (Platform.OS !== 'web') return;
+
+    const files = Array.from(e.dataTransfer.files) as File[];
+    const imageFiles = files.filter(file => file.type.startsWith('image/'));
+
+    if (imageFiles.length === 0) {
+      alert('Please drop image files only');
+      return;
+    }
+
+    const remainingSlots = MAX_IMAGES - imageUris.length;
+    if (remainingSlots === 0) {
+      alert(`You can only add up to ${MAX_IMAGES} images per post`);
+      return;
+    }
+
+    const filesToAdd = imageFiles.slice(0, remainingSlots);
+
+    // Convert files to blob URLs for preview
+    const newUris = filesToAdd.map(file => URL.createObjectURL(file));
+    setImageUris(prev => [...prev, ...newUris]);
+
+    if (imageFiles.length > remainingSlots) {
+      alert(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
+    }
+  };
+
+  const containerProps = Platform.OS === 'web' ? {
+    onDragEnter: handleDragEnter,
+    onDragOver: handleDragOver,
+    onDragLeave: handleDragLeave,
+    onDrop: handleDrop,
+  } : {};
+
   return (
-    <View className="border border-slate-600 bg-slate-800 p-4 mb-4">
+    <View
+      className="bg-slate-800 p-4 mb-4"
+      style={{
+        borderWidth: isDragging ? 2 : 1,
+        borderColor: isDragging ? '#5eead4' : '#475569',
+      }}
+      {...containerProps}
+    >
       <Text className="text-slate-100 font-semibold text-base mb-3">
         What's on your mind?
       </Text>
+
+      {isDragging && Platform.OS === 'web' && (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(94, 234, 212, 0.1)',
+            borderWidth: 2,
+            borderColor: '#5eead4',
+            borderRadius: 4,
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10,
+            pointerEvents: 'none',
+          }}
+        >
+          <Text className="text-teal-400 text-lg font-semibold">Drop images here</Text>
+        </View>
+      )}
 
       <TextInput
         className="border border-slate-600 bg-slate-900 px-3 py-2 text-base min-h-[100px] mb-3 text-slate-200"

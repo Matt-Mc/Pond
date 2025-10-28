@@ -5,6 +5,7 @@ import { SvgXml } from 'react-native-svg';
 
 interface SignInScreenProps {
   onNavigateToResetPassword?: (email: string) => void;
+  onNavigateToLanding?: () => void;
 }
 
 // Custom alert function that works on all platforms
@@ -76,7 +77,7 @@ const LOGO_SVG = `
 </svg>
 `;
 
-export default function SignInScreen({ onNavigateToResetPassword }: SignInScreenProps = {}) {
+export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLanding }: SignInScreenProps = {}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -203,12 +204,22 @@ export default function SignInScreen({ onNavigateToResetPassword }: SignInScreen
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       className="flex-1 bg-slate-900"
     >
+      {/* Back button */}
+      {onNavigateToLanding && (
+        <View className="bg-slate-800 border-b border-slate-700 py-3 px-4">
+          <TouchableOpacity onPress={onNavigateToLanding} className="flex-row items-center">
+            <Text className="text-teal-400 text-lg mr-2">←</Text>
+            <Text className="text-teal-400 text-base">Back to Home</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       <View className="flex-1 items-center justify-center p-6">
         <View className="border border-slate-600 bg-slate-800 p-8 w-full max-w-md">
           <View className="mb-8 items-center">
             <SvgXml xml={LOGO_SVG} width={120} height={120} />
             <Text className="text-3xl font-bold text-slate-100 mb-2 text-center mt-4">
-              Welcome to Pond
+              Welcome to pond.
             </Text>
             <Text className="text-slate-300 text-center text-base">
               {isForgotPassword ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to continue'}

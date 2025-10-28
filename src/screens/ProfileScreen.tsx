@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, Image, TouchableOpacity, Platform, Alert, TextInput } from 'react-native';
+import { View, Text, ScrollView, Image, TouchableOpacity, Pressable, Platform, Alert, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
@@ -12,9 +12,10 @@ interface ProfileScreenProps {
   onBack: () => void;
   onNavigateToSettings: () => void;
   onNavigateToFriendRequests: () => void;
+  onNavigateToFriends: () => void;
 }
 
-export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigateToFriendRequests }: ProfileScreenProps) {
+export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigateToFriendRequests, onNavigateToFriends }: ProfileScreenProps) {
   const { user } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -380,10 +381,22 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
               <Text className="text-2xl font-bold text-teal-400">{posts.length}</Text>
               <Text className="text-slate-400 text-sm">Posts</Text>
             </View>
-            <View className="items-center mx-8">
-              <Text className="text-2xl font-bold text-teal-400">{friendsCount}</Text>
-              <Text className="text-slate-400 text-sm">Friends</Text>
-            </View>
+            <Pressable onPress={onNavigateToFriends} className="items-center mx-8">
+              {({ pressed, hovered }) => (
+                <View className="items-center" style={{ transform: [{ scale: pressed || hovered ? 1.1 : 1 }] }}>
+                  <Text className="text-2xl font-bold text-teal-400">{friendsCount}</Text>
+                  <Text
+                    className="text-sm"
+                    style={{
+                      color: pressed || hovered ? '#5eead4' : '#94a3b8',
+                      textDecorationLine: pressed || hovered ? 'underline' : 'none',
+                    }}
+                  >
+                    Friends
+                  </Text>
+                </View>
+              )}
+            </Pressable>
           </View>
 
           {/* Friend Requests Button */}
