@@ -133,7 +133,3 @@ Currently using a simple state-based navigation system. Screens are conditionall
 ## Contributing
 
 This is a personal project, but feedback and suggestions are welcome! Feel free to open an issue to discuss potential changes.
-
-## License
-
-MIT
