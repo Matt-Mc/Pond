@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types/database';
+import { getFriendsCount } from '../lib/friendships';
 
 interface FriendRequestsScreenProps {
   onBack: () => void;
@@ -34,25 +35,8 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
     if (!user) return;
 
     try {
-      // Count my accepted friendships
-      // Using two separate queries and combining them to ensure accurate count
-      const { data: friendships1, error: error1 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_1', user.id);
-
-      const { data: friendships2, error: error2 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_2', user.id);
-
-      if (error1) throw error1;
-      if (error2) throw error2;
-
-      const totalCount = (friendships1?.length || 0) + (friendships2?.length || 0);
-      setMyFriendsCount(totalCount);
+      const count = await getFriendsCount(user.id);
+      setMyFriendsCount(count);
     } catch (error: any) {
       console.error('Error fetching my friends count:', error);
     }

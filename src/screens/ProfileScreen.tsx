@@ -9,6 +9,7 @@ import { deletePostImage, uploadPostImage } from '../lib/storage';
 import ImageGallery from '../components/ImageGallery';
 import PostReactions from '../components/PostReactions';
 import { getPostReactions, addReaction, removeReaction } from '../lib/reactions';
+import { getFriendsCount } from '../lib/friendships';
 
 interface ProfileScreenProps {
   onBack: () => void;
@@ -82,25 +83,8 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     if (!user) return;
 
     try {
-      // Count accepted friendships where this user is involved
-      // Using two separate queries and combining them to ensure accurate count
-      const { data: friendships1, error: error1 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_1', user.id);
-
-      const { data: friendships2, error: error2 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_2', user.id);
-
-      if (error1) throw error1;
-      if (error2) throw error2;
-
-      const totalCount = (friendships1?.length || 0) + (friendships2?.length || 0);
-      setFriendsCount(totalCount);
+      const count = await getFriendsCount(user.id);
+      setFriendsCount(count);
     } catch (error: any) {
       console.error('Error fetching friends count:', error);
     }

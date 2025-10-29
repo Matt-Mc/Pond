@@ -5,6 +5,7 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Post, Profile } from '../types/database';
 import ImageGallery from '../components/ImageGallery';
+import { getFriendsCount } from '../lib/friendships';
 
 interface UserProfileScreenProps {
   userId: string;
@@ -33,25 +34,8 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     if (!user) return;
 
     try {
-      // Count my accepted friendships
-      // Using two separate queries and combining them to ensure accurate count
-      const { data: friendships1, error: error1 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_1', user.id);
-
-      const { data: friendships2, error: error2 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_2', user.id);
-
-      if (error1) throw error1;
-      if (error2) throw error2;
-
-      const totalCount = (friendships1?.length || 0) + (friendships2?.length || 0);
-      setMyFriendsCount(totalCount);
+      const count = await getFriendsCount(user.id);
+      setMyFriendsCount(count);
     } catch (error: any) {
       console.error('Error fetching my friends count:', error);
     }
@@ -139,25 +123,8 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
 
   const fetchFriendsCount = async () => {
     try {
-      // Count accepted friendships where this user is involved
-      // Using two separate queries and combining them to ensure accurate count
-      const { data: friendships1, error: error1 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_1', userId);
-
-      const { data: friendships2, error: error2 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_2', userId);
-
-      if (error1) throw error1;
-      if (error2) throw error2;
-
-      const totalCount = (friendships1?.length || 0) + (friendships2?.length || 0);
-      setFriendsCount(totalCount);
+      const count = await getFriendsCount(userId);
+      setFriendsCount(count);
     } catch (error: any) {
       console.error('Error fetching friends count:', error);
     }

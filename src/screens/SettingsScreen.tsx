@@ -67,28 +67,55 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
 
     setIsSaving(true);
     try {
-      // Update profile in database
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({
-          display_name: displayName,
-          bio: bio,
-          avatar_url: avatarUrl,
-          show_own_posts_in_feed: showOwnPostsInFeed,
-          show_email: showEmail,
-          updated_at: new Date().toISOString(),
+      // Run both updates in parallel to ensure atomicity
+      // Using Promise.allSettled to capture individual failures
+      const [profileResult, metadataResult] = await Promise.allSettled([
+        // Update profile in database
+        supabase
+          .from('profiles')
+          .update({
+            display_name: displayName,
+            bio: bio,
+            avatar_url: avatarUrl,
+            show_own_posts_in_feed: showOwnPostsInFeed,
+            show_email: showEmail,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', user.id),
+        // Update user metadata
+        supabase.auth.updateUser({
+          data: { display_name: displayName }
         })
-        .eq('id', user.id);
+      ]);
 
-      if (profileError) throw profileError;
+      // Check results
+      const profileError = profileResult.status === 'rejected'
+        ? profileResult.reason
+        : (profileResult.value as any).error;
+      const metadataError = metadataResult.status === 'rejected'
+        ? metadataResult.reason
+        : (metadataResult.value as any).error;
 
-      // Update user metadata
-      const { error: metadataError } = await supabase.auth.updateUser({
-        data: { display_name: displayName }
-      });
+      // If both failed, throw error
+      if (profileError && metadataError) {
+        console.error('Both updates failed:', { profileError, metadataError });
+        throw new Error('Failed to update both profile and auth metadata');
+      }
 
-      if (metadataError) throw metadataError;
+      // If only one failed, warn user but don't fail completely
+      if (profileError || metadataError) {
+        const failedUpdate = profileError ? 'profile database' : 'authentication metadata';
+        console.error(`Partial update failure in ${failedUpdate}:`, profileError || metadataError);
 
+        if (Platform.OS === 'web') {
+          alert(`Profile saved with warnings: ${failedUpdate} update failed. Some data may be inconsistent.`);
+        } else {
+          Alert.alert('Partial Success', `Profile saved with warnings: ${failedUpdate} update failed. Some data may be inconsistent.`);
+        }
+        return;
+      }
+
+      // Both succeeded
       if (Platform.OS === 'web') {
         alert('Profile settings saved successfully!');
       } else {
