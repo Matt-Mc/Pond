@@ -1,14 +1,27 @@
 # Pond 🌊
 
-A Slow Social Media platform built on the ethos of https://herman.bearblog.dev/slow-social-media/
+A Slow Social Media platform built on the ethos of [Slow Social Media](https://herman.bearblog.dev/slow-social-media/). Pond is designed to encourage thoughtful, meaningful connections and reduce the addictive patterns of traditional social media.
+
+## Features
+
+- **Thoughtful Posting** - Create posts with support for rich text and images
+- **Friend System** - Connect with friends through requests and manage your network
+- **Reactions** - Express yourself with emoji reactions to posts
+- **User Profiles** - Customizable profiles with bio and avatar
+- **Search** - Find and connect with other users
+- **Community Features** - Engage with your network in meaningful ways
+- **Secure Authentication** - Email-based auth with password reset
 
 ## Tech Stack
 
-- **Expo SDK 54** - React Native framework
-- **TypeScript** - Type-safe JavaScript
-- **NativeWind v4** - Tailwind CSS for React Native
-- **React Native Reanimated** - Animations
+- **Expo SDK 54** with React Native 0.81.4
+- **React 19.1.0** with new architecture enabled
+- **TypeScript** with strict mode for type safety
+- **Supabase** - Backend as a service (database, auth, storage)
+- **NativeWind v4** - Tailwind CSS for React Native styling
+- **React Native Reanimated** - Smooth animations
 - **React Native Safe Area Context** - Safe area handling
+- **AsyncStorage** - Persistent local storage
 
 ## Project Structure
 
@@ -35,13 +48,27 @@ pond/
 - npm or yarn
 - For iOS: macOS with Xcode
 - For Android: Android Studio with SDK
+- A Supabase project (free tier available at [supabase.com](https://supabase.com))
 
 ### Installation
+
+1. Clone the repository and install dependencies:
 
 ```bash
 cd pond
 npm install
 ```
+
+2. Set up environment variables:
+
+Create a `.env` file in the root directory:
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=your_supabase_project_url
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+```
+
+Get these values from your Supabase project settings.
 
 ### Running the App
 
@@ -77,9 +104,36 @@ export default function MyComponent() {
 }
 ```
 
-## Scripts
+## Available Scripts
 
 - `npm start` - Start the Expo development server
 - `npm run android` - Run on Android
 - `npm run ios` - Run on iOS
 - `npm run web` - Run on web browser
+- `npm run build` - Export web build for production
+
+## Architecture & Key Concepts
+
+### Styling with NativeWind
+
+NativeWind brings Tailwind CSS to React Native. All styling uses the `className` prop with Tailwind utility classes. The configuration is fully set up in:
+- `tailwind.config.js` - Tailwind configuration
+- `babel.config.js` - NativeWind Babel preset
+- `metro.config.js` - Metro bundler config with NativeWind
+- `global.css` - Tailwind directives
+
+### Authentication
+
+The app uses Supabase Auth with session persistence via AsyncStorage. The `AuthContext` (src/lib/AuthContext.tsx:1) provides authentication state throughout the app.
+
+### Navigation
+
+Currently using a simple state-based navigation system. Screens are conditionally rendered based on the current screen state in App.tsx:1.
+
+## Contributing
+
+This is a personal project, but feedback and suggestions are welcome! Feel free to open an issue to discuss potential changes.
+
+## License
+
+MIT
