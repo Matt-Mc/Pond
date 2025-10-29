@@ -133,7 +133,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
         const { data, error: postsError } = await query
           .order('created_at', { ascending: false })
-          .limit(5); // Only fetch up to 5 new posts
+          .limit(cachedData ? 5 : 100); // Only fetch up to 5 new posts when updating cache, 100 on initial load
 
         if (postsError) {
           throw postsError;
