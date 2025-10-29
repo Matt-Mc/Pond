@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
 import { uploadProfileImage, deleteProfileImage } from '../lib/storage';
 import { supabase } from '../lib/supabase';
+import { downloadUserDataAsJson } from '../lib/dataExport';
 
 interface SettingsScreenProps {
   onBack: () => void;
@@ -26,6 +27,7 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [isExportingData, setIsExportingData] = useState(false);
 
   // Load current profile data
   useEffect(() => {
@@ -274,6 +276,30 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
       }
     } finally {
       setIsChangingPassword(false);
+    }
+  };
+
+  const handleDownloadData = async () => {
+    if (!user?.id) return;
+
+    setIsExportingData(true);
+    try {
+      await downloadUserDataAsJson(user.id, displayName || 'user');
+
+      if (Platform.OS === 'web') {
+        alert('Your data has been downloaded successfully!');
+      } else {
+        Alert.alert('Success', 'Your data has been downloaded successfully!');
+      }
+    } catch (error) {
+      console.error('Error downloading data:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to download data. Please try again.');
+      } else {
+        Alert.alert('Error', 'Failed to download data. Please try again.');
+      }
+    } finally {
+      setIsExportingData(false);
     }
   };
 
@@ -547,6 +573,31 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
                 className="py-3"
               >
                 <Text className="text-teal-400 text-base">Sign Out</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Data & Privacy Section */}
+          <View className="mb-8">
+            <Text className="text-xl font-semibold text-slate-100 mb-4">Data & Privacy</Text>
+
+            <View className="bg-slate-800 border border-slate-600 p-4">
+              <TouchableOpacity
+                onPress={handleDownloadData}
+                disabled={isExportingData}
+                className="py-3"
+              >
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1">
+                    <Text className="text-slate-200 text-base font-medium">Download Your Data</Text>
+                    <Text className="text-slate-400 text-sm mt-1">
+                      Export all your personal data (profile, posts, reactions, friendships)
+                    </Text>
+                  </View>
+                  {isExportingData && (
+                    <ActivityIndicator size="small" color="#14b8a6" className="ml-2" />
+                  )}
+                </View>
               </TouchableOpacity>
             </View>
           </View>
