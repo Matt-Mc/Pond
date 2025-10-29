@@ -67,8 +67,13 @@ function AppContent() {
   }
 
   const handleNavigateToUserProfile = (userId: string) => {
-    setViewingUserId(userId);
-    setCurrentScreen('userProfile');
+    // If viewing own profile, navigate to profile screen instead
+    if (user && userId === user.id) {
+      setCurrentScreen('profile');
+    } else {
+      setViewingUserId(userId);
+      setCurrentScreen('userProfile');
+    }
   };
 
   const handleNavigateToSearch = (query: string) => {
