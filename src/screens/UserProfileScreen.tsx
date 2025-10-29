@@ -5,6 +5,7 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Post, Profile } from '../types/database';
 import ImageGallery from '../components/ImageGallery';
+import PostContent from '../components/PostContent';
 
 interface UserProfileScreenProps {
   userId: string;
@@ -371,9 +372,9 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
                 </View>
 
                 {/* Post content */}
-                <Text className="text-slate-200 text-base leading-relaxed mb-3">
-                  {post.content}
-                </Text>
+                <View className="mb-3">
+                  <PostContent content={post.content} />
+                </View>
 
                 {/* Post images */}
                 {post.image_url && <ImageGallery imageUrls={post.image_url} />}

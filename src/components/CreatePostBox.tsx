@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, Image, Platform, Alert, Scroll
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
 import { uploadPostImage } from '../lib/storage';
+import MarkdownToolbar from './MarkdownToolbar';
 
 interface CreatePostBoxProps {
   onPostCreated: () => void;
@@ -14,6 +15,8 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [selection, setSelection] = useState({ start: 0, end: 0 });
   const MAX_IMAGES = 5;
 
   const containerRef = useRef<any>(null);
@@ -114,6 +117,40 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
 
   const removeImage = (index: number) => {
     setImageUris(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleInsertMarkdown = (before: string, after?: string) => {
+    const start = selection.start;
+    const end = selection.end;
+    const selectedText = content.substring(start, end);
+
+    let newText: string;
+    let newCursorPos: number;
+
+    if (after) {
+      // Wrapping syntax (e.g., **bold**, *italic*)
+      newText = content.substring(0, start) + before + selectedText + after + content.substring(end);
+      newCursorPos = selectedText ? end + before.length + after.length : start + before.length;
+    } else {
+      // Prefix syntax (e.g., # heading, - list)
+      newText = content.substring(0, start) + before + selectedText + content.substring(end);
+      newCursorPos = start + before.length + selectedText.length;
+    }
+
+    setContent(newText);
+
+    // Focus the text input and set cursor position
+    if (textInputRef.current) {
+      textInputRef.current.focus();
+      // Set selection after a brief delay to ensure the text is updated
+      setTimeout(() => {
+        if (textInputRef.current?.setNativeProps) {
+          textInputRef.current.setNativeProps({
+            selection: { start: newCursorPos, end: newCursorPos }
+          });
+        }
+      }, 10);
+    }
   };
 
   // Drag and drop handlers (web only)
@@ -261,9 +298,20 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         borderColor: isDragging ? '#5eead4' : '#475569',
       }}
     >
-      <Text className="text-slate-100 font-semibold text-base mb-3">
-        What's on your mind?
-      </Text>
+      <View className="flex-row justify-between items-center mb-3">
+        <Text className="text-slate-100 font-semibold text-base">
+          What's on your mind?
+        </Text>
+        <TouchableOpacity
+          onPress={() => setShowAdvanced(!showAdvanced)}
+          className={`px-3 py-1 border ${showAdvanced ? 'bg-teal-600 border-teal-600' : 'bg-slate-700 border-slate-600'}`}
+          style={{ borderRadius: 4 }}
+        >
+          <Text className={`text-xs font-semibold ${showAdvanced ? 'text-white' : 'text-slate-300'}`}>
+            Advanced {showAdvanced ? '✓' : ''}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
       {isDragging && Platform.OS === 'web' && (
         <View
@@ -296,10 +344,15 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         placeholderTextColor="#94a3b8"
         value={content}
         onChangeText={setContent}
+        onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
         multiline
         textAlignVertical="top"
         onFocus={() => setIsExpanded(true)}
       />
+
+      {showAdvanced && (
+        <MarkdownToolbar onInsertMarkdown={handleInsertMarkdown} />
+      )}
 
       {imageUris.length > 0 && (
         <View className="mb-3">
