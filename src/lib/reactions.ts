@@ -106,3 +106,102 @@ export async function removeReaction(
 
   return true;
 }
+
+/**
+ * Optimistically adds a reaction to the local state without fetching from server
+ * Reduces database calls by updating UI immediately
+ *
+ * @param reactions - Current reaction groups
+ * @param emoji - Emoji to add
+ * @param userId - User ID adding the reaction
+ * @param userName - Display name of the user (for tooltip)
+ * @returns Updated reaction groups
+ */
+export function optimisticallyAddReaction(
+  reactions: ReactionGroup[],
+  emoji: string,
+  userId: string,
+  userName: string = 'You'
+): ReactionGroup[] {
+  // Clone reactions array
+  const updated = [...reactions];
+
+  // Find existing reaction group for this emoji
+  const existingIndex = updated.findIndex(r => r.emoji === emoji);
+
+  if (existingIndex >= 0) {
+    // Emoji already exists, update it
+    const existing = { ...updated[existingIndex] };
+
+    // Only add if user hasn't already reacted
+    if (!existing.userHasReacted) {
+      existing.count++;
+      existing.userHasReacted = true;
+      existing.users = [...existing.users, userId];
+
+      // Add to recent user names (keep max 5)
+      const recentNames = [...(existing.recentUserNames || [])];
+      if (recentNames.length < 5) {
+        recentNames.unshift(userName);
+      }
+      existing.recentUserNames = recentNames;
+
+      updated[existingIndex] = existing;
+    }
+  } else {
+    // New emoji, create new group
+    updated.push({
+      emoji,
+      count: 1,
+      userHasReacted: true,
+      users: [userId],
+      recentUserNames: [userName],
+    });
+  }
+
+  return updated;
+}
+
+/**
+ * Optimistically removes a reaction from the local state without fetching from server
+ * Reduces database calls by updating UI immediately
+ *
+ * @param reactions - Current reaction groups
+ * @param emoji - Emoji to remove
+ * @param userId - User ID removing the reaction
+ * @returns Updated reaction groups
+ */
+export function optimisticallyRemoveReaction(
+  reactions: ReactionGroup[],
+  emoji: string,
+  userId: string
+): ReactionGroup[] {
+  // Clone reactions array
+  const updated = [...reactions];
+
+  // Find existing reaction group for this emoji
+  const existingIndex = updated.findIndex(r => r.emoji === emoji);
+
+  if (existingIndex >= 0) {
+    const existing = { ...updated[existingIndex] };
+
+    // Only remove if user has reacted
+    if (existing.userHasReacted) {
+      existing.count--;
+      existing.userHasReacted = false;
+      existing.users = existing.users.filter(id => id !== userId);
+
+      // Remove from recent user names
+      existing.recentUserNames = (existing.recentUserNames || []).slice(1);
+
+      // If count is 0, remove the entire group
+      if (existing.count === 0) {
+        updated.splice(existingIndex, 1);
+      } else {
+        updated[existingIndex] = existing;
+      }
+    }
+  }
+
+  return updated;
+}
