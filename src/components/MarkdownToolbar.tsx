@@ -42,6 +42,10 @@ export default function MarkdownToolbar({ onInsertMarkdown }: MarkdownToolbarPro
             onPress={() => onInsertMarkdown(button.before, button.after)}
             className="bg-slate-700 border border-slate-600 px-3 py-1.5 min-w-[36px] items-center justify-center"
             style={{ borderRadius: 4 }}
+            // @ts-ignore - title attribute works on web for tooltips
+            title={button.tooltip}
+            accessibilityLabel={button.tooltip}
+            accessibilityHint={`Insert ${button.tooltip.toLowerCase()} markdown`}
           >
             <Text
               className="text-slate-200 text-xs font-semibold"
