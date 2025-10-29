@@ -28,11 +28,25 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
 
   useEffect(() => {
     fetchUserProfile();
-    fetchUserPosts();
     checkFriendshipStatus();
     fetchFriendsCount();
     fetchMyFriendsCount();
   }, [userId]);
+
+  // Fetch posts only after friendship status is determined
+  useEffect(() => {
+    // Only fetch posts if viewing own profile or if friends
+    if (user && (userId === user.id || friendshipStatus === 'accepted')) {
+      fetchUserPosts();
+    } else if (friendshipStatus !== 'none' && friendshipStatus !== 'pending_sent' && friendshipStatus !== 'pending_received') {
+      // Still loading friendship status, don't clear posts yet
+      return;
+    } else {
+      // Not friends and not own profile, clear posts
+      setPosts([]);
+      setLoading(false);
+    }
+  }, [friendshipStatus, userId]);
 
   const fetchMyFriendsCount = async () => {
     if (!user) return;
@@ -455,7 +469,9 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
           ) : (
             <View className="py-8">
               <Text className="text-slate-400 text-center text-base">
-                No posts yet.
+                {user && userId !== user.id && friendshipStatus !== 'accepted'
+                  ? 'Posts are only visible to friends'
+                  : 'No posts yet.'}
               </Text>
             </View>
           )}
