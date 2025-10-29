@@ -82,25 +82,13 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     if (!user) return;
 
     try {
-      // Count accepted friendships where this user is involved
-      // Using two separate queries and combining them to ensure accurate count
-      const { data: friendships1, error: error1 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_1', user.id);
+      // Use RPC function to count friends (bypasses RLS restrictions)
+      const { data, error } = await supabase
+        .rpc('count_user_friends', { target_user_id: user.id });
 
-      const { data: friendships2, error: error2 } = await supabase
-        .from('friendships')
-        .select('id')
-        .eq('status', 'accepted')
-        .eq('user_id_2', user.id);
+      if (error) throw error;
 
-      if (error1) throw error1;
-      if (error2) throw error2;
-
-      const totalCount = (friendships1?.length || 0) + (friendships2?.length || 0);
-      setFriendsCount(totalCount);
+      setFriendsCount(data || 0);
     } catch (error: any) {
       console.error('Error fetching friends count:', error);
     }
