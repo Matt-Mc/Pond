@@ -3,9 +3,11 @@ import { View, Text, ScrollView, TouchableOpacity, Platform, Alert, Image } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
-import { Post, Profile } from '../types/database';
+import { Post, Profile, ReactionGroup } from '../types/database';
 import ImageGallery from '../components/ImageGallery';
 import PostContent from '../components/PostContent';
+import PostReactions from '../components/PostReactions';
+import { getPostReactions, addReaction, removeReaction } from '../lib/reactions';
 
 interface UserProfileScreenProps {
   userId: string;
@@ -20,6 +22,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   const [friendshipStatus, setFriendshipStatus] = useState<'none' | 'pending_sent' | 'pending_received' | 'accepted'>('none');
   const [friendsCount, setFriendsCount] = useState(0);
   const [myFriendsCount, setMyFriendsCount] = useState(0);
+  const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const MAX_FRIENDS = 100;
 
   useEffect(() => {
@@ -70,6 +73,8 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   };
 
   const fetchUserPosts = async () => {
+    if (!user) return;
+
     try {
       const { data, error } = await supabase
         .from('posts')
@@ -82,6 +87,18 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
       }
 
       setPosts(data || []);
+
+      // Fetch reactions for all posts
+      if (data && data.length > 0) {
+        const reactionsMap: Record<string, ReactionGroup[]> = {};
+        await Promise.all(
+          data.map(async (post) => {
+            const reactions = await getPostReactions(post.id, user.id);
+            reactionsMap[post.id] = reactions;
+          })
+        );
+        setPostReactions(reactionsMap);
+      }
     } catch (error: any) {
       console.error('Error fetching user posts:', error);
       if (Platform.OS === 'web') {
@@ -239,6 +256,32 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     }
   };
 
+  const handleAddReaction = async (postId: string, emoji: string) => {
+    if (!user) return;
+
+    const success = await addReaction(postId, user.id, emoji);
+    if (success) {
+      const reactions = await getPostReactions(postId, user.id);
+      setPostReactions(prev => ({
+        ...prev,
+        [postId]: reactions,
+      }));
+    }
+  };
+
+  const handleRemoveReaction = async (postId: string, emoji: string) => {
+    if (!user) return;
+
+    const success = await removeReaction(postId, user.id, emoji);
+    if (success) {
+      const reactions = await getPostReactions(postId, user.id);
+      setPostReactions(prev => ({
+        ...prev,
+        [postId]: reactions,
+      }));
+    }
+  };
+
   const formatTimestamp = (dateString: string): string => {
     const date = new Date(dateString);
     const now = new Date();
@@ -378,6 +421,14 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
 
                 {/* Post images */}
                 {post.image_url && <ImageGallery imageUrls={post.image_url} />}
+
+                {/* Post reactions */}
+                <PostReactions
+                  postId={post.id}
+                  reactions={postReactions[post.id] || []}
+                  onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
+                  onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
+                />
               </View>
             ))
           ) : (
