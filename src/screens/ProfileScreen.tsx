@@ -10,6 +10,7 @@ import ImageGallery from '../components/ImageGallery';
 import PostReactions from '../components/PostReactions';
 import PostContent from '../components/PostContent';
 import { getPostReactions, addReaction, removeReaction } from '../lib/reactions';
+import { getFriendsCount } from '../lib/friendships';
 
 interface ProfileScreenProps {
   onBack: () => void;
@@ -83,13 +84,8 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     if (!user) return;
 
     try {
-      // Use RPC function to count friends (bypasses RLS restrictions)
-      const { data, error } = await supabase
-        .rpc('count_user_friends', { target_user_id: user.id });
-
-      if (error) throw error;
-
-      setFriendsCount(data || 0);
+      const count = await getFriendsCount(user.id);
+      setFriendsCount(count);
     } catch (error: any) {
       console.error('Error fetching friends count:', error);
     }
