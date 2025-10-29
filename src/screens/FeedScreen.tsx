@@ -6,6 +6,7 @@ import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
 import ImageGallery from '../components/ImageGallery';
 import PostReactions from '../components/PostReactions';
+import PostContent from '../components/PostContent';
 import { supabase } from '../lib/supabase';
 import { PostWithProfile, ReactionGroup } from '../types/database';
 import { getPostReactions, addReaction, removeReaction } from '../lib/reactions';
@@ -401,9 +402,9 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
                   </Pressable>
 
                   {/* Post content */}
-                  <Text className="text-slate-200 text-base leading-relaxed mb-3">
-                    {post.content}
-                  </Text>
+                  <View className="mb-3">
+                    <PostContent content={post.content} />
+                  </View>
 
                   {/* Post images */}
                   {post.image_url && <ImageGallery imageUrls={post.image_url} />}

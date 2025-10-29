@@ -8,6 +8,7 @@ import { Post, ReactionGroup } from '../types/database';
 import { deletePostImage, uploadPostImage } from '../lib/storage';
 import ImageGallery from '../components/ImageGallery';
 import PostReactions from '../components/PostReactions';
+import PostContent from '../components/PostContent';
 import { getPostReactions, addReaction, removeReaction } from '../lib/reactions';
 
 interface ProfileScreenProps {
@@ -651,9 +652,9 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                     </View>
                   </View>
                 ) : (
-                  <Text className="text-slate-200 text-base leading-relaxed mb-3">
-                    {post.content}
-                  </Text>
+                  <View className="mb-3">
+                    <PostContent content={post.content} />
+                  </View>
                 )}
 
                 {/* Post images - only show when not editing */}
