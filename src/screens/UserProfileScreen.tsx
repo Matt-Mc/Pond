@@ -405,10 +405,13 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
 
           {/* Stats */}
           <View className="flex-row justify-center mb-8 pb-8 border-b border-slate-700">
-            <View className="items-center mx-8">
-              <Text className="text-2xl font-bold text-teal-400">{posts.length}</Text>
-              <Text className="text-slate-400 text-sm">Posts</Text>
-            </View>
+            {/* Only show post count if viewing own profile or if friends */}
+            {user && (userId === user.id || friendshipStatus === 'accepted') && (
+              <View className="items-center mx-8">
+                <Text className="text-2xl font-bold text-teal-400">{posts.length}</Text>
+                <Text className="text-slate-400 text-sm">Posts</Text>
+              </View>
+            )}
             <View className="items-center mx-8">
               <Text className="text-2xl font-bold text-teal-400">{friendsCount}</Text>
               <Text className="text-slate-400 text-sm">Friends</Text>
