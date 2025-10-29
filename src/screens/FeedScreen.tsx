@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase';
 import { PostWithProfile, ReactionGroup } from '../types/database';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
+import { getCachedFeed, updateFeedCache, mergeWithCache } from '../lib/feedCache';
 
 const LOGO_SVG = `
 <svg width="50" height="50" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
@@ -60,13 +61,27 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const [timeRange, setTimeRange] = useState<TimeRange>('today');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
 
-  const fetchPosts = async () => {
+  const fetchPosts = async (forceRefresh: boolean = false) => {
     try {
       // Get current user
       const { data: { user }, error: userError } = await supabase.auth.getUser();
 
       if (userError || !user) {
         throw new Error('Not authenticated');
+      }
+
+      // Try to load from cache first (only if not forcing refresh)
+      let cachedData = null;
+      if (!forceRefresh) {
+        cachedData = await getCachedFeed();
+        if (cachedData && cachedData.posts.length > 0) {
+          // Display cached posts immediately
+          setPosts(cachedData.posts);
+          setLoading(false);
+
+          // Fetch reactions for cached posts
+          await fetchReactions(cachedData.posts.map(p => p.id));
+        }
       }
 
       // Get user's profile settings
@@ -103,14 +118,22 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         userIdsToFetch = [...userIdsToFetch, user.id];
       }
 
-      // Fetch posts from friends (and optionally self)
+      // Fetch posts - if we have cache, only fetch newer posts
       let postsData;
       if (userIdsToFetch.length > 0) {
-        const { data, error: postsError } = await supabase
+        let query = supabase
           .from('posts')
           .select('*')
-          .in('user_id', userIdsToFetch)
-          .order('created_at', { ascending: false });
+          .in('user_id', userIdsToFetch);
+
+        // If we have cached data, only fetch posts newer than the newest cached post
+        if (cachedData && cachedData.lastUpdated) {
+          query = query.gt('created_at', cachedData.lastUpdated);
+        }
+
+        const { data, error: postsError } = await query
+          .order('created_at', { ascending: false })
+          .limit(5); // Only fetch up to 5 new posts
 
         if (postsError) {
           throw postsError;
@@ -120,6 +143,11 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       } else {
         // No friends and not showing own posts, show empty feed
         postsData = [];
+      }
+
+      // If there are no new posts and we have cache, we're done
+      if ((!postsData || postsData.length === 0) && cachedData) {
+        return;
       }
 
       // Fetch profiles for all unique user IDs
@@ -140,15 +168,29 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       }
 
       // Map profiles to posts
-      const postsWithProfiles = postsData?.map(post => ({
+      const newPostsWithProfiles = postsData?.map(post => ({
         ...post,
         profiles: profilesData?.find(profile => profile.id === post.user_id) || null,
       })) || [];
 
-      setPosts(postsWithProfiles as PostWithProfile[]);
+      // Merge with cached posts if available
+      let finalPosts: PostWithProfile[];
+      if (cachedData && cachedData.posts.length > 0) {
+        finalPosts = mergeWithCache(cachedData.posts, newPostsWithProfiles as PostWithProfile[]);
+      } else {
+        finalPosts = newPostsWithProfiles as PostWithProfile[];
+      }
+
+      // Update state with merged posts
+      setPosts(finalPosts);
+
+      // Update cache with the latest posts
+      if (finalPosts.length > 0) {
+        await updateFeedCache(finalPosts);
+      }
 
       // Fetch reactions for all posts
-      await fetchReactions(postsWithProfiles.map(p => p.id));
+      await fetchReactions(finalPosts.map(p => p.id));
     } catch (error: any) {
       console.error('Error fetching posts:', error);
     } finally {
@@ -295,14 +337,14 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     setTimeRange('today');
-    await fetchPosts();
+    await fetchPosts(true); // Force refresh from database
     setRefreshing(false);
   }, []);
 
   const handlePostCreated = () => {
     // Refresh the feed after a new post is created
     setTimeRange('today');
-    fetchPosts();
+    fetchPosts(true); // Force refresh to show new post
   };
 
   const handleLoadMore = () => {
