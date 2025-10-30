@@ -80,6 +80,28 @@ export function mergeWithCache(
 }
 
 /**
+ * Merge posts without size limit (for feed display, not caching)
+ * Returns all unique posts sorted by created_at descending
+ */
+export function mergePosts(
+  existingPosts: PostWithProfile[],
+  newPosts: PostWithProfile[]
+): PostWithProfile[] {
+  // Create a map to avoid duplicates (using post ID as key)
+  const postMap = new Map<string, PostWithProfile>();
+
+  // Add all posts to the map
+  [...existingPosts, ...newPosts].forEach(post => {
+    postMap.set(post.id, post);
+  });
+
+  // Convert back to array and sort by created_at descending
+  return Array.from(postMap.values()).sort((a, b) =>
+    new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+}
+
+/**
  * Clear the feed cache
  */
 export async function clearFeedCache(): Promise<void> {
