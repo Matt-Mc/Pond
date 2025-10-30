@@ -61,7 +61,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const [timeRange, setTimeRange] = useState<TimeRange>('today');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
 
-  const fetchPosts = async (forceRefresh: boolean = false) => {
+  const fetchPosts = async (forceRefresh: boolean = false, targetTimeRange?: TimeRange) => {
     try {
       // Get current user
       const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -70,9 +70,9 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         throw new Error('Not authenticated');
       }
 
-      // Try to load from cache first (only if not forcing refresh)
+      // Try to load from cache first (only if not forcing refresh and no specific time range)
       let cachedData = null;
-      if (!forceRefresh) {
+      if (!forceRefresh && !targetTimeRange) {
         cachedData = await getCachedFeed();
         if (cachedData && cachedData.posts.length > 0) {
           // Display cached posts immediately
@@ -118,7 +118,17 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         userIdsToFetch = [...userIdsToFetch, user.id];
       }
 
-      // Fetch posts - if we have cache, only fetch newer posts
+      // Calculate time range boundaries
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const startOfYesterday = new Date(startOfToday);
+      startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+      const oneWeekAgo = new Date(now);
+      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+      const oneMonthAgo = new Date(now);
+      oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+
+      // Fetch posts
       let postsData;
       if (userIdsToFetch.length > 0) {
         let query = supabase
@@ -126,14 +136,34 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
           .select('*')
           .in('user_id', userIdsToFetch);
 
-        // If we have cached data, only fetch posts newer than the newest cached post
-        if (cachedData && cachedData.lastUpdated) {
+        // Apply time range filter
+        const rangeToUse = targetTimeRange || timeRange;
+        switch (rangeToUse) {
+          case 'today':
+            query = query.gte('created_at', startOfToday.toISOString());
+            break;
+          case 'yesterday':
+            query = query.gte('created_at', startOfYesterday.toISOString());
+            break;
+          case 'week':
+            query = query.gte('created_at', oneWeekAgo.toISOString());
+            break;
+          case 'month':
+            query = query.gte('created_at', oneMonthAgo.toISOString());
+            break;
+          case 'all':
+            // No filter for 'all'
+            break;
+        }
+
+        // If we have cached data and no specific time range, only fetch newer posts
+        if (cachedData && cachedData.lastUpdated && !targetTimeRange) {
           query = query.gt('created_at', cachedData.lastUpdated);
         }
 
         const { data, error: postsError } = await query
           .order('created_at', { ascending: false })
-          .limit(cachedData ? 5 : 100); // Only fetch up to 5 new posts when updating cache, 100 on initial load
+          .limit(100);
 
         if (postsError) {
           throw postsError;
@@ -173,9 +203,13 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         profiles: profilesData?.find(profile => profile.id === post.user_id) || null,
       })) || [];
 
-      // Merge with cached posts if available
+      // Merge with existing posts
       let finalPosts: PostWithProfile[];
-      if (cachedData && cachedData.posts.length > 0) {
+      if (targetTimeRange && posts.length > 0) {
+        // When loading more, merge with existing posts in state
+        finalPosts = mergeWithCache(posts, newPostsWithProfiles as PostWithProfile[]);
+      } else if (cachedData && cachedData.posts.length > 0) {
+        // When loading from cache, merge with cached posts
         finalPosts = mergeWithCache(cachedData.posts, newPostsWithProfiles as PostWithProfile[]);
       } else {
         finalPosts = newPostsWithProfiles as PostWithProfile[];
@@ -347,10 +381,12 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
     fetchPosts(true); // Force refresh to show new post
   };
 
-  const handleLoadMore = () => {
+  const handleLoadMore = async () => {
     const nextRange = getNextTimeRange();
     if (nextRange) {
       setTimeRange(nextRange);
+      // Fetch posts for the new time range
+      await fetchPosts(false, nextRange);
     }
   };
 
