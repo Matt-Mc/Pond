@@ -84,11 +84,11 @@ export async function clearFeedCache(): Promise<void> {
 }
 
 /**
- * Check if cache is still valid (less than 5 minutes old)
- * Even with cache, we want to check for new posts periodically
+ * Check if cache is still valid (less than 12 hours old)
+ * Cache persists for the session and clears on logout or after 12 hours
  */
 export function isCacheStale(cache: FeedCache): boolean {
   const cacheAge = Date.now() - new Date(cache.cachedAt).getTime();
-  const FIVE_MINUTES = 5 * 60 * 1000;
-  return cacheAge > FIVE_MINUTES;
+  const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+  return cacheAge > TWELVE_HOURS;
 }
