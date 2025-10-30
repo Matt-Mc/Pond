@@ -58,7 +58,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [timeRange, setTimeRange] = useState<TimeRange>('today');
+  const [timeRange, setTimeRange] = useState<TimeRange>('week');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
 
   const fetchPosts = async (forceRefresh: boolean = false, targetTimeRange?: TimeRange) => {
@@ -371,7 +371,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
-    setTimeRange('today');
+    setTimeRange('week');
     await fetchPosts(true); // Force refresh from database
     setRefreshing(false);
   }, []);
