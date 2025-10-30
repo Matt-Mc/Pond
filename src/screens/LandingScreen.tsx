@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Platform, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 
@@ -40,6 +40,10 @@ const LOGO_SVG = `
 
 export default function LandingScreen({ onNavigateToSignIn }: LandingScreenProps) {
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
+
+  const handleBetaSignup = () => {
+    Linking.openURL('https://forms.gle/j2mV5iw1ZcanvPRt8');
+  };
 
   return (
     <Container className="flex-1 bg-slate-900">
@@ -202,12 +206,20 @@ export default function LandingScreen({ onNavigateToSignIn }: LandingScreenProps
             <Text className="text-xl font-bold text-white mb-3">
               Ready to slow down?
             </Text>
-            <TouchableOpacity
-              onPress={onNavigateToSignIn}
-              className="bg-teal-600 border border-teal-600 px-6 py-3"
-            >
-              <Text className="text-white text-base font-semibold">Get Started</Text>
-            </TouchableOpacity>
+            <View className="flex-row gap-3 flex-wrap justify-center">
+              <TouchableOpacity
+                onPress={handleBetaSignup}
+                className="bg-teal-600 border border-teal-600 px-6 py-3"
+              >
+                <Text className="text-white text-base font-semibold">Join Beta</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={onNavigateToSignIn}
+                className="bg-transparent border border-teal-600 px-6 py-3"
+              >
+                <Text className="text-teal-400 text-base font-semibold">Login</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </ScrollView>
