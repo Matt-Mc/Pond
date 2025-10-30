@@ -2,7 +2,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PostWithProfile } from '../types/database';
 
 const CACHE_KEY = 'feed_cache';
-const CACHE_SIZE = 5;
 
 export interface FeedCache {
   posts: PostWithProfile[];
@@ -27,8 +26,8 @@ export async function getCachedFeed(): Promise<FeedCache | null> {
 }
 
 /**
- * Update the feed cache with new posts
- * Keeps only the latest CACHE_SIZE posts
+ * Update the feed cache with all posts from the session
+ * Cache persists until logout or timeout
  */
 export async function updateFeedCache(newPosts: PostWithProfile[]): Promise<void> {
   try {
@@ -39,12 +38,9 @@ export async function updateFeedCache(newPosts: PostWithProfile[]): Promise<void
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
 
-    // Keep only the latest CACHE_SIZE posts
-    const postsToCache = sortedPosts.slice(0, CACHE_SIZE);
-
     const feedCache: FeedCache = {
-      posts: postsToCache,
-      lastUpdated: postsToCache[0].created_at,
+      posts: sortedPosts,
+      lastUpdated: sortedPosts[0].created_at,
       cachedAt: new Date().toISOString(),
     };
 
@@ -55,28 +51,25 @@ export async function updateFeedCache(newPosts: PostWithProfile[]): Promise<void
 }
 
 /**
- * Merge new posts with cached posts
- * Returns the combined list, limited to CACHE_SIZE most recent posts
+ * Merge posts, removing duplicates and sorting by date
+ * Returns all unique posts sorted by created_at descending
  */
-export function mergeWithCache(
-  cachedPosts: PostWithProfile[],
+export function mergePosts(
+  existingPosts: PostWithProfile[],
   newPosts: PostWithProfile[]
 ): PostWithProfile[] {
   // Create a map to avoid duplicates (using post ID as key)
   const postMap = new Map<string, PostWithProfile>();
 
   // Add all posts to the map
-  [...cachedPosts, ...newPosts].forEach(post => {
+  [...existingPosts, ...newPosts].forEach(post => {
     postMap.set(post.id, post);
   });
 
   // Convert back to array and sort by created_at descending
-  const allPosts = Array.from(postMap.values()).sort((a, b) =>
+  return Array.from(postMap.values()).sort((a, b) =>
     new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
-
-  // Return only the latest CACHE_SIZE posts
-  return allPosts.slice(0, CACHE_SIZE);
 }
 
 /**
@@ -91,11 +84,11 @@ export async function clearFeedCache(): Promise<void> {
 }
 
 /**
- * Check if cache is still valid (less than 5 minutes old)
- * Even with cache, we want to check for new posts periodically
+ * Check if cache is still valid (less than 12 hours old)
+ * Cache persists for the session and clears on logout or after 12 hours
  */
 export function isCacheStale(cache: FeedCache): boolean {
   const cacheAge = Date.now() - new Date(cache.cachedAt).getTime();
-  const FIVE_MINUTES = 5 * 60 * 1000;
-  return cacheAge > FIVE_MINUTES;
+  const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+  return cacheAge > TWELVE_HOURS;
 }
