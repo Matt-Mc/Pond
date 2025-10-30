@@ -279,34 +279,9 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
     fetchPosts();
   }, []);
 
-  // Filter posts based on time range
+  // Posts are already filtered by time range at the database level
   const getFilteredPosts = () => {
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfYesterday = new Date(startOfToday);
-    startOfYesterday.setDate(startOfYesterday.getDate() - 1);
-    const oneWeekAgo = new Date(now);
-    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-    const oneMonthAgo = new Date(now);
-    oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
-
-    return posts.filter(post => {
-      const postDate = new Date(post.created_at);
-
-      switch (timeRange) {
-        case 'today':
-          return postDate >= startOfToday;
-        case 'yesterday':
-          return postDate >= startOfYesterday;
-        case 'week':
-          return postDate >= oneWeekAgo;
-        case 'month':
-          return postDate >= oneMonthAgo;
-        case 'all':
-        default:
-          return true;
-      }
-    });
+    return posts;
   };
 
   const getNextTimeRange = (): TimeRange | null => {
