@@ -70,6 +70,32 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         throw new Error('Not authenticated');
       }
 
+      // Check daily post limit (5 posts per day)
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const todayStartISO = todayStart.toISOString();
+
+      const { count, error: countError } = await supabase
+        .from('posts')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .gte('created_at', todayStartISO);
+
+      if (countError) {
+        throw new Error('Failed to check post limit');
+      }
+
+      const MAX_DAILY_POSTS = 5;
+      if (count !== null && count >= MAX_DAILY_POSTS) {
+        if (Platform.OS === 'web') {
+          alert(`You've reached the daily limit of ${MAX_DAILY_POSTS} posts. Try again tomorrow!`);
+        } else {
+          Alert.alert('Daily Limit Reached', `You've reached the daily limit of ${MAX_DAILY_POSTS} posts. Try again tomorrow!`);
+        }
+        setIsPosting(false);
+        return;
+      }
+
       // Upload images to storage if any were selected
       let imageUrls: string[] | null = null;
       if (imageUris.length > 0) {
