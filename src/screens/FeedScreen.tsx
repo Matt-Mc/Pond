@@ -58,7 +58,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [timeRange, setTimeRange] = useState<TimeRange>('today');
+  const [timeRange, setTimeRange] = useState<TimeRange>('week');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
 
   const fetchPosts = async (forceRefresh: boolean = false, targetTimeRange?: TimeRange) => {
@@ -113,8 +113,9 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         friendship.user_id_1 === user.id ? friendship.user_id_2 : friendship.user_id_1
       ) || [];
 
-      // Include own posts if setting is enabled
-      if (showOwnPosts) {
+      // Include own posts if setting is enabled OR if user has no friends (better onboarding)
+      const hasFriends = userIdsToFetch.length > 0;
+      if (showOwnPosts || !hasFriends) {
         userIdsToFetch = [...userIdsToFetch, user.id];
       }
 
@@ -170,7 +171,6 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         }
 
         postsData = data;
-        console.log('[FeedScreen] Fetched posts:', postsData?.length, 'for range:', targetTimeRange || timeRange);
       } else {
         // No friends and not showing own posts, show empty feed
         postsData = [];
@@ -206,22 +206,15 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
       // Merge with existing posts
       let finalPosts: PostWithProfile[];
-      console.log('[FeedScreen] Merging - targetTimeRange:', targetTimeRange, 'posts.length:', posts.length, 'cachedData:', !!cachedData, 'newPosts:', newPostsWithProfiles.length);
-
       if (targetTimeRange && posts.length > 0) {
         // When loading more, merge with existing posts in state
-        console.log('[FeedScreen] Merging with existing posts in state');
         finalPosts = mergePosts(posts, newPostsWithProfiles as PostWithProfile[]);
       } else if (cachedData && cachedData.posts.length > 0) {
         // When loading from cache, merge with cached posts
-        console.log('[FeedScreen] Merging with cached posts');
         finalPosts = mergePosts(cachedData.posts, newPostsWithProfiles as PostWithProfile[]);
       } else {
-        console.log('[FeedScreen] Using new posts only');
         finalPosts = newPostsWithProfiles as PostWithProfile[];
       }
-
-      console.log('[FeedScreen] Final posts count:', finalPosts.length);
 
       // Update state with merged posts
       setPosts(finalPosts);
@@ -325,7 +318,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
-    setTimeRange('today');
+    setTimeRange('week');
     await fetchPosts(true); // Force refresh from database
     setRefreshing(false);
   }, []);
