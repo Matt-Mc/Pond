@@ -113,8 +113,9 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         friendship.user_id_1 === user.id ? friendship.user_id_2 : friendship.user_id_1
       ) || [];
 
-      // Include own posts if setting is enabled
-      if (showOwnPosts) {
+      // Include own posts if setting is enabled OR if user has no friends (better onboarding)
+      const hasFriends = userIdsToFetch.length > 0;
+      if (showOwnPosts || !hasFriends) {
         userIdsToFetch = [...userIdsToFetch, user.id];
       }
 
