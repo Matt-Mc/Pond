@@ -119,6 +119,12 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         userIdsToFetch = [...userIdsToFetch, user.id];
       }
 
+      console.log('[FeedScreen] User ID:', user.id);
+      console.log('[FeedScreen] Friends count:', friendshipsData?.length || 0);
+      console.log('[FeedScreen] Show own posts:', showOwnPosts);
+      console.log('[FeedScreen] Has friends:', hasFriends);
+      console.log('[FeedScreen] User IDs to fetch:', userIdsToFetch);
+
       // Calculate time range boundaries
       const now = new Date();
       const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -128,6 +134,9 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
       const oneMonthAgo = new Date(now);
       oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+
+      console.log('[FeedScreen] Current time:', now.toISOString());
+      console.log('[FeedScreen] Start of today:', startOfToday.toISOString());
 
       // Fetch posts
       let postsData;
@@ -139,20 +148,27 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
         // Apply time range filter
         const rangeToUse = targetTimeRange || timeRange;
+        console.log('[FeedScreen] Time range filter:', rangeToUse);
+
         switch (rangeToUse) {
           case 'today':
             query = query.gte('created_at', startOfToday.toISOString());
+            console.log('[FeedScreen] Filtering posts >= ', startOfToday.toISOString());
             break;
           case 'yesterday':
             query = query.gte('created_at', startOfYesterday.toISOString());
+            console.log('[FeedScreen] Filtering posts >= ', startOfYesterday.toISOString());
             break;
           case 'week':
             query = query.gte('created_at', oneWeekAgo.toISOString());
+            console.log('[FeedScreen] Filtering posts >= ', oneWeekAgo.toISOString());
             break;
           case 'month':
             query = query.gte('created_at', oneMonthAgo.toISOString());
+            console.log('[FeedScreen] Filtering posts >= ', oneMonthAgo.toISOString());
             break;
           case 'all':
+            console.log('[FeedScreen] No time filter (showing all posts)');
             // No filter for 'all'
             break;
         }
@@ -174,6 +190,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         console.log('[FeedScreen] Fetched posts:', postsData?.length, 'for range:', targetTimeRange || timeRange);
       } else {
         // No friends and not showing own posts, show empty feed
+        console.log('[FeedScreen] No user IDs to fetch - userIdsToFetch is empty');
         postsData = [];
       }
 
