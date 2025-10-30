@@ -206,20 +206,12 @@ export default function LandingScreen({ onNavigateToSignIn }: LandingScreenProps
             <Text className="text-xl font-bold text-white mb-3">
               Ready to slow down?
             </Text>
-            <View className="flex-row gap-3 flex-wrap justify-center">
-              <TouchableOpacity
-                onPress={handleBetaSignup}
-                className="bg-teal-600 border border-teal-600 px-6 py-3"
-              >
-                <Text className="text-white text-base font-semibold">Join Beta</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={onNavigateToSignIn}
-                className="bg-transparent border border-teal-600 px-6 py-3"
-              >
-                <Text className="text-teal-400 text-base font-semibold">Login</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              onPress={handleBetaSignup}
+              className="bg-teal-600 border border-teal-600 px-6 py-3"
+            >
+              <Text className="text-white text-base font-semibold">Sign up to join the beta</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
