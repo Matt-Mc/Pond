@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Platform, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 
@@ -41,6 +41,10 @@ const LOGO_SVG = `
 export default function LandingScreen({ onNavigateToSignIn }: LandingScreenProps) {
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
+  const handleBetaSignup = () => {
+    Linking.openURL('https://forms.gle/j2mV5iw1ZcanvPRt8');
+  };
+
   return (
     <Container className="flex-1 bg-slate-900">
       {/* Header with login button */}
@@ -61,167 +65,152 @@ export default function LandingScreen({ onNavigateToSignIn }: LandingScreenProps
 
       <ScrollView className="flex-1">
         {/* Development Notice */}
-        <View className="bg-teal-900/30 border-b border-teal-600/50 py-3 px-4">
-          <Text className="text-teal-300 text-sm text-center">
-            ⚠️ pond. is in active development • Expect rapid changes and iteration to the platform
+        <View className="bg-teal-900/30 border-b border-teal-600/50 py-2 px-4">
+          <Text className="text-teal-300 text-xs text-center">
+            ⚠️ pond. is in active development • Expect rapid changes and iteration
           </Text>
         </View>
 
-        <View className="w-full max-w-4xl mx-auto px-4 py-12">
+        <View className="w-full max-w-6xl mx-auto px-4 py-6">
           {/* Hero Section */}
-          <View className="items-center mb-16">
-            <SvgXml xml={LOGO_SVG} width={120} height={120} />
-            <Text className="text-5xl font-bold text-white mt-6 mb-4">
+          <View className="items-center mb-8">
+            <SvgXml xml={LOGO_SVG} width={80} height={80} />
+            <Text className="text-4xl font-bold text-white mt-3 mb-2">
               Welcome to pond.
             </Text>
-            <Text className="text-xl text-slate-300 text-center max-w-2xl">
-              A slow social media platform designed for meaningful connections
+            <Text className="text-base text-slate-300 text-center max-w-xl mb-2">
+              Slow social media for meaningful connections. Share up to 5 posts daily with up to 100 friends. No algorithms, no ads, no endless scrolling.
             </Text>
           </View>
 
-          {/* About Section */}
-          <View className="mb-12">
-            <Text className="text-3xl font-bold text-white mb-6">
-              What is Slow Social Media?
-            </Text>
-            <Text className="text-slate-300 text-base leading-relaxed mb-4">
-              In a world of endless scrolling and instant gratification, pond. takes a different approach.
-              We believe social media should foster genuine connections, not addiction.
-            </Text>
-            <Text className="text-slate-300 text-base leading-relaxed">
-              pond. is built on the principles of slow social media—encouraging thoughtful posts,
-              meaningful interactions, and a healthier relationship with technology.
-            </Text>
-          </View>
-
-          {/* Features Section */}
-          <View className="mb-12">
-            <Text className="text-3xl font-bold text-white mb-6">
-              Features
+          {/* Features Grid */}
+          <View className="mb-6">
+            <Text className="text-2xl font-bold text-white mb-4 text-center">
+              What You Can Do
             </Text>
 
-            <View className="mb-6">
-              <View className="flex-row items-start mb-3">
-                <Text className="text-teal-400 text-2xl mr-3">🤝</Text>
-                <View className="flex-1">
-                  <Text className="text-white text-lg font-semibold mb-2">
-                    Friends-Only Feed
-                  </Text>
-                  <Text className="text-slate-300 text-base">
-                    Your feed only shows posts from your friends. No algorithms, no ads,
-                    just the people you care about.
-                  </Text>
+            {/* Row 1 */}
+            <View className="flex-row flex-wrap justify-between mb-4">
+              <View className="w-full md:w-[48%] mb-4">
+                <View className="flex-row items-start">
+                  <Text className="text-teal-400 text-xl mr-2">🤝</Text>
+                  <View className="flex-1">
+                    <Text className="text-white text-base font-semibold mb-1">
+                      Friends-Only Network (Max 100)
+                    </Text>
+                    <Text className="text-slate-300 text-sm">
+                      Connect with up to 100 friends. Your feed shows only their posts—no strangers, no algorithms.
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <View className="w-full md:w-[48%] mb-4">
+                <View className="flex-row items-start">
+                  <Text className="text-teal-400 text-xl mr-2">📝</Text>
+                  <View className="flex-1">
+                    <Text className="text-white text-base font-semibold mb-1">
+                      Thoughtful Posting (5 per day)
+                    </Text>
+                    <Text className="text-slate-300 text-sm">
+                      Share text and up to 5 images per post. Daily limit encourages quality over quantity.
+                    </Text>
+                  </View>
                 </View>
               </View>
             </View>
 
-            <View className="mb-6">
-              <View className="flex-row items-start mb-3">
-                <Text className="text-teal-400 text-2xl mr-3">💭</Text>
-                <View className="flex-1">
-                  <Text className="text-white text-lg font-semibold mb-2">
-                    Thoughtful Sharing
-                  </Text>
-                  <Text className="text-slate-300 text-base">
-                    Share your thoughts, photos, and moments with friends. Take your time—
-                    this is slow social media.
-                  </Text>
+            {/* Row 2 */}
+            <View className="flex-row flex-wrap justify-between mb-4">
+              <View className="w-full md:w-[48%] mb-4">
+                <View className="flex-row items-start">
+                  <Text className="text-teal-400 text-xl mr-2">🎨</Text>
+                  <View className="flex-1">
+                    <Text className="text-white text-base font-semibold mb-1">
+                      Emoji Reactions
+                    </Text>
+                    <Text className="text-slate-300 text-sm">
+                      React to posts with any emoji. More expressive than likes, less demanding than comments.
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <View className="w-full md:w-[48%] mb-4">
+                <View className="flex-row items-start">
+                  <Text className="text-teal-400 text-xl mr-2">⏰</Text>
+                  <View className="flex-1">
+                    <Text className="text-white text-base font-semibold mb-1">
+                      Time-Based Browsing
+                    </Text>
+                    <Text className="text-slate-300 text-sm">
+                      Browse posts from today, yesterday, this week, month, or all time. You control the pace.
+                    </Text>
+                  </View>
                 </View>
               </View>
             </View>
 
-            <View className="mb-6">
-              <View className="flex-row items-start mb-3">
-                <Text className="text-teal-400 text-2xl mr-3">🎨</Text>
-                <View className="flex-1">
-                  <Text className="text-white text-lg font-semibold mb-2">
-                    Rich Reactions
-                  </Text>
-                  <Text className="text-slate-300 text-base">
-                    Express yourself with emoji reactions. More nuanced than a simple like,
-                    less demanding than a comment.
-                  </Text>
+            {/* Row 3 */}
+            <View className="flex-row flex-wrap justify-between">
+              <View className="w-full md:w-[48%] mb-4">
+                <View className="flex-row items-start">
+                  <Text className="text-teal-400 text-xl mr-2">🔒</Text>
+                  <View className="flex-1">
+                    <Text className="text-white text-base font-semibold mb-1">
+                      Privacy First
+                    </Text>
+                    <Text className="text-slate-300 text-sm">
+                      Posts visible only to friends. No public profiles, no tracking, no data selling.
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
 
-            <View className="mb-6">
-              <View className="flex-row items-start mb-3">
-                <Text className="text-teal-400 text-2xl mr-3">🔒</Text>
-                <View className="flex-1">
-                  <Text className="text-white text-lg font-semibold mb-2">
-                    Privacy First
-                  </Text>
-                  <Text className="text-slate-300 text-base">
-                    Your posts are only visible to your friends. No public profiles,
-                    no strangers in your space.
-                  </Text>
+              <View className="w-full md:w-[48%] mb-4">
+                <View className="flex-row items-start">
+                  <Text className="text-teal-400 text-xl mr-2">🔍</Text>
+                  <View className="flex-1">
+                    <Text className="text-white text-base font-semibold mb-1">
+                      Search & Connect
+                    </Text>
+                    <Text className="text-slate-300 text-sm">
+                      Find friends, send requests, and build your close network. Quality connections matter.
+                    </Text>
+                  </View>
                 </View>
               </View>
             </View>
           </View>
 
-          {/* Philosophy Section */}
-          <View className="mb-12">
-            <Text className="text-3xl font-bold text-white mb-6">
-              Our Philosophy
+          {/* Compact Philosophy + Privacy */}
+          <View className="bg-slate-800/50 border border-slate-700 p-4 mb-6">
+            <Text className="text-lg font-bold text-white mb-2 text-center">
+              A Different Approach to Social Media
             </Text>
-            <Text className="text-slate-300 text-base leading-relaxed mb-4">
-              pond. is inspired by the{' '}
-              <Text className="text-teal-400">slow social media movement</Text>.
-              We believe social media should enhance your life, not consume it.
+            <Text className="text-slate-300 text-sm text-center mb-3">
+              pond. is inspired by the <Text className="text-teal-400 font-semibold">slow social media movement</Text>.
+              We believe social media should enhance your life, not consume it. No infinite feeds, no pressure to post constantly,
+              no metrics designed to keep you scrolling. Just a peaceful pond where you connect with friends at your own pace.
             </Text>
-            <Text className="text-slate-300 text-base leading-relaxed">
-              There are no infinite feeds, no pressure to post constantly, and no metrics
-              designed to keep you scrolling. Just a peaceful pond where you can connect
-              with friends at your own pace.
-            </Text>
-          </View>
-
-          {/* Privacy Section */}
-          <View className="mb-12 border border-teal-600 bg-teal-950/20 p-6">
-            <View className="flex-row items-center mb-4">
-              <Text className="text-3xl mr-3">🔐</Text>
-              <Text className="text-3xl font-bold text-white">
-                Your Data, Your Control
-              </Text>
-            </View>
-            <Text className="text-slate-300 text-base leading-relaxed mb-4">
-              <Text className="text-teal-400 font-semibold">We do not collect or sell your data.</Text>
-              {' '}pond. is built with privacy at its core. Your information is yours alone.
-            </Text>
-            <View className="mb-3">
-              <View className="flex-row items-start mb-2">
-                <Text className="text-teal-400 mr-2">•</Text>
-                <Text className="text-slate-300 text-base flex-1">
-                  <Text className="font-semibold">No tracking or analytics</Text> - We don't monitor your behavior or sell your data to advertisers
-                </Text>
-              </View>
-              <View className="flex-row items-start mb-2">
-                <Text className="text-teal-400 mr-2">•</Text>
-                <Text className="text-slate-300 text-base flex-1">
-                  <Text className="font-semibold">Full data control</Text> - You own your posts, photos, and information
-                </Text>
-              </View>
-              <View className="flex-row items-start">
-                <Text className="text-teal-400 mr-2">•</Text>
-                <Text className="text-slate-300 text-base flex-1">
-                  <Text className="font-semibold">Delete anytime</Text> - You can permanently delete your account and all associated data whenever you want
-                </Text>
-              </View>
+            <View className="flex-row items-center justify-center flex-wrap">
+              <Text className="text-teal-400 text-xs mr-3">✓ No tracking</Text>
+              <Text className="text-teal-400 text-xs mr-3">✓ No ads</Text>
+              <Text className="text-teal-400 text-xs mr-3">✓ Your data stays yours</Text>
+              <Text className="text-teal-400 text-xs">✓ Delete anytime</Text>
             </View>
           </View>
 
           {/* CTA Section */}
-          <View className="items-center py-12 border-t border-slate-700">
-            <Text className="text-2xl font-bold text-white mb-4">
+          <View className="items-center py-6">
+            <Text className="text-xl font-bold text-white mb-3">
               Ready to slow down?
             </Text>
             <TouchableOpacity
-              onPress={onNavigateToSignIn}
-              className="bg-teal-600 border border-teal-600 px-8 py-4"
+              onPress={handleBetaSignup}
+              className="bg-teal-600 border border-teal-600 px-6 py-3"
             >
-              <Text className="text-white text-lg font-semibold">Get Started</Text>
+              <Text className="text-white text-base font-semibold">Sign up to join the beta</Text>
             </TouchableOpacity>
           </View>
         </View>
