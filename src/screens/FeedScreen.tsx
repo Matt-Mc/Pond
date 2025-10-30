@@ -170,6 +170,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         }
 
         postsData = data;
+        console.log('[FeedScreen] Fetched posts:', postsData?.length, 'for range:', targetTimeRange || timeRange);
       } else {
         // No friends and not showing own posts, show empty feed
         postsData = [];
@@ -205,15 +206,22 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
       // Merge with existing posts
       let finalPosts: PostWithProfile[];
+      console.log('[FeedScreen] Merging - targetTimeRange:', targetTimeRange, 'posts.length:', posts.length, 'cachedData:', !!cachedData, 'newPosts:', newPostsWithProfiles.length);
+
       if (targetTimeRange && posts.length > 0) {
         // When loading more, merge with existing posts in state
+        console.log('[FeedScreen] Merging with existing posts in state');
         finalPosts = mergeWithCache(posts, newPostsWithProfiles as PostWithProfile[]);
       } else if (cachedData && cachedData.posts.length > 0) {
         // When loading from cache, merge with cached posts
+        console.log('[FeedScreen] Merging with cached posts');
         finalPosts = mergeWithCache(cachedData.posts, newPostsWithProfiles as PostWithProfile[]);
       } else {
+        console.log('[FeedScreen] Using new posts only');
         finalPosts = newPostsWithProfiles as PostWithProfile[];
       }
+
+      console.log('[FeedScreen] Final posts count:', finalPosts.length);
 
       // Update state with merged posts
       setPosts(finalPosts);
