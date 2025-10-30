@@ -17,10 +17,41 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [todayPostCount, setTodayPostCount] = useState<number | null>(null);
   const MAX_IMAGES = 5;
+  const MAX_DAILY_POSTS = 5;
 
   const containerRef = useRef<any>(null);
   const textInputRef = useRef<any>(null);
+
+  // Fetch today's post count
+  const fetchTodayPostCount = async () => {
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError || !user) return;
+
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const todayStartISO = todayStart.toISOString();
+
+      const { count, error: countError } = await supabase
+        .from('posts')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .gte('created_at', todayStartISO);
+
+      if (!countError && count !== null) {
+        setTodayPostCount(count);
+      }
+    } catch (error) {
+      console.error('Error fetching post count:', error);
+    }
+  };
+
+  // Load post count on mount
+  useEffect(() => {
+    fetchTodayPostCount();
+  }, []);
 
   const pickImage = async () => {
     if (imageUris.length >= MAX_IMAGES) {
@@ -85,7 +116,6 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         throw new Error('Failed to check post limit');
       }
 
-      const MAX_DAILY_POSTS = 5;
       if (count !== null && count >= MAX_DAILY_POSTS) {
         if (Platform.OS === 'web') {
           alert(`You've reached the daily limit of ${MAX_DAILY_POSTS} posts. Try again tomorrow!`);
@@ -127,6 +157,9 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
 
       // Notify parent to refresh posts
       onPostCreated();
+
+      // Refresh post count
+      fetchTodayPostCount();
 
       console.log('Post created:', data);
     } catch (error: any) {
@@ -325,9 +358,36 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       }}
     >
       <View className="flex-row justify-between items-center mb-3">
-        <Text className="text-slate-100 font-semibold text-base">
-          What's on your mind?
-        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text className="text-slate-100 font-semibold text-base">
+            What's on your mind?
+          </Text>
+          {todayPostCount !== null && todayPostCount > 0 && (
+            <View
+              className={`px-2 py-0.5 rounded ${
+                todayPostCount >= MAX_DAILY_POSTS
+                  ? 'bg-red-900/50 border border-red-700'
+                  : todayPostCount >= 4
+                    ? 'bg-amber-900/50 border border-amber-700'
+                    : 'bg-slate-700/50 border border-slate-600'
+              }`}
+            >
+              <Text
+                className={`text-xs font-medium ${
+                  todayPostCount >= MAX_DAILY_POSTS
+                    ? 'text-red-400'
+                    : todayPostCount >= 4
+                      ? 'text-amber-400'
+                      : 'text-slate-400'
+                }`}
+              >
+                {todayPostCount >= MAX_DAILY_POSTS
+                  ? 'Limit reached'
+                  : `${todayPostCount}/${MAX_DAILY_POSTS} today`}
+              </Text>
+            </View>
+          )}
+        </View>
         <TouchableOpacity
           onPress={() => setShowAdvanced(!showAdvanced)}
           className={`px-3 py-1 border ${showAdvanced ? 'bg-teal-600 border-teal-600' : 'bg-slate-700 border-slate-600'}`}
