@@ -122,21 +122,33 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     if (!user?.id) return;
 
     try {
-      const { data, error } = await supabase
+      // Load profile data (public info)
+      const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('avatar_url, bio, show_email')
+        .select('avatar_url, bio')
         .eq('id', user.id)
         .single();
 
-      if (error) throw error;
-      if (data?.avatar_url) {
-        setAvatarUrl(data.avatar_url);
+      if (profileError) throw profileError;
+
+      if (profileData?.avatar_url) {
+        setAvatarUrl(profileData.avatar_url);
       }
-      if (data?.bio) {
-        setBio(data.bio);
+      if (profileData?.bio) {
+        setBio(profileData.bio);
       }
-      if (data?.show_email !== undefined) {
-        setShowEmail(data.show_email);
+
+      // Load settings data (private info)
+      const { data: settingsData, error: settingsError } = await supabase
+        .from('profile_settings')
+        .select('show_email')
+        .eq('user_id', user.id)
+        .single();
+
+      if (settingsError) throw settingsError;
+
+      if (settingsData?.show_email !== undefined) {
+        setShowEmail(settingsData.show_email);
       }
     } catch (error) {
       console.error('Error loading profile data:', error);

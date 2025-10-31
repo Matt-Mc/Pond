@@ -85,17 +85,17 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       }
 
       // Get user's profile settings
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
+      const { data: settingsData, error: settingsError } = await supabase
+        .from('profile_settings')
         .select('show_own_posts_in_feed')
-        .eq('id', user.id)
+        .eq('user_id', user.id)
         .single();
 
-      if (profileError) {
-        console.error('Error fetching profile settings:', profileError);
+      if (settingsError) {
+        console.error('Error fetching profile settings:', settingsError);
       }
 
-      const showOwnPosts = profileData?.show_own_posts_in_feed || false;
+      const showOwnPosts = settingsData?.show_own_posts_in_feed || false;
 
       // Get list of accepted friends
       const { data: friendshipsData, error: friendshipsError } = await supabase

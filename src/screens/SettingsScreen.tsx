@@ -54,24 +54,36 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
   const loadProfile = async () => {
     try {
-      const { data, error } = await supabase
+      // Load profile data (public info)
+      const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('avatar_url, bio, show_own_posts_in_feed, show_email')
+        .select('avatar_url, bio')
         .eq('id', user?.id)
         .single();
 
-      if (error) throw error;
-      if (data?.avatar_url) {
-        setAvatarUrl(data.avatar_url);
+      if (profileError) throw profileError;
+
+      if (profileData?.avatar_url) {
+        setAvatarUrl(profileData.avatar_url);
       }
-      if (data?.bio) {
-        setBio(data.bio);
+      if (profileData?.bio) {
+        setBio(profileData.bio);
       }
-      if (data?.show_own_posts_in_feed !== undefined) {
-        setShowOwnPostsInFeed(data.show_own_posts_in_feed);
+
+      // Load settings data (private info)
+      const { data: settingsData, error: settingsError } = await supabase
+        .from('profile_settings')
+        .select('show_own_posts_in_feed, show_email')
+        .eq('user_id', user?.id)
+        .single();
+
+      if (settingsError) throw settingsError;
+
+      if (settingsData?.show_own_posts_in_feed !== undefined) {
+        setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
       }
-      if (data?.show_email !== undefined) {
-        setShowEmail(data.show_email);
+      if (settingsData?.show_email !== undefined) {
+        setShowEmail(settingsData.show_email);
       }
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -83,21 +95,28 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
     setIsSaving(true);
     try {
-      // Run both updates in parallel to ensure atomicity
+      // Run all updates in parallel to ensure atomicity
       // Using Promise.allSettled to capture individual failures
-      const [profileResult, metadataResult] = await Promise.allSettled([
-        // Update profile in database
+      const [profileResult, settingsResult, metadataResult] = await Promise.allSettled([
+        // Update profile in database (public info)
         supabase
           .from('profiles')
           .update({
             display_name: displayName,
             bio: bio,
             avatar_url: avatarUrl,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', user.id),
+        // Update settings in database (private info)
+        supabase
+          .from('profile_settings')
+          .update({
             show_own_posts_in_feed: showOwnPostsInFeed,
             show_email: showEmail,
             updated_at: new Date().toISOString(),
           })
-          .eq('id', user.id),
+          .eq('user_id', user.id),
         // Update user metadata
         supabase.auth.updateUser({
           data: { display_name: displayName }
@@ -108,30 +127,37 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       const profileError = profileResult.status === 'rejected'
         ? profileResult.reason
         : (profileResult.value as any).error;
+      const settingsError = settingsResult.status === 'rejected'
+        ? settingsResult.reason
+        : (settingsResult.value as any).error;
       const metadataError = metadataResult.status === 'rejected'
         ? metadataResult.reason
         : (metadataResult.value as any).error;
 
-      // If both failed, throw error
-      if (profileError && metadataError) {
-        console.error('Both updates failed:', { profileError, metadataError });
-        throw new Error('Failed to update both profile and auth metadata');
+      // If all failed, throw error
+      if (profileError && settingsError && metadataError) {
+        console.error('All updates failed:', { profileError, settingsError, metadataError });
+        throw new Error('Failed to update profile, settings, and auth metadata');
       }
 
-      // If only one failed, warn user but don't fail completely
-      if (profileError || metadataError) {
-        const failedUpdate = profileError ? 'profile database' : 'authentication metadata';
-        console.error(`Partial update failure in ${failedUpdate}:`, profileError || metadataError);
+      // If any failed, warn user but don't fail completely if at least one succeeded
+      if (profileError || settingsError || metadataError) {
+        const failedUpdates: string[] = [];
+        if (profileError) failedUpdates.push('profile database');
+        if (settingsError) failedUpdates.push('settings database');
+        if (metadataError) failedUpdates.push('authentication metadata');
+
+        console.error(`Partial update failure in: ${failedUpdates.join(', ')}`, { profileError, settingsError, metadataError });
 
         if (Platform.OS === 'web') {
-          alert(`Profile saved with warnings: ${failedUpdate} update failed. Some data may be inconsistent.`);
+          alert(`Profile saved with warnings: ${failedUpdates.join(', ')} update failed. Some data may be inconsistent.`);
         } else {
-          Alert.alert('Partial Success', `Profile saved with warnings: ${failedUpdate} update failed. Some data may be inconsistent.`);
+          Alert.alert('Partial Success', `Profile saved with warnings: ${failedUpdates.join(', ')} update failed. Some data may be inconsistent.`);
         }
         return;
       }
 
-      // Both succeeded
+      // All succeeded
       if (Platform.OS === 'web') {
         alert('Profile settings saved successfully!');
       } else {
