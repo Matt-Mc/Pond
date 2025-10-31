@@ -22,24 +22,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    // Get initial session and check AAL
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session) {
+        const shouldAuthenticate = await checkAALLevel();
+        setSession(session);
+        setUser(shouldAuthenticate ? session.user : null);
+      } else {
+        setSession(null);
+        setUser(null);
+      }
       setLoading(false);
     });
 
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session) {
+        // Check if user has proper AAL level
+        const shouldAuthenticate = await checkAALLevel();
+        setSession(session);
+        setUser(shouldAuthenticate ? session.user : null);
+      } else {
+        setSession(null);
+        setUser(null);
+      }
       setLoading(false);
     });
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // Check if user has appropriate AAL level
+  const checkAALLevel = async (): Promise<boolean> => {
+    try {
+      const { data: aalData, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+      if (error) {
+        console.error('Error checking AAL:', error);
+        return true; // Default to allowing if check fails
+      }
+
+      console.log('AAL check:', aalData);
+
+      // If user needs aal2 but is only at aal1, don't authenticate yet
+      if (aalData.currentLevel === 'aal1' && aalData.nextLevel === 'aal2') {
+        console.log('User needs 2FA verification');
+        return false;
+      }
+
+      // User either doesn't have 2FA or has already verified it
+      return true;
+    } catch (error) {
+      console.error('Error in checkAALLevel:', error);
+      return true; // Default to allowing if check fails
+    }
+  };
 
   const signIn = async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({
