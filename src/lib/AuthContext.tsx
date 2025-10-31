@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { clearFeedCache } from './feedCache';
@@ -20,6 +20,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const processingAuthChange = useRef(false);
+  const previousSessionRef = useRef<Session | null>(null);
 
   // Check if user has appropriate AAL level
   const checkAALLevel = async (): Promise<boolean> => {
@@ -49,10 +51,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const shouldAuthenticate = await checkAALLevel();
         setSession(session);
         setUser(shouldAuthenticate ? session.user : null);
+        previousSessionRef.current = session;
       } else {
         setSession(null);
         setUser(null);
+        previousSessionRef.current = null;
       }
+      setLoading(false);
+    }).catch((error) => {
+      console.error('Error getting session:', error);
       setLoading(false);
     });
 
@@ -60,24 +67,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session) {
-        let shouldAuthenticate = false;
+      // Prevent concurrent processing of auth changes
+      if (processingAuthChange.current) {
+        return;
+      }
 
-        // If MFA was just verified, trust the event and authenticate immediately
-        if (event === 'MFA_CHALLENGE_VERIFIED') {
-          shouldAuthenticate = true;
-        } else {
-          // For other events, check AAL level
-          shouldAuthenticate = await checkAALLevel();
+      try {
+        processingAuthChange.current = true;
+
+        // Check if session has actually changed (compare access tokens)
+        const previousToken = previousSessionRef.current?.access_token;
+        const currentToken = session?.access_token;
+
+        // If tokens are the same and it's just a token refresh event, skip update
+        if (previousToken === currentToken && event === 'TOKEN_REFRESHED') {
+          return;
         }
 
-        setSession(session);
-        setUser(shouldAuthenticate ? session.user : null);
-      } else {
-        setSession(null);
-        setUser(null);
+        if (session) {
+          let shouldAuthenticate = false;
+
+          // If MFA was just verified, trust the event and authenticate immediately
+          if (event === 'MFA_CHALLENGE_VERIFIED') {
+            shouldAuthenticate = true;
+          } else {
+            // For other events, check AAL level
+            shouldAuthenticate = await checkAALLevel();
+          }
+
+          setSession(session);
+          setUser(shouldAuthenticate ? session.user : null);
+          previousSessionRef.current = session;
+        } else {
+          setSession(null);
+          setUser(null);
+          previousSessionRef.current = null;
+        }
+        setLoading(false);
+      } catch (error) {
+        console.error('Error handling auth state change:', error);
+        setLoading(false);
+      } finally {
+        processingAuthChange.current = false;
       }
-      setLoading(false);
     });
 
     return () => subscription.unsubscribe();
