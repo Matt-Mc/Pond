@@ -45,12 +45,15 @@ function AppContent() {
   const loadUserSettings = async () => {
     try {
       const { data, error } = await supabase
-        .from('profiles')
+        .from('profile_settings')
         .select('hide_discord_button')
-        .eq('id', user?.id)
+        .eq('user_id', user?.id)
         .single();
 
-      if (error) throw error;
+      // Ignore error if settings don't exist yet (new user)
+      if (error && error.code !== 'PGRST116') {
+        throw error;
+      }
 
       if (data?.hide_discord_button !== undefined) {
         setHideDiscordButton(data.hide_discord_button);

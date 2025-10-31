@@ -26,6 +26,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const [hideDiscordButton, setHideDiscordButton] = useState(false);
   const [hideFriendCount, setHideFriendCount] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [hasSettings, setHasSettings] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showPasswordChange, setShowPasswordChange] = useState(false);
@@ -76,10 +77,10 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
   const loadProfile = async () => {
     try {
-      // Load profile data including settings (all stored in profiles table)
+      // Load profile data (public info from profiles table)
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('avatar_url, bio, show_own_posts_in_feed, show_email, hide_discord_button, hide_friend_count')
+        .select('avatar_url, bio, show_email, hide_friend_count')
         .eq('id', user?.id)
         .single();
 
@@ -91,17 +92,36 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       if (profileData?.bio) {
         setBio(profileData.bio);
       }
-      if (profileData?.show_own_posts_in_feed !== undefined) {
-        setShowOwnPostsInFeed(profileData.show_own_posts_in_feed);
-      }
       if (profileData?.show_email !== undefined) {
         setShowEmail(profileData.show_email);
       }
-      if (profileData?.hide_discord_button !== undefined) {
-        setHideDiscordButton(profileData.hide_discord_button);
-      }
       if (profileData?.hide_friend_count !== undefined) {
         setHideFriendCount(profileData.hide_friend_count);
+      }
+
+      // Load settings data (private info from profile_settings table)
+      const { data: settingsData, error: settingsError } = await supabase
+        .from('profile_settings')
+        .select('show_own_posts_in_feed, hide_discord_button')
+        .eq('user_id', user?.id)
+        .single();
+
+      // If settings don't exist yet, we'll create them on first save
+      if (settingsError && settingsError.code !== 'PGRST116') {
+        // PGRST116 is "no rows returned" - this is fine for new users
+        throw settingsError;
+      }
+
+      if (settingsData) {
+        setHasSettings(true);
+        if (settingsData.show_own_posts_in_feed !== undefined) {
+          setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
+        }
+        if (settingsData.hide_discord_button !== undefined) {
+          setHideDiscordButton(settingsData.hide_discord_button);
+        }
+      } else {
+        setHasSettings(false);
       }
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -113,23 +133,41 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
     setIsSaving(true);
     try {
+      // Prepare settings update/insert
+      const settingsPromise = hasSettings
+        ? supabase
+            .from('profile_settings')
+            .update({
+              show_own_posts_in_feed: showOwnPostsInFeed,
+              hide_discord_button: hideDiscordButton,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('user_id', user.id)
+        : supabase
+            .from('profile_settings')
+            .insert({
+              user_id: user.id,
+              show_own_posts_in_feed: showOwnPostsInFeed,
+              hide_discord_button: hideDiscordButton,
+            });
+
       // Run all updates in parallel to ensure atomicity
       // Using Promise.allSettled to capture individual failures
-      const [profileResult, metadataResult] = await Promise.allSettled([
-        // Update profile in database (includes all settings)
+      const [profileResult, settingsResult, metadataResult] = await Promise.allSettled([
+        // Update profile in database (public settings)
         supabase
           .from('profiles')
           .update({
             display_name: displayName,
             bio: bio,
             avatar_url: avatarUrl,
-            show_own_posts_in_feed: showOwnPostsInFeed,
             show_email: showEmail,
-            hide_discord_button: hideDiscordButton,
             hide_friend_count: hideFriendCount,
             updated_at: new Date().toISOString(),
           })
           .eq('id', user.id),
+        // Update/insert settings in database (private settings)
+        settingsPromise,
         // Update user metadata
         supabase.auth.updateUser({
           data: { display_name: displayName }
@@ -140,23 +178,32 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       const profileError = profileResult.status === 'rejected'
         ? profileResult.reason
         : (profileResult.value as any).error;
+      const settingsError = settingsResult.status === 'rejected'
+        ? settingsResult.reason
+        : (settingsResult.value as any).error;
       const metadataError = metadataResult.status === 'rejected'
         ? metadataResult.reason
         : (metadataResult.value as any).error;
 
+      // If settings were successfully created, update state
+      if (!hasSettings && !settingsError) {
+        setHasSettings(true);
+      }
+
       // If all failed, throw error
-      if (profileError && metadataError) {
-        console.error('All updates failed:', { profileError, metadataError });
-        throw new Error('Failed to update profile and auth metadata');
+      if (profileError && settingsError && metadataError) {
+        console.error('All updates failed:', { profileError, settingsError, metadataError });
+        throw new Error('Failed to update profile, settings, and auth metadata');
       }
 
       // If any failed, warn user but don't fail completely if at least one succeeded
-      if (profileError || metadataError) {
+      if (profileError || settingsError || metadataError) {
         const failedUpdates: string[] = [];
         if (profileError) failedUpdates.push('profile database');
+        if (settingsError) failedUpdates.push('settings database');
         if (metadataError) failedUpdates.push('authentication metadata');
 
-        console.error(`Partial update failure in: ${failedUpdates.join(', ')}`, { profileError, metadataError });
+        console.error(`Partial update failure in: ${failedUpdates.join(', ')}`, { profileError, settingsError, metadataError });
 
         if (Platform.OS === 'web') {
           alert(`Profile saved with warnings: ${failedUpdates.join(', ')} update failed. Some data may be inconsistent.`);

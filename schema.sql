@@ -16,18 +16,28 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- ============================================================================
 
 -- Profiles Table
--- Stores user profile information
+-- Stores user profile information (publicly viewable)
 CREATE TABLE profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     display_name TEXT,
     avatar_url TEXT,
     bio TEXT,
-    show_own_posts_in_feed BOOLEAN DEFAULT false,
     show_email BOOLEAN DEFAULT false,
-    hide_discord_button BOOLEAN DEFAULT false,
     hide_friend_count BOOLEAN DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Profile Settings Table
+-- Stores private user settings (only viewable by the user)
+CREATE TABLE profile_settings (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    show_own_posts_in_feed BOOLEAN DEFAULT false,
+    hide_discord_button BOOLEAN DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT unique_user_settings UNIQUE (user_id)
 );
 
 -- Posts Table
@@ -91,6 +101,9 @@ CREATE TABLE admin_users (
 CREATE INDEX idx_profiles_display_name ON profiles(display_name);
 CREATE INDEX idx_profiles_created_at ON profiles(created_at);
 
+-- Profile Settings
+CREATE INDEX idx_profile_settings_user_id ON profile_settings(user_id);
+
 -- Posts
 CREATE INDEX idx_posts_user_id ON posts(user_id);
 CREATE INDEX idx_posts_created_at ON posts(created_at DESC);
@@ -136,6 +149,12 @@ CREATE TRIGGER update_profiles_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
 
+-- Profile Settings updated_at trigger
+CREATE TRIGGER update_profile_settings_updated_at
+    BEFORE UPDATE ON profile_settings
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
 -- Posts updated_at trigger
 CREATE TRIGGER update_posts_updated_at
     BEFORE UPDATE ON posts
@@ -160,6 +179,7 @@ CREATE TRIGGER update_admin_users_updated_at
 
 -- Enable RLS on all tables
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profile_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE friendships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE post_reactions ENABLE ROW LEVEL SECURITY;
@@ -177,6 +197,27 @@ CREATE POLICY "Users can insert their own profile"
 CREATE POLICY "Users can update their own profile"
     ON profiles FOR UPDATE
     USING (auth.uid() = id);
+
+-- Profile Settings Policies
+CREATE POLICY "Users can view their own settings"
+    ON profile_settings FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert their own settings"
+    ON profile_settings FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update their own settings"
+    ON profile_settings FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete their own settings"
+    ON profile_settings FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);
 
 -- Posts Policies
 CREATE POLICY "Posts are viewable by authenticated users"
@@ -293,16 +334,17 @@ CREATE POLICY "Only admins can delete admin users"
 -- COMMENTS
 -- ============================================================================
 
-COMMENT ON TABLE profiles IS 'User profile information including display name, avatar, and bio';
+COMMENT ON TABLE profiles IS 'User profile information including display name, avatar, and bio (publicly viewable)';
+COMMENT ON TABLE profile_settings IS 'Private user settings only viewable by the user themselves';
 COMMENT ON TABLE posts IS 'User posts with optional single or multiple images';
 COMMENT ON TABLE friendships IS 'Friend relationships between users with pending/accepted status';
 COMMENT ON TABLE post_reactions IS 'Emoji reactions to posts';
 COMMENT ON TABLE admin_users IS 'Administrative users with elevated privileges';
 
-COMMENT ON COLUMN profiles.show_own_posts_in_feed IS 'Whether user wants to see their own posts in the feed';
 COMMENT ON COLUMN profiles.show_email IS 'Whether to show email in profile (privacy setting)';
-COMMENT ON COLUMN profiles.hide_discord_button IS 'Whether to hide the floating Discord community button';
 COMMENT ON COLUMN profiles.hide_friend_count IS 'Whether to hide friend count on user profile';
+COMMENT ON COLUMN profile_settings.show_own_posts_in_feed IS 'Whether user wants to see their own posts in the feed';
+COMMENT ON COLUMN profile_settings.hide_discord_button IS 'Whether to hide the floating Discord community button';
 COMMENT ON COLUMN posts.image_url IS 'Can store single URL string or JSON array of URL strings';
 COMMENT ON COLUMN friendships.requester_id IS 'User who initiated the friendship request';
 COMMENT ON COLUMN friendships.status IS 'Friendship status: pending or accepted';
