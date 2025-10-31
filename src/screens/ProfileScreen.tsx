@@ -31,14 +31,12 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [bio, setBio] = useState<string | null>(null);
-  const [showEmail, setShowEmail] = useState(true);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const MAX_IMAGES = 5;
   const MAX_FRIENDS = 100;
 
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
   const initials = displayName.slice(0, 2).toUpperCase();
-  const email = user?.email || '';
   const joinedDate = user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Recently';
 
   const fetchUserPosts = async () => {
@@ -138,18 +136,6 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
         setBio(profileData.bio);
       }
 
-      // Load settings data (private info)
-      const { data: settingsData, error: settingsError } = await supabase
-        .from('profile_settings')
-        .select('show_email')
-        .eq('user_id', user.id)
-        .single();
-
-      if (settingsError) throw settingsError;
-
-      if (settingsData?.show_email !== undefined) {
-        setShowEmail(settingsData.show_email);
-      }
     } catch (error) {
       console.error('Error loading profile data:', error);
     }
@@ -449,7 +435,6 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
               )}
             </View>
             <Text className="text-2xl font-bold text-slate-100 mb-2">{displayName}</Text>
-            {showEmail && <Text className="text-slate-400 text-base mb-1">{email}</Text>}
             <Text className="text-slate-500 text-sm mb-3">Joined {joinedDate}</Text>
 
             {/* Bio */}

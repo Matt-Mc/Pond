@@ -22,7 +22,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
-  const [showEmail, setShowEmail] = useState(true);
   const [hideDiscordButton, setHideDiscordButton] = useState(false);
   const [hideFriendCount, setHideFriendCount] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -99,7 +98,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       // Load settings data (private info from profile_settings table)
       const { data: settingsData, error: settingsError } = await supabase
         .from('profile_settings')
-        .select('show_own_posts_in_feed, show_email, hide_discord_button')
+        .select('show_own_posts_in_feed, hide_discord_button')
         .eq('user_id', user?.id)
         .single();
 
@@ -113,9 +112,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         setHasSettings(true);
         if (settingsData.show_own_posts_in_feed !== undefined) {
           setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
-        }
-        if (settingsData.show_email !== undefined) {
-          setShowEmail(settingsData.show_email);
         }
         if (settingsData.hide_discord_button !== undefined) {
           setHideDiscordButton(settingsData.hide_discord_button);
@@ -139,7 +135,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
             .from('profile_settings')
             .update({
               show_own_posts_in_feed: showOwnPostsInFeed,
-              show_email: showEmail,
               hide_discord_button: hideDiscordButton,
               updated_at: new Date().toISOString(),
             })
@@ -149,7 +144,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
             .insert({
               user_id: user.id,
               show_own_posts_in_feed: showOwnPostsInFeed,
-              show_email: showEmail,
               hide_discord_button: hideDiscordButton,
             });
 
@@ -730,24 +724,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               <Text className="text-slate-400 text-xs mb-6 -mt-4">
                 {bio.length}/200 characters
               </Text>
-
-              {/* Privacy Settings */}
-              <View className="border-t border-slate-700 pt-4 mb-4">
-                <Text className="text-slate-200 font-semibold mb-3 text-base">Privacy Settings</Text>
-
-                <View className="flex-row items-center justify-between mb-4">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-slate-200 font-medium mb-1">Show Email on Profile</Text>
-                    <Text className="text-slate-400 text-sm">Display your email address on your profile</Text>
-                  </View>
-                  <Switch
-                    value={showEmail}
-                    onValueChange={setShowEmail}
-                    trackColor={{ false: '#475569', true: '#14b8a6' }}
-                    thumbColor={showEmail ? '#fff' : '#cbd5e1'}
-                  />
-                </View>
-              </View>
 
               {/* Feed Settings */}
               <View className="border-t border-slate-700 pt-4 mb-4">

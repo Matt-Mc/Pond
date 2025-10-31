@@ -17,9 +17,6 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS hide_friend_count BOOLEAN DEFAULT 
 -- REMOVE COLUMNS FROM WRONG TABLE (if they exist)
 -- ============================================================================
 
--- Remove show_email from profiles if it exists there (should be in profile_settings)
-ALTER TABLE profiles DROP COLUMN IF EXISTS show_email;
-
 -- Remove show_own_posts_in_feed from profiles if it exists there (should be in profile_settings)
 ALTER TABLE profiles DROP COLUMN IF EXISTS show_own_posts_in_feed;
 
