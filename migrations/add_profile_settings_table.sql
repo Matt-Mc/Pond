@@ -47,3 +47,37 @@ END $$;
 
 COMMENT ON COLUMN profile_settings.hide_discord_button IS 'Whether to hide the floating Discord community button';
 COMMENT ON COLUMN profiles.hide_friend_count IS 'Whether to hide friend count on user profile';
+
+-- ============================================================================
+-- ENSURE RLS POLICIES EXIST
+-- ============================================================================
+
+-- Enable RLS on profile_settings if not already enabled
+ALTER TABLE profile_settings ENABLE ROW LEVEL SECURITY;
+
+-- Drop existing policies if they exist (to avoid conflicts) and recreate them
+DROP POLICY IF EXISTS "Users can view their own settings" ON profile_settings;
+DROP POLICY IF EXISTS "Users can insert their own settings" ON profile_settings;
+DROP POLICY IF EXISTS "Users can update their own settings" ON profile_settings;
+DROP POLICY IF EXISTS "Users can delete their own settings" ON profile_settings;
+
+-- Create RLS policies for profile_settings
+CREATE POLICY "Users can view their own settings"
+    ON profile_settings FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert their own settings"
+    ON profile_settings FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update their own settings"
+    ON profile_settings FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete their own settings"
+    ON profile_settings FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);

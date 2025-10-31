@@ -129,6 +129,14 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
     setIsSaving(true);
     try {
+      console.log('Starting save with hasSettings:', hasSettings);
+      console.log('User ID:', user.id);
+      console.log('Settings to save:', {
+        showOwnPostsInFeed,
+        hideDiscordButton,
+        hideFriendCount
+      });
+
       // Prepare settings update/insert
       const settingsPromise = hasSettings
         ? supabase
@@ -180,9 +188,17 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         ? metadataResult.reason
         : (metadataResult.value as any).error;
 
+      // Log detailed errors
+      console.log('Save results:', {
+        profileError: profileError || 'success',
+        settingsError: settingsError || 'success',
+        metadataError: metadataError || 'success'
+      });
+
       // If settings were successfully created, update state
       if (!hasSettings && !settingsError) {
         setHasSettings(true);
+        console.log('Settings created successfully, setting hasSettings to true');
       }
 
       // If all failed, throw error
