@@ -215,15 +215,16 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
       }
 
       // 2FA verified successfully! The session will be upgraded to aal2
-      // and the onAuthStateChange in AuthContext will handle the rest
-      setSuccess('2FA verified successfully!');
-      setRequires2FA(false);
-      setMfaCode('');
+      // Refresh the session to ensure the AAL upgrade is detected
+      await supabase.auth.refreshSession();
+
+      // Keep loading state active - AuthContext will detect the aal2 session
+      // and set the user, which will navigate away from this screen
+      // Don't call setIsVerifying2FA(false) - keep the loading spinner
     } catch (error: any) {
       console.error('2FA verification error:', error);
       setError('Invalid code. Please try again.');
       setMfaCode('');
-    } finally {
       setIsVerifying2FA(false);
     }
   };
