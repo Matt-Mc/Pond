@@ -125,30 +125,29 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   };
 
   const handleSaveProfile = async () => {
-    console.log('=== handleSaveProfile CALLED ===');
-    console.log('User:', user?.id);
+    if (!user?.id) return;
 
-    if (!user?.id) {
-      console.log('ERROR: No user ID, returning early');
-      return;
-    }
-
-    console.log('Setting isSaving to true');
     setIsSaving(true);
-
     try {
-      console.log('Starting save with hasSettings:', hasSettings);
-      console.log('User ID:', user.id);
-      console.log('Settings to save:', {
-        showOwnPostsInFeed,
-        hideDiscordButton,
-        hideFriendCount
-      });
+      // Update profile in database (public info)
+      const profileResult = await supabase
+        .from('profiles')
+        .update({
+          display_name: displayName,
+          bio: bio,
+          avatar_url: avatarUrl,
+          hide_friend_count: hideFriendCount,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', user.id);
 
-      // Prepare settings update/insert
-      console.log('Preparing settings promise (hasSettings=' + hasSettings + ')');
-      const settingsPromise = hasSettings
-        ? supabase
+      if (profileResult.error) {
+        throw new Error('Failed to update profile: ' + profileResult.error.message);
+      }
+
+      // Update/insert settings in database (private settings)
+      const settingsResult = hasSettings
+        ? await supabase
             .from('profile_settings')
             .update({
               show_own_posts_in_feed: showOwnPostsInFeed,
@@ -156,7 +155,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               updated_at: new Date().toISOString(),
             })
             .eq('user_id', user.id)
-        : supabase
+        : await supabase
             .from('profile_settings')
             .insert({
               user_id: user.id,
@@ -164,37 +163,26 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               hide_discord_button: hideDiscordButton,
             });
 
-      // SIMPLIFIED TEST: Do updates one at a time
-      console.log('Starting profile update...');
-      const profileResult = await supabase
-        .from('profiles')
-        .update({
-          hide_friend_count: hideFriendCount,
-        })
-        .eq('id', user.id);
-      console.log('Profile update completed!', profileResult);
-
-      if (profileResult.error) {
-        console.error('Profile update error:', profileResult.error);
-        throw new Error('Failed to update profile: ' + profileResult.error.message);
-      }
-
-      console.log('Starting settings update...');
-      const settingsResult = await settingsPromise;
-      console.log('Settings update completed!', settingsResult);
-
       if (settingsResult.error) {
-        console.error('Settings update error:', settingsResult.error);
         throw new Error('Failed to update settings: ' + settingsResult.error.message);
       }
 
-      // If settings were successfully created, update state
-      if (!hasSettings && !settingsResult.error) {
-        setHasSettings(true);
-        console.log('Settings created successfully');
+      // Update auth metadata for display_name
+      const { error: metadataError } = await supabase.auth.updateUser({
+        data: { display_name: displayName }
+      });
+
+      if (metadataError) {
+        console.warn('Failed to update auth metadata:', metadataError);
+        // Don't fail the whole operation if just metadata update fails
       }
 
-      // All succeeded
+      // If settings were successfully created, update state
+      if (!hasSettings) {
+        setHasSettings(true);
+      }
+
+      // Success
       if (Platform.OS === 'web') {
         alert('Profile settings saved successfully!');
       } else {
