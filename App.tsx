@@ -31,7 +31,7 @@ function AppContent() {
     if (user && (currentScreen === 'landing' || currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
       setCurrentScreen('feed');
     }
-  }, [user]); // Only depend on user to avoid infinite loop
+  }, [user, currentScreen]); // Include currentScreen to ensure it runs when either changes
 
   if (loading) {
     return (

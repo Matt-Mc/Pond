@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, TouchableOpacity, Alert, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
+import { supabase } from '../lib/supabase';
 import { SvgXml } from 'react-native-svg';
 
 interface SignInScreenProps {
@@ -88,7 +89,26 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [showForgotPasswordPrompt, setShowForgotPasswordPrompt] = useState(false);
-  const { signIn, signUp, resetPassword } = useAuth();
+
+  // 2FA states
+  const [requires2FA, setRequires2FA] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaChallengeId, setMfaChallengeId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [isVerifying2FA, setIsVerifying2FA] = useState(false);
+
+  const { user, signIn, signUp, resetPassword } = useAuth();
+
+  // Clear 2FA screen when user is authenticated
+  useEffect(() => {
+    if (user && requires2FA) {
+      setRequires2FA(false);
+      setIsVerifying2FA(false);
+      setMfaCode('');
+      setMfaFactorId(null);
+      setMfaChallengeId(null);
+    }
+  }, [user, requires2FA]);
 
   const handleAuth = async () => {
     // Clear previous messages
@@ -126,14 +146,39 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         await signIn(email, password);
         setError('');
         setShowForgotPasswordPrompt(false);
+
+        // Check if user needs 2FA
+        const { data: aalData, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+        if (!aalError && aalData) {
+          // If currentLevel is aal1 and nextLevel is aal2, user has 2FA enabled
+          if (aalData.currentLevel === 'aal1' && aalData.nextLevel === 'aal2') {
+            // Get the verified TOTP factor
+            const { data: factors } = await supabase.auth.mfa.listFactors();
+            const totpFactor = factors?.totp?.find(f => f.status === 'verified');
+
+            if (totpFactor) {
+              // Create a challenge
+              const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challenge({
+                factorId: totpFactor.id,
+              });
+
+              if (challengeError) {
+                throw challengeError;
+              }
+
+              // Store challenge info and show 2FA screen
+              setMfaFactorId(totpFactor.id);
+              setMfaChallengeId(challengeData.id);
+              setRequires2FA(true);
+              setLoading(false);
+              return; // Don't complete sign-in yet
+            }
+          }
+        }
       }
     } catch (error: any) {
-      console.log('Caught error in SignInScreen:', error);
-      console.log('Error type:', typeof error);
-      console.log('Error message:', error?.message);
-      console.log('Full error object:', JSON.stringify(error, null, 2));
       const errorMessage = getErrorMessage(error);
-      console.log('Formatted error message:', errorMessage);
       setError(errorMessage);
 
       // Show forgot password prompt on invalid credentials
@@ -143,6 +188,52 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleVerify2FA = async () => {
+    if (!mfaCode || mfaCode.length !== 6) {
+      setError('Please enter a 6-digit code from your authenticator app');
+      return;
+    }
+
+    if (!mfaFactorId || !mfaChallengeId) {
+      setError('2FA session expired. Please sign in again.');
+      setRequires2FA(false);
+      return;
+    }
+
+    setIsVerifying2FA(true);
+    setError('');
+
+    try {
+      const { data, error } = await supabase.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: mfaChallengeId,
+        code: mfaCode,
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      // 2FA verified successfully!
+      // The verify() call automatically upgrades the session and triggers onAuthStateChange
+      // Just keep the loading state active - AuthContext will handle the rest
+    } catch (error: any) {
+      setError('Invalid code. Please try again.');
+      setMfaCode('');
+      setIsVerifying2FA(false);
+    }
+  };
+
+  const handleCancel2FA = async () => {
+    // Sign out the user and reset state
+    await supabase.auth.signOut();
+    setRequires2FA(false);
+    setMfaFactorId(null);
+    setMfaChallengeId(null);
+    setMfaCode('');
+    setError('');
   };
 
   const handleForgotPassword = async () => {
@@ -166,7 +257,6 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         setSuccess('');
       }, 3000);
     } catch (error: any) {
-      console.log('Caught error in handleForgotPassword:', error);
       const errorMessage = getErrorMessage(error);
       setError(errorMessage);
     } finally {
@@ -222,7 +312,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
               Welcome to pond.
             </Text>
             <Text className="text-slate-300 text-center text-base">
-              {isForgotPassword ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to continue'}
+              {requires2FA ? 'Two-Factor Authentication' : isForgotPassword ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to continue'}
             </Text>
           </View>
 
@@ -248,7 +338,57 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
             </View>
           ) : null}
 
-          {isForgotPassword ? (
+          {requires2FA ? (
+            // 2FA Verification Form
+            <>
+              <View className="mb-4 bg-slate-900 border border-slate-600 p-4 rounded">
+                <Text className="text-slate-200 text-sm text-center mb-2">
+                  Enter the 6-digit code from your authenticator app
+                </Text>
+                <Text className="text-slate-400 text-xs text-center">
+                  (Google Authenticator, Authy, 1Password, etc.)
+                </Text>
+              </View>
+
+              <View className="mb-6">
+                <Text className="text-slate-200 font-medium mb-2">Authentication Code</Text>
+                <TextInput
+                  className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 text-center font-mono"
+                  placeholder="000000"
+                  placeholderTextColor="#94a3b8"
+                  value={mfaCode}
+                  onChangeText={setMfaCode}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  editable={!isVerifying2FA}
+                  autoFocus
+                />
+              </View>
+
+              <TouchableOpacity
+                className={`py-3 mb-4 ${
+                  isVerifying2FA || mfaCode.length !== 6
+                    ? 'bg-slate-700 border border-slate-600'
+                    : 'bg-teal-600 border border-teal-600'
+                }`}
+                onPress={handleVerify2FA}
+                disabled={isVerifying2FA || mfaCode.length !== 6}
+              >
+                {isVerifying2FA ? (
+                  <View className="flex-row items-center justify-center">
+                    <ActivityIndicator size="small" color="#ffffff" />
+                    <Text className="text-white text-center font-bold text-base ml-2">Verifying...</Text>
+                  </View>
+                ) : (
+                  <Text className="text-white text-center font-bold text-base">Verify Code</Text>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={handleCancel2FA} disabled={isVerifying2FA}>
+                <Text className="text-red-400 text-center text-sm underline">Cancel and Sign Out</Text>
+              </TouchableOpacity>
+            </>
+          ) : isForgotPassword ? (
             // Forgot Password Form
             <>
               <View className="mb-6">

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, Image, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import QRCode from 'react-native-qrcode-svg';
 import { useAuth } from '../lib/AuthContext';
 import { uploadProfileImage, deleteProfileImage } from '../lib/storage';
 import { supabase } from '../lib/supabase';
@@ -32,6 +33,18 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const [isExportingData, setIsExportingData] = useState(false);
   const [isAdminUser, setIsAdminUser] = useState(false);
 
+  // 2FA states
+  const [has2FA, setHas2FA] = useState(false);
+  const [show2FASetup, setShow2FASetup] = useState(false);
+  const [totpUri, setTotpUri] = useState<string | null>(null);
+  const [totpSecret, setTotpSecret] = useState<string | null>(null);
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [isEnrolling2FA, setIsEnrolling2FA] = useState(false);
+  const [isVerifying2FA, setIsVerifying2FA] = useState(false);
+  const [isDisabling2FA, setIsDisabling2FA] = useState(false);
+  const [isLoading2FA, setIsLoading2FA] = useState(false);
+
   // Check admin status
   useEffect(() => {
     if (user?.id) {
@@ -43,6 +56,13 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   useEffect(() => {
     if (user?.id) {
       loadProfile();
+    }
+  }, [user?.id]);
+
+  // Check 2FA status
+  useEffect(() => {
+    if (user?.id) {
+      check2FAStatus();
     }
   }, [user?.id]);
 
@@ -380,6 +400,195 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
     }
   };
 
+  // 2FA Functions
+  const check2FAStatus = async () => {
+    try {
+      setIsLoading2FA(true);
+      const { data, error } = await supabase.auth.mfa.listFactors();
+
+      if (error) throw error;
+
+      // Check if user has any verified TOTP factors
+      const totpFactors = data?.totp || [];
+      const hasVerifiedFactor = totpFactors.some(factor => factor.status === 'verified');
+
+      setHas2FA(hasVerifiedFactor);
+    } catch (error) {
+      console.error('Error checking 2FA status:', error);
+    } finally {
+      setIsLoading2FA(false);
+    }
+  };
+
+  const handleStart2FAEnrollment = async () => {
+    setIsEnrolling2FA(true);
+    try {
+      // First, clean up any unverified factors (from previous cancelled attempts)
+      const { data: existingFactors, error: listError } = await supabase.auth.mfa.listFactors();
+
+      if (!listError && existingFactors?.totp) {
+        const unverifiedFactors = existingFactors.totp.filter(factor => factor.status === 'unverified');
+
+        // Remove all unverified factors
+        for (const factor of unverifiedFactors) {
+          try {
+            await supabase.auth.mfa.unenroll({ factorId: factor.id });
+          } catch (err) {
+            // Silently continue if cleanup fails
+          }
+        }
+      }
+
+      // Now enroll a new factor
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: `${displayName || 'User'}'s Authenticator`,
+      });
+
+      if (error) throw error;
+
+      if (data) {
+        setTotpUri(data.totp.uri);
+        setTotpSecret(data.totp.secret);
+        setFactorId(data.id);
+        setShow2FASetup(true);
+      }
+    } catch (error: any) {
+      console.error('Error enrolling in 2FA:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to start 2FA enrollment: ' + (error.message || 'Please try again.'));
+      } else {
+        Alert.alert('Error', 'Failed to start 2FA enrollment: ' + (error.message || 'Please try again.'));
+      }
+    } finally {
+      setIsEnrolling2FA(false);
+    }
+  };
+
+  const handleVerify2FA = async () => {
+    if (!verificationCode || !factorId) {
+      if (Platform.OS === 'web') {
+        alert('Please enter the verification code from your authenticator app');
+      } else {
+        Alert.alert('Error', 'Please enter the verification code from your authenticator app');
+      }
+      return;
+    }
+
+    setIsVerifying2FA(true);
+    try {
+      const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challenge({
+        factorId,
+      });
+
+      if (challengeError) throw challengeError;
+
+      const { data: verifyData, error: verifyError } = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId: challengeData.id,
+        code: verificationCode,
+      });
+
+      if (verifyError) throw verifyError;
+
+      // Success!
+      if (Platform.OS === 'web') {
+        alert('Two-factor authentication has been enabled successfully!');
+      } else {
+        Alert.alert('Success', 'Two-factor authentication has been enabled successfully!');
+      }
+
+      // Reset state and refresh 2FA status
+      setShow2FASetup(false);
+      setVerificationCode('');
+      setTotpUri(null);
+      setTotpSecret(null);
+      setFactorId(null);
+      await check2FAStatus();
+    } catch (error: any) {
+      console.error('Error verifying 2FA code:', error);
+      if (Platform.OS === 'web') {
+        alert('Invalid verification code. Please try again.');
+      } else {
+        Alert.alert('Error', 'Invalid verification code. Please try again.');
+      }
+    } finally {
+      setIsVerifying2FA(false);
+    }
+  };
+
+  const handleDisable2FA = async () => {
+    const confirmed = Platform.OS === 'web'
+      ? confirm('Are you sure you want to disable two-factor authentication? This will make your account less secure.')
+      : await new Promise((resolve) => {
+          Alert.alert(
+            'Disable 2FA',
+            'Are you sure you want to disable two-factor authentication? This will make your account less secure.',
+            [
+              { text: 'Cancel', onPress: () => resolve(false), style: 'cancel' },
+              { text: 'Disable', onPress: () => resolve(true), style: 'destructive' }
+            ]
+          );
+        });
+
+    if (!confirmed) return;
+
+    setIsDisabling2FA(true);
+    try {
+      // Get all factors
+      const { data: factorsData, error: listError } = await supabase.auth.mfa.listFactors();
+
+      if (listError) throw listError;
+
+      // Unenroll all TOTP factors
+      const totpFactors = factorsData?.totp || [];
+
+      for (const factor of totpFactors) {
+        await supabase.auth.mfa.unenroll({
+          factorId: factor.id,
+        });
+      }
+
+      if (Platform.OS === 'web') {
+        alert('Two-factor authentication has been disabled.');
+      } else {
+        Alert.alert('Success', 'Two-factor authentication has been disabled.');
+      }
+
+      await check2FAStatus();
+    } catch (error: any) {
+      console.error('Error disabling 2FA:', error);
+      if (Platform.OS === 'web') {
+        alert('Failed to disable 2FA: ' + (error.message || 'Please try again.'));
+      } else {
+        Alert.alert('Error', 'Failed to disable 2FA: ' + (error.message || 'Please try again.'));
+      }
+    } finally {
+      setIsDisabling2FA(false);
+    }
+  };
+
+  const handleCancel2FASetup = async () => {
+    // Unenroll the unverified factor to avoid half-configured state
+    if (factorId) {
+      try {
+        await supabase.auth.mfa.unenroll({ factorId });
+      } catch (error) {
+        // Silently continue if unenroll fails
+      }
+    }
+
+    // Reset UI state
+    setShow2FASetup(false);
+    setVerificationCode('');
+    setTotpUri(null);
+    setTotpSecret(null);
+    setFactorId(null);
+
+    // Refresh 2FA status
+    await check2FAStatus();
+  };
+
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
@@ -634,6 +843,127 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                       <Text className="text-slate-200 text-center font-medium text-sm">Cancel</Text>
                     </TouchableOpacity>
                   </View>
+                </View>
+              )}
+
+              {/* Two-Factor Authentication */}
+              <TouchableOpacity
+                onPress={() => {
+                  if (has2FA) {
+                    handleDisable2FA();
+                  } else {
+                    handleStart2FAEnrollment();
+                  }
+                }}
+                disabled={isEnrolling2FA || isDisabling2FA || isLoading2FA}
+                className="py-3 border-b border-slate-700"
+              >
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1">
+                    <Text className="text-slate-200 text-base font-medium">Two-Factor Authentication</Text>
+                    <Text className="text-slate-400 text-sm mt-1">
+                      {isLoading2FA
+                        ? 'Checking status...'
+                        : has2FA
+                        ? 'Enabled - Tap to disable'
+                        : 'Add an extra layer of security'}
+                    </Text>
+                  </View>
+                  {(isEnrolling2FA || isDisabling2FA) && (
+                    <ActivityIndicator size="small" color="#14b8a6" />
+                  )}
+                  {!isEnrolling2FA && !isDisabling2FA && !isLoading2FA && (
+                    <View className={`px-2 py-1 rounded ${has2FA ? 'bg-teal-600' : 'bg-slate-700'}`}>
+                      <Text className={`text-xs font-medium ${has2FA ? 'text-white' : 'text-slate-400'}`}>
+                        {has2FA ? 'ON' : 'OFF'}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </TouchableOpacity>
+
+              {/* 2FA Setup Modal/View */}
+              {show2FASetup && (
+                <View className="py-4 border-b border-slate-700 bg-slate-900">
+                  <Text className="text-slate-200 font-semibold text-base mb-3">Set Up Two-Factor Authentication</Text>
+
+                  <Text className="text-slate-300 text-sm mb-3">
+                    1. Scan this QR code with your authenticator app (Google Authenticator, Authy, 1Password, etc.)
+                  </Text>
+
+                  {/* QR Code Display */}
+                  {totpUri && (
+                    <View className="items-center my-4 bg-white p-4 rounded">
+                      <QRCode
+                        value={totpUri}
+                        size={200}
+                        backgroundColor="white"
+                        color="black"
+                      />
+                    </View>
+                  )}
+
+                  {/* Manual Entry Secret */}
+                  {totpSecret && (
+                    <View className="mb-4">
+                      <Text className="text-slate-300 text-sm mb-2">
+                        Or enter this code manually:
+                      </Text>
+                      <View className="bg-slate-800 border border-slate-600 p-3 rounded">
+                        <Text className="text-teal-400 font-mono text-sm text-center" selectable>
+                          {totpSecret}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+
+                  <Text className="text-slate-300 text-sm mb-3">
+                    2. Enter the 6-digit code from your authenticator app to verify:
+                  </Text>
+
+                  <TextInput
+                    className="border border-slate-600 bg-slate-800 px-3 py-2 text-base text-slate-200 mb-4 text-center font-mono"
+                    placeholder="000000"
+                    placeholderTextColor="#94a3b8"
+                    value={verificationCode}
+                    onChangeText={setVerificationCode}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    editable={!isVerifying2FA}
+                  />
+
+                  <View className="flex-row gap-2">
+                    <TouchableOpacity
+                      onPress={handleVerify2FA}
+                      disabled={isVerifying2FA || verificationCode.length !== 6}
+                      className={`flex-1 px-4 py-2 ${
+                        isVerifying2FA || verificationCode.length !== 6
+                          ? 'bg-slate-700 border border-slate-600'
+                          : 'bg-teal-600 border border-teal-600'
+                      }`}
+                    >
+                      {isVerifying2FA ? (
+                        <View className="flex-row items-center justify-center">
+                          <ActivityIndicator size="small" color="#ffffff" />
+                          <Text className="text-white text-center font-medium text-sm ml-2">Verifying...</Text>
+                        </View>
+                      ) : (
+                        <Text className="text-white text-center font-medium text-sm">Verify & Enable</Text>
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={handleCancel2FASetup}
+                      disabled={isVerifying2FA}
+                      className="flex-1 border border-slate-600 px-4 py-2"
+                    >
+                      <Text className="text-slate-200 text-center font-medium text-sm">Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text className="text-slate-400 text-xs mt-3">
+                    Tip: Save a backup of your secret code in a secure location. If you lose access to your authenticator app, you'll need this to regain access to your account.
+                  </Text>
                 </View>
               )}
 
