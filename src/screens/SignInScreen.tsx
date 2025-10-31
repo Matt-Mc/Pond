@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -97,7 +97,19 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   const [mfaCode, setMfaCode] = useState('');
   const [isVerifying2FA, setIsVerifying2FA] = useState(false);
 
-  const { signIn, signUp, resetPassword } = useAuth();
+  const { user, signIn, signUp, resetPassword } = useAuth();
+
+  // Clear 2FA screen when user is authenticated
+  useEffect(() => {
+    if (user && requires2FA) {
+      console.log('User authenticated after 2FA, clearing 2FA screen');
+      setRequires2FA(false);
+      setIsVerifying2FA(false);
+      setMfaCode('');
+      setMfaFactorId(null);
+      setMfaChallengeId(null);
+    }
+  }, [user, requires2FA]);
 
   const handleAuth = async () => {
     // Clear previous messages
