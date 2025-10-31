@@ -9,7 +9,7 @@ import { deletePostImage, uploadPostImage } from '../lib/storage';
 import ImageGallery from '../components/ImageGallery';
 import PostReactions from '../components/PostReactions';
 import PostContent from '../components/PostContent';
-import { getPostReactions, addReaction, removeReaction } from '../lib/reactions';
+import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { getFriendsCount } from '../lib/friendships';
 
 interface ProfileScreenProps {
@@ -346,9 +346,26 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
 
   const handleAddReaction = async (postId: string, emoji: string) => {
     if (!user) return;
+
+    // Get user display name
+    const userName = user.user_metadata?.display_name || 'You';
+
+    // Optimistically update UI immediately
+    setPostReactions(prev => ({
+      ...prev,
+      [postId]: optimisticallyAddReaction(
+        prev[postId] || [],
+        emoji,
+        user.id,
+        userName
+      ),
+    }));
+
+    // Perform database update in background
     const success = await addReaction(postId, user.id, emoji);
-    if (success) {
-      // Refresh reactions for this post
+
+    // If failed, revert by fetching actual state
+    if (!success) {
       const reactions = await getPostReactions(postId, user.id);
       setPostReactions(prev => ({
         ...prev,
@@ -359,9 +376,22 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
 
   const handleRemoveReaction = async (postId: string, emoji: string) => {
     if (!user) return;
+
+    // Optimistically update UI immediately
+    setPostReactions(prev => ({
+      ...prev,
+      [postId]: optimisticallyRemoveReaction(
+        prev[postId] || [],
+        emoji,
+        user.id
+      ),
+    }));
+
+    // Perform database update in background
     const success = await removeReaction(postId, user.id, emoji);
-    if (success) {
-      // Refresh reactions for this post
+
+    // If failed, revert by fetching actual state
+    if (!success) {
       const reactions = await getPostReactions(postId, user.id);
       setPostReactions(prev => ({
         ...prev,
