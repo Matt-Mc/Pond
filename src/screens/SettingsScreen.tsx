@@ -164,92 +164,34 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               hide_discord_button: hideDiscordButton,
             });
 
-      console.log('About to execute Promise.allSettled with 3 operations...');
+      // SIMPLIFIED TEST: Do updates one at a time
+      console.log('Starting profile update...');
+      const profileResult = await supabase
+        .from('profiles')
+        .update({
+          hide_friend_count: hideFriendCount,
+        })
+        .eq('id', user.id);
+      console.log('Profile update completed!', profileResult);
 
-      // Run all updates in parallel to ensure atomicity
-      // Using Promise.allSettled to capture individual failures
-      const [profileResult, settingsResult, metadataResult] = await Promise.allSettled([
-        // Update profile in database (public info only)
-        (async () => {
-          console.log('Starting profile update...');
-          const result = await supabase
-            .from('profiles')
-            .update({
-              display_name: displayName,
-              bio: bio,
-              avatar_url: avatarUrl,
-              hide_friend_count: hideFriendCount,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', user.id);
-          console.log('Profile update completed:', result.error ? 'ERROR' : 'SUCCESS');
-          return result;
-        })(),
-        // Update/insert settings in database (private settings)
-        (async () => {
-          console.log('Starting settings update/insert...');
-          const result = await settingsPromise;
-          console.log('Settings update/insert completed:', result.error ? 'ERROR' : 'SUCCESS');
-          return result;
-        })(),
-        // Update user metadata
-        (async () => {
-          console.log('Starting auth metadata update...');
-          const result = await supabase.auth.updateUser({
-            data: { display_name: displayName }
-          });
-          console.log('Auth metadata update completed:', result.error ? 'ERROR' : 'SUCCESS');
-          return result;
-        })()
-      ]);
+      if (profileResult.error) {
+        console.error('Profile update error:', profileResult.error);
+        throw new Error('Failed to update profile: ' + profileResult.error.message);
+      }
 
-      console.log('All promises completed!');
+      console.log('Starting settings update...');
+      const settingsResult = await settingsPromise;
+      console.log('Settings update completed!', settingsResult);
 
-      // Check results
-      const profileError = profileResult.status === 'rejected'
-        ? profileResult.reason
-        : (profileResult.value as any).error;
-      const settingsError = settingsResult.status === 'rejected'
-        ? settingsResult.reason
-        : (settingsResult.value as any).error;
-      const metadataError = metadataResult.status === 'rejected'
-        ? metadataResult.reason
-        : (metadataResult.value as any).error;
-
-      // Log detailed errors
-      console.log('Save results:', {
-        profileError: profileError || 'success',
-        settingsError: settingsError || 'success',
-        metadataError: metadataError || 'success'
-      });
+      if (settingsResult.error) {
+        console.error('Settings update error:', settingsResult.error);
+        throw new Error('Failed to update settings: ' + settingsResult.error.message);
+      }
 
       // If settings were successfully created, update state
-      if (!hasSettings && !settingsError) {
+      if (!hasSettings && !settingsResult.error) {
         setHasSettings(true);
-        console.log('Settings created successfully, setting hasSettings to true');
-      }
-
-      // If all failed, throw error
-      if (profileError && settingsError && metadataError) {
-        console.error('All updates failed:', { profileError, settingsError, metadataError });
-        throw new Error('Failed to update profile, settings, and auth metadata');
-      }
-
-      // If any failed, warn user but don't fail completely if at least one succeeded
-      if (profileError || settingsError || metadataError) {
-        const failedUpdates: string[] = [];
-        if (profileError) failedUpdates.push('profile database');
-        if (settingsError) failedUpdates.push('settings database');
-        if (metadataError) failedUpdates.push('authentication metadata');
-
-        console.error(`Partial update failure in: ${failedUpdates.join(', ')}`, { profileError, settingsError, metadataError });
-
-        if (Platform.OS === 'web') {
-          alert(`Profile saved with warnings: ${failedUpdates.join(', ')} update failed. Some data may be inconsistent.`);
-        } else {
-          Alert.alert('Partial Success', `Profile saved with warnings: ${failedUpdates.join(', ')} update failed. Some data may be inconsistent.`);
-        }
-        return;
+        console.log('Settings created successfully');
       }
 
       // All succeeded
