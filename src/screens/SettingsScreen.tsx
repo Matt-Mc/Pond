@@ -28,6 +28,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const [hasSettings, setHasSettings] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [showSuccessBanner, setShowSuccessBanner] = useState(false);
   const [showPasswordChange, setShowPasswordChange] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
@@ -182,12 +183,9 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         setHasSettings(true);
       }
 
-      // Success
-      if (Platform.OS === 'web') {
-        alert('Profile settings saved successfully!');
-      } else {
-        Alert.alert('Success', 'Profile settings saved successfully!');
-      }
+      // Show success banner
+      setShowSuccessBanner(true);
+      setTimeout(() => setShowSuccessBanner(false), 3000);
     } catch (error) {
       console.error('Error saving profile:', error);
       if (Platform.OS === 'web') {
@@ -779,20 +777,20 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                 </View>
               </View>
 
+              {/* Success Banner */}
+              {showSuccessBanner && (
+                <View className="bg-teal-600 border border-teal-500 px-4 py-3 mb-4">
+                  <Text className="text-white text-center font-semibold text-base">✓ Settings saved successfully</Text>
+                </View>
+              )}
+
               {/* Save Button at Bottom */}
               <TouchableOpacity
                 onPress={handleSaveProfile}
                 disabled={isSaving}
                 className="bg-teal-600 border border-teal-600 px-4 py-3"
               >
-                {isSaving ? (
-                  <View className="flex-row items-center justify-center">
-                    <ActivityIndicator size="small" color="#ffffff" />
-                    <Text className="text-white text-center font-semibold text-base ml-2">Saving Changes...</Text>
-                  </View>
-                ) : (
-                  <Text className="text-white text-center font-semibold text-base">Save Changes</Text>
-                )}
+                <Text className="text-white text-center font-semibold text-base">Save Changes</Text>
               </TouchableOpacity>
             </View>
           </View>
