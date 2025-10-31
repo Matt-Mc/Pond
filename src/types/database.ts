@@ -13,7 +13,6 @@ export interface Profile {
   display_name?: string;
   avatar_url?: string;
   bio?: string;
-  show_email?: boolean;
   hide_friend_count?: boolean;
   created_at: string;
   updated_at: string;
@@ -23,6 +22,7 @@ export interface ProfileSettings {
   id: string;
   user_id: string;
   show_own_posts_in_feed: boolean;
+  show_email: boolean;
   hide_discord_button: boolean;
   created_at: string;
   updated_at: string;

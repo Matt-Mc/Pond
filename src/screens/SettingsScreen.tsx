@@ -80,7 +80,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       // Load profile data (public info from profiles table)
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('avatar_url, bio, show_email, hide_friend_count')
+        .select('avatar_url, bio, hide_friend_count')
         .eq('id', user?.id)
         .single();
 
@@ -92,9 +92,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       if (profileData?.bio) {
         setBio(profileData.bio);
       }
-      if (profileData?.show_email !== undefined) {
-        setShowEmail(profileData.show_email);
-      }
       if (profileData?.hide_friend_count !== undefined) {
         setHideFriendCount(profileData.hide_friend_count);
       }
@@ -102,7 +99,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       // Load settings data (private info from profile_settings table)
       const { data: settingsData, error: settingsError } = await supabase
         .from('profile_settings')
-        .select('show_own_posts_in_feed, hide_discord_button')
+        .select('show_own_posts_in_feed, show_email, hide_discord_button')
         .eq('user_id', user?.id)
         .single();
 
@@ -116,6 +113,9 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         setHasSettings(true);
         if (settingsData.show_own_posts_in_feed !== undefined) {
           setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
+        }
+        if (settingsData.show_email !== undefined) {
+          setShowEmail(settingsData.show_email);
         }
         if (settingsData.hide_discord_button !== undefined) {
           setHideDiscordButton(settingsData.hide_discord_button);
@@ -139,6 +139,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
             .from('profile_settings')
             .update({
               show_own_posts_in_feed: showOwnPostsInFeed,
+              show_email: showEmail,
               hide_discord_button: hideDiscordButton,
               updated_at: new Date().toISOString(),
             })
@@ -148,20 +149,20 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
             .insert({
               user_id: user.id,
               show_own_posts_in_feed: showOwnPostsInFeed,
+              show_email: showEmail,
               hide_discord_button: hideDiscordButton,
             });
 
       // Run all updates in parallel to ensure atomicity
       // Using Promise.allSettled to capture individual failures
       const [profileResult, settingsResult, metadataResult] = await Promise.allSettled([
-        // Update profile in database (public settings)
+        // Update profile in database (public info only)
         supabase
           .from('profiles')
           .update({
             display_name: displayName,
             bio: bio,
             avatar_url: avatarUrl,
-            show_email: showEmail,
             hide_friend_count: hideFriendCount,
             updated_at: new Date().toISOString(),
           })
