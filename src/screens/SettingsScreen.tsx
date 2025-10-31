@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, Image, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
+import QRCode from 'react-native-qrcode-svg';
 import { useAuth } from '../lib/AuthContext';
 import { uploadProfileImage, deleteProfileImage } from '../lib/storage';
 import { supabase } from '../lib/supabase';
@@ -35,7 +36,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   // 2FA states
   const [has2FA, setHas2FA] = useState(false);
   const [show2FASetup, setShow2FASetup] = useState(false);
-  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
+  const [totpUri, setTotpUri] = useState<string | null>(null);
   const [totpSecret, setTotpSecret] = useState<string | null>(null);
   const [factorId, setFactorId] = useState<string | null>(null);
   const [verificationCode, setVerificationCode] = useState('');
@@ -430,7 +431,8 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       if (error) throw error;
 
       if (data) {
-        setQrCodeUrl(data.totp.qr_code);
+        console.log('2FA enrollment data:', data);
+        setTotpUri(data.totp.uri);
         setTotpSecret(data.totp.secret);
         setFactorId(data.id);
         setShow2FASetup(true);
@@ -483,7 +485,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       // Reset state and refresh 2FA status
       setShow2FASetup(false);
       setVerificationCode('');
-      setQrCodeUrl(null);
+      setTotpUri(null);
       setTotpSecret(null);
       setFactorId(null);
       await check2FAStatus();
@@ -554,12 +556,25 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
     }
   };
 
-  const handleCancel2FASetup = () => {
+  const handleCancel2FASetup = async () => {
+    // Unenroll the unverified factor to avoid half-configured state
+    if (factorId) {
+      try {
+        await supabase.auth.mfa.unenroll({ factorId });
+      } catch (error) {
+        console.error('Error unenrolling factor during cancellation:', error);
+      }
+    }
+
+    // Reset UI state
     setShow2FASetup(false);
     setVerificationCode('');
-    setQrCodeUrl(null);
+    setTotpUri(null);
     setTotpSecret(null);
     setFactorId(null);
+
+    // Refresh 2FA status
+    await check2FAStatus();
   };
 
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
@@ -865,12 +880,13 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                   </Text>
 
                   {/* QR Code Display */}
-                  {qrCodeUrl && (
+                  {totpUri && (
                     <View className="items-center my-4 bg-white p-4 rounded">
-                      <Image
-                        source={{ uri: qrCodeUrl }}
-                        style={{ width: 200, height: 200 }}
-                        resizeMode="contain"
+                      <QRCode
+                        value={totpUri}
+                        size={200}
+                        backgroundColor="white"
+                        color="black"
                       />
                     </View>
                   )}
