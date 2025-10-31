@@ -146,6 +146,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       });
 
       // Prepare settings update/insert
+      console.log('Preparing settings promise (hasSettings=' + hasSettings + ')');
       const settingsPromise = hasSettings
         ? supabase
             .from('profile_settings')
@@ -163,27 +164,46 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               hide_discord_button: hideDiscordButton,
             });
 
+      console.log('About to execute Promise.allSettled with 3 operations...');
+
       // Run all updates in parallel to ensure atomicity
       // Using Promise.allSettled to capture individual failures
       const [profileResult, settingsResult, metadataResult] = await Promise.allSettled([
         // Update profile in database (public info only)
-        supabase
-          .from('profiles')
-          .update({
-            display_name: displayName,
-            bio: bio,
-            avatar_url: avatarUrl,
-            hide_friend_count: hideFriendCount,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', user.id),
+        (async () => {
+          console.log('Starting profile update...');
+          const result = await supabase
+            .from('profiles')
+            .update({
+              display_name: displayName,
+              bio: bio,
+              avatar_url: avatarUrl,
+              hide_friend_count: hideFriendCount,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', user.id);
+          console.log('Profile update completed:', result.error ? 'ERROR' : 'SUCCESS');
+          return result;
+        })(),
         // Update/insert settings in database (private settings)
-        settingsPromise,
+        (async () => {
+          console.log('Starting settings update/insert...');
+          const result = await settingsPromise;
+          console.log('Settings update/insert completed:', result.error ? 'ERROR' : 'SUCCESS');
+          return result;
+        })(),
         // Update user metadata
-        supabase.auth.updateUser({
-          data: { display_name: displayName }
-        })
+        (async () => {
+          console.log('Starting auth metadata update...');
+          const result = await supabase.auth.updateUser({
+            data: { display_name: displayName }
+          });
+          console.log('Auth metadata update completed:', result.error ? 'ERROR' : 'SUCCESS');
+          return result;
+        })()
       ]);
+
+      console.log('All promises completed!');
 
       // Check results
       const profileError = profileResult.status === 'rejected'
