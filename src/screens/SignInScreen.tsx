@@ -204,7 +204,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
     setError('');
 
     try {
-      const { error } = await supabase.auth.mfa.verify({
+      const { data, error } = await supabase.auth.mfa.verify({
         factorId: mfaFactorId,
         challengeId: mfaChallengeId,
         code: mfaCode,
@@ -214,13 +214,33 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         throw error;
       }
 
-      // 2FA verified successfully! The session will be upgraded to aal2
-      // Refresh the session to ensure the AAL upgrade is detected
-      await supabase.auth.refreshSession();
+      console.log('2FA verify result:', data);
 
-      // Keep loading state active - AuthContext will detect the aal2 session
-      // and set the user, which will navigate away from this screen
-      // Don't call setIsVerifying2FA(false) - keep the loading spinner
+      // 2FA verified successfully!
+      // Double-check that session upgraded to aal2
+      const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      console.log('AAL after verify:', aalData);
+
+      if (aalData?.currentLevel === 'aal2') {
+        // Session successfully upgraded!
+        // Get the current session
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        console.log('Session after aal2:', sessionData);
+
+        if (sessionData?.session && !sessionError) {
+          // Manually set the session to trigger onAuthStateChange
+          await supabase.auth.setSession({
+            access_token: sessionData.session.access_token,
+            refresh_token: sessionData.session.refresh_token,
+          });
+          console.log('Session manually set, should trigger onAuthStateChange');
+        }
+      } else {
+        console.error('Session did not upgrade to aal2:', aalData);
+        throw new Error('2FA verification succeeded but session did not upgrade');
+      }
+
+      // Keep loading state active until AuthContext navigates us away
     } catch (error: any) {
       console.error('2FA verification error:', error);
       setError('Invalid code. Please try again.');
