@@ -412,10 +412,13 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
                 <Text className="text-slate-400 text-sm">Posts</Text>
               </View>
             )}
-            <View className="items-center mx-8">
-              <Text className="text-2xl font-bold text-teal-400">{friendsCount}</Text>
-              <Text className="text-slate-400 text-sm">Friends</Text>
-            </View>
+            {/* Only show friend count if user hasn't hidden it */}
+            {!profile?.hide_friend_count && (
+              <View className="items-center mx-8">
+                <Text className="text-2xl font-bold text-teal-400">{friendsCount}</Text>
+                <Text className="text-slate-400 text-sm">Friends</Text>
+              </View>
+            )}
           </View>
 
           {/* Posts */}

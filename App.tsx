@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './src/lib/AuthContext';
+import { supabase } from './src/lib/supabase';
 import LandingScreen from './src/screens/LandingScreen';
 import SignInScreen from './src/screens/SignInScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
@@ -24,6 +25,7 @@ function AppContent() {
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [resetPasswordEmail, setResetPasswordEmail] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [hideDiscordButton, setHideDiscordButton] = useState(false);
 
   // Set initial screen to feed when user is logged in
   // Must be before any conditional returns to follow Rules of Hooks
@@ -32,6 +34,31 @@ function AppContent() {
       setCurrentScreen('feed');
     }
   }, [user, currentScreen]); // Include currentScreen to ensure it runs when either changes
+
+  // Load user settings for Discord button visibility
+  useEffect(() => {
+    if (user?.id) {
+      loadUserSettings();
+    }
+  }, [user?.id]);
+
+  const loadUserSettings = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('hide_discord_button')
+        .eq('id', user?.id)
+        .single();
+
+      if (error) throw error;
+
+      if (data?.hide_discord_button !== undefined) {
+        setHideDiscordButton(data.hide_discord_button);
+      }
+    } catch (error) {
+      console.error('Error loading user settings:', error);
+    }
+  };
 
   if (loading) {
     return (
@@ -131,7 +158,7 @@ function AppContent() {
       {currentScreen === 'adminDashboard' && (
         <AdminDashboardScreen onBack={() => setCurrentScreen('settings')} />
       )}
-      <CommunityButton />
+      {!hideDiscordButton && <CommunityButton />}
       <StatusBar style="light" />
     </>
   );

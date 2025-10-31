@@ -24,6 +24,8 @@ CREATE TABLE profiles (
     bio TEXT,
     show_own_posts_in_feed BOOLEAN DEFAULT false,
     show_email BOOLEAN DEFAULT false,
+    hide_discord_button BOOLEAN DEFAULT false,
+    hide_friend_count BOOLEAN DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -299,6 +301,8 @@ COMMENT ON TABLE admin_users IS 'Administrative users with elevated privileges';
 
 COMMENT ON COLUMN profiles.show_own_posts_in_feed IS 'Whether user wants to see their own posts in the feed';
 COMMENT ON COLUMN profiles.show_email IS 'Whether to show email in profile (privacy setting)';
+COMMENT ON COLUMN profiles.hide_discord_button IS 'Whether to hide the floating Discord community button';
+COMMENT ON COLUMN profiles.hide_friend_count IS 'Whether to hide friend count on user profile';
 COMMENT ON COLUMN posts.image_url IS 'Can store single URL string or JSON array of URL strings';
 COMMENT ON COLUMN friendships.requester_id IS 'User who initiated the friendship request';
 COMMENT ON COLUMN friendships.status IS 'Friendship status: pending or accepted';

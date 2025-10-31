@@ -23,6 +23,8 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
   const [showEmail, setShowEmail] = useState(true);
+  const [hideDiscordButton, setHideDiscordButton] = useState(false);
+  const [hideFriendCount, setHideFriendCount] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -74,10 +76,10 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
   const loadProfile = async () => {
     try {
-      // Load profile data (public info)
+      // Load profile data including settings (all stored in profiles table)
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('avatar_url, bio')
+        .select('avatar_url, bio, show_own_posts_in_feed, show_email, hide_discord_button, hide_friend_count')
         .eq('id', user?.id)
         .single();
 
@@ -89,21 +91,17 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       if (profileData?.bio) {
         setBio(profileData.bio);
       }
-
-      // Load settings data (private info)
-      const { data: settingsData, error: settingsError } = await supabase
-        .from('profile_settings')
-        .select('show_own_posts_in_feed, show_email')
-        .eq('user_id', user?.id)
-        .single();
-
-      if (settingsError) throw settingsError;
-
-      if (settingsData?.show_own_posts_in_feed !== undefined) {
-        setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
+      if (profileData?.show_own_posts_in_feed !== undefined) {
+        setShowOwnPostsInFeed(profileData.show_own_posts_in_feed);
       }
-      if (settingsData?.show_email !== undefined) {
-        setShowEmail(settingsData.show_email);
+      if (profileData?.show_email !== undefined) {
+        setShowEmail(profileData.show_email);
+      }
+      if (profileData?.hide_discord_button !== undefined) {
+        setHideDiscordButton(profileData.hide_discord_button);
+      }
+      if (profileData?.hide_friend_count !== undefined) {
+        setHideFriendCount(profileData.hide_friend_count);
       }
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -117,26 +115,21 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
     try {
       // Run all updates in parallel to ensure atomicity
       // Using Promise.allSettled to capture individual failures
-      const [profileResult, settingsResult, metadataResult] = await Promise.allSettled([
-        // Update profile in database (public info)
+      const [profileResult, metadataResult] = await Promise.allSettled([
+        // Update profile in database (includes all settings)
         supabase
           .from('profiles')
           .update({
             display_name: displayName,
             bio: bio,
             avatar_url: avatarUrl,
+            show_own_posts_in_feed: showOwnPostsInFeed,
+            show_email: showEmail,
+            hide_discord_button: hideDiscordButton,
+            hide_friend_count: hideFriendCount,
             updated_at: new Date().toISOString(),
           })
           .eq('id', user.id),
-        // Update settings in database (private info)
-        supabase
-          .from('profile_settings')
-          .update({
-            show_own_posts_in_feed: showOwnPostsInFeed,
-            show_email: showEmail,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('user_id', user.id),
         // Update user metadata
         supabase.auth.updateUser({
           data: { display_name: displayName }
@@ -147,27 +140,23 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       const profileError = profileResult.status === 'rejected'
         ? profileResult.reason
         : (profileResult.value as any).error;
-      const settingsError = settingsResult.status === 'rejected'
-        ? settingsResult.reason
-        : (settingsResult.value as any).error;
       const metadataError = metadataResult.status === 'rejected'
         ? metadataResult.reason
         : (metadataResult.value as any).error;
 
       // If all failed, throw error
-      if (profileError && settingsError && metadataError) {
-        console.error('All updates failed:', { profileError, settingsError, metadataError });
-        throw new Error('Failed to update profile, settings, and auth metadata');
+      if (profileError && metadataError) {
+        console.error('All updates failed:', { profileError, metadataError });
+        throw new Error('Failed to update profile and auth metadata');
       }
 
       // If any failed, warn user but don't fail completely if at least one succeeded
-      if (profileError || settingsError || metadataError) {
+      if (profileError || metadataError) {
         const failedUpdates: string[] = [];
         if (profileError) failedUpdates.push('profile database');
-        if (settingsError) failedUpdates.push('settings database');
         if (metadataError) failedUpdates.push('authentication metadata');
 
-        console.error(`Partial update failure in: ${failedUpdates.join(', ')}`, { profileError, settingsError, metadataError });
+        console.error(`Partial update failure in: ${failedUpdates.join(', ')}`, { profileError, metadataError });
 
         if (Platform.OS === 'web') {
           alert(`Profile saved with warnings: ${failedUpdates.join(', ')} update failed. Some data may be inconsistent.`);
@@ -726,6 +715,37 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                     onValueChange={setShowOwnPostsInFeed}
                     trackColor={{ false: '#475569', true: '#14b8a6' }}
                     thumbColor={showOwnPostsInFeed ? '#fff' : '#cbd5e1'}
+                  />
+                </View>
+              </View>
+
+              {/* Interface Settings */}
+              <View className="border-t border-slate-700 pt-4 mb-4">
+                <Text className="text-slate-200 font-semibold mb-3 text-base">Interface Settings</Text>
+
+                <View className="flex-row items-center justify-between mb-4">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-slate-200 font-medium mb-1">Hide Discord Button</Text>
+                    <Text className="text-slate-400 text-sm">Hide the floating "Join our Discord" button</Text>
+                  </View>
+                  <Switch
+                    value={hideDiscordButton}
+                    onValueChange={setHideDiscordButton}
+                    trackColor={{ false: '#475569', true: '#14b8a6' }}
+                    thumbColor={hideDiscordButton ? '#fff' : '#cbd5e1'}
+                  />
+                </View>
+
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-slate-200 font-medium mb-1">Hide Friend Count</Text>
+                    <Text className="text-slate-400 text-sm">Hide your friend count when others visit your profile</Text>
+                  </View>
+                  <Switch
+                    value={hideFriendCount}
+                    onValueChange={setHideFriendCount}
+                    trackColor={{ false: '#475569', true: '#14b8a6' }}
+                    thumbColor={hideFriendCount ? '#fff' : '#cbd5e1'}
                   />
                 </View>
               </View>
