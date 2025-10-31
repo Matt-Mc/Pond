@@ -70,7 +70,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (session) {
         // Check if user has proper AAL level
+        console.log('Checking AAL level for event:', event);
         const shouldAuthenticate = await checkAALLevel();
+        console.log('AAL check result:', shouldAuthenticate);
         setSession(session);
         setUser(shouldAuthenticate ? session.user : null);
         console.log('Set user:', shouldAuthenticate ? 'YES' : 'NO (needs 2FA)');
