@@ -1,8 +1,9 @@
 import { supabase } from './supabase';
-import { Post, Profile, Reaction, Friendship } from '../types/database';
+import { Post, Profile, ProfileSettings, Reaction, Friendship } from '../types/database';
 
 interface UserData {
   profile: Profile | null;
+  profileSettings: ProfileSettings | null;
   posts: Post[];
   reactions: Reaction[];
   friendships: {
@@ -26,6 +27,17 @@ export async function exportUserData(userId: string): Promise<UserData> {
 
   if (profileError && profileError.code !== 'PGRST116') {
     console.error('Error fetching profile:', profileError);
+  }
+
+  // Fetch profile settings
+  const { data: profileSettings, error: settingsError } = await supabase
+    .from('profile_settings')
+    .select('*')
+    .eq('user_id', userId)
+    .single();
+
+  if (settingsError && settingsError.code !== 'PGRST116') {
+    console.error('Error fetching profile settings:', settingsError);
   }
 
   // Fetch user's posts
@@ -85,6 +97,7 @@ export async function exportUserData(userId: string): Promise<UserData> {
 
   return {
     profile: profile || null,
+    profileSettings: profileSettings || null,
     posts: posts || [],
     reactions: reactions || [],
     friendships: {
