@@ -6,12 +6,14 @@ import { useAuth } from '../lib/AuthContext';
 import { uploadProfileImage, deleteProfileImage } from '../lib/storage';
 import { supabase } from '../lib/supabase';
 import { downloadUserDataAsJson } from '../lib/dataExport';
+import { isAdmin } from '../lib/admin';
 
 interface SettingsScreenProps {
   onBack: () => void;
+  onNavigateToAdminDashboard?: () => void;
 }
 
-export default function SettingsScreen({ onBack }: SettingsScreenProps) {
+export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: SettingsScreenProps) {
   const { user, signOut, updatePassword } = useAuth();
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [email, setEmail] = useState(user?.email || '');
@@ -28,6 +30,14 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [isExportingData, setIsExportingData] = useState(false);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+
+  // Check admin status
+  useEffect(() => {
+    if (user?.id) {
+      checkAdminStatus();
+    }
+  }, [user?.id]);
 
   // Load current profile data
   useEffect(() => {
@@ -35,6 +45,12 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
       loadProfile();
     }
   }, [user?.id]);
+
+  const checkAdminStatus = async () => {
+    if (!user?.id) return;
+    const adminStatus = await isAdmin(user.id, user.email);
+    setIsAdminUser(adminStatus);
+  };
 
   const loadProfile = async () => {
     try {
@@ -603,6 +619,30 @@ export default function SettingsScreen({ onBack }: SettingsScreenProps) {
               </TouchableOpacity>
             </View>
           </View>
+
+          {/* Admin Section - Only visible to admins */}
+          {isAdminUser && onNavigateToAdminDashboard && (
+            <View className="mb-8">
+              <Text className="text-xl font-semibold text-teal-400 mb-4">Admin</Text>
+
+              <View className="bg-slate-800 border border-teal-600 p-4">
+                <TouchableOpacity
+                  onPress={onNavigateToAdminDashboard}
+                  className="py-3"
+                >
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-1">
+                      <Text className="text-teal-400 text-base font-medium">Admin Dashboard</Text>
+                      <Text className="text-slate-400 text-sm mt-1">
+                        View platform metrics and statistics
+                      </Text>
+                    </View>
+                    <Text className="text-teal-400 text-lg">→</Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
 
           {/* Data & Privacy Section */}
           <View className="mb-8">

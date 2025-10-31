@@ -13,9 +13,10 @@ import UserProfileScreen from './src/screens/UserProfileScreen';
 import FriendRequestsScreen from './src/screens/FriendRequestsScreen';
 import FriendsScreen from './src/screens/FriendsScreen';
 import SearchResultsScreen from './src/screens/SearchResultsScreen';
+import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
 import CommunityButton from './src/components/CommunityButton';
 
-type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults';
+type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard';
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -100,7 +101,10 @@ function AppContent() {
         />
       )}
       {currentScreen === 'settings' && (
-        <SettingsScreen onBack={() => setCurrentScreen('profile')} />
+        <SettingsScreen
+          onBack={() => setCurrentScreen('profile')}
+          onNavigateToAdminDashboard={() => setCurrentScreen('adminDashboard')}
+        />
       )}
       {currentScreen === 'userProfile' && viewingUserId && (
         <UserProfileScreen
@@ -123,6 +127,9 @@ function AppContent() {
           onBack={() => setCurrentScreen('feed')}
           onNavigateToUserProfile={handleNavigateToUserProfile}
         />
+      )}
+      {currentScreen === 'adminDashboard' && (
+        <AdminDashboardScreen onBack={() => setCurrentScreen('settings')} />
       )}
       <CommunityButton />
       <StatusBar style="light" />
