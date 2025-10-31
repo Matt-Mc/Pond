@@ -423,6 +423,24 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const handleStart2FAEnrollment = async () => {
     setIsEnrolling2FA(true);
     try {
+      // First, clean up any unverified factors (from previous cancelled attempts)
+      const { data: existingFactors, error: listError } = await supabase.auth.mfa.listFactors();
+
+      if (!listError && existingFactors?.totp) {
+        const unverifiedFactors = existingFactors.totp.filter(factor => factor.status === 'unverified');
+
+        // Remove all unverified factors
+        for (const factor of unverifiedFactors) {
+          try {
+            await supabase.auth.mfa.unenroll({ factorId: factor.id });
+            console.log('Cleaned up unverified factor:', factor.id);
+          } catch (err) {
+            console.error('Error cleaning up unverified factor:', err);
+          }
+        }
+      }
+
+      // Now enroll a new factor
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
         friendlyName: `${displayName || 'User'}'s Authenticator`,
