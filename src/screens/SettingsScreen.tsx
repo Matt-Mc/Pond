@@ -433,9 +433,8 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         for (const factor of unverifiedFactors) {
           try {
             await supabase.auth.mfa.unenroll({ factorId: factor.id });
-            console.log('Cleaned up unverified factor:', factor.id);
           } catch (err) {
-            console.error('Error cleaning up unverified factor:', err);
+            // Silently continue if cleanup fails
           }
         }
       }
@@ -449,7 +448,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       if (error) throw error;
 
       if (data) {
-        console.log('2FA enrollment data:', data);
         setTotpUri(data.totp.uri);
         setTotpSecret(data.totp.secret);
         setFactorId(data.id);
@@ -546,13 +544,9 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       const totpFactors = factorsData?.totp || [];
 
       for (const factor of totpFactors) {
-        const { error: unenrollError } = await supabase.auth.mfa.unenroll({
+        await supabase.auth.mfa.unenroll({
           factorId: factor.id,
         });
-
-        if (unenrollError) {
-          console.error('Error unenrolling factor:', unenrollError);
-        }
       }
 
       if (Platform.OS === 'web') {
@@ -580,7 +574,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       try {
         await supabase.auth.mfa.unenroll({ factorId });
       } catch (error) {
-        console.error('Error unenrolling factor during cancellation:', error);
+        // Silently continue if unenroll fails
       }
     }
 

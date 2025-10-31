@@ -102,7 +102,6 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   // Clear 2FA screen when user is authenticated
   useEffect(() => {
     if (user && requires2FA) {
-      console.log('User authenticated after 2FA, clearing 2FA screen');
       setRequires2FA(false);
       setIsVerifying2FA(false);
       setMfaCode('');
@@ -151,11 +150,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         // Check if user needs 2FA
         const { data: aalData, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
 
-        if (aalError) {
-          console.error('Error checking AAL:', aalError);
-        } else if (aalData) {
-          console.log('AAL data:', aalData);
-
+        if (!aalError && aalData) {
           // If currentLevel is aal1 and nextLevel is aal2, user has 2FA enabled
           if (aalData.currentLevel === 'aal1' && aalData.nextLevel === 'aal2') {
             // Get the verified TOTP factor
@@ -183,12 +178,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         }
       }
     } catch (error: any) {
-      console.log('Caught error in SignInScreen:', error);
-      console.log('Error type:', typeof error);
-      console.log('Error message:', error?.message);
-      console.log('Full error object:', JSON.stringify(error, null, 2));
       const errorMessage = getErrorMessage(error);
-      console.log('Formatted error message:', errorMessage);
       setError(errorMessage);
 
       // Show forgot password prompt on invalid credentials
@@ -226,14 +216,10 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         throw error;
       }
 
-      console.log('2FA verify result:', data);
-
       // 2FA verified successfully!
       // The verify() call automatically upgrades the session and triggers onAuthStateChange
       // Just keep the loading state active - AuthContext will handle the rest
-      console.log('2FA verification complete, waiting for auth state update...');
     } catch (error: any) {
-      console.error('2FA verification error:', error);
       setError('Invalid code. Please try again.');
       setMfaCode('');
       setIsVerifying2FA(false);
@@ -271,7 +257,6 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         setSuccess('');
       }, 3000);
     } catch (error: any) {
-      console.log('Caught error in handleForgotPassword:', error);
       const errorMessage = getErrorMessage(error);
       setError(errorMessage);
     } finally {

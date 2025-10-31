@@ -27,23 +27,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data: aalData, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
 
       if (error) {
-        console.error('Error checking AAL:', error);
         return true; // Default to allowing if check fails
       }
 
-      console.log('AAL check in AuthContext:', aalData);
-
       // If user needs aal2 but is only at aal1, don't authenticate yet
       if (aalData.currentLevel === 'aal1' && aalData.nextLevel === 'aal2') {
-        console.log('User needs 2FA verification (blocking auth)');
         return false;
       }
 
       // User either doesn't have 2FA or has already verified it
-      console.log('User authenticated at', aalData.currentLevel);
       return true;
     } catch (error) {
-      console.error('Error in checkAALLevel:', error);
       return true; // Default to allowing if check fails
     }
   };
@@ -66,29 +60,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log('Auth state change event:', event, 'has session:', !!session);
-
       if (session) {
         let shouldAuthenticate = false;
 
         // If MFA was just verified, trust the event and authenticate immediately
         if (event === 'MFA_CHALLENGE_VERIFIED') {
-          console.log('MFA verified - authenticating user without AAL check');
           shouldAuthenticate = true;
         } else {
           // For other events, check AAL level
-          console.log('Checking AAL level for event:', event);
           shouldAuthenticate = await checkAALLevel();
-          console.log('AAL check result:', shouldAuthenticate);
         }
 
         setSession(session);
         setUser(shouldAuthenticate ? session.user : null);
-        console.log('Set user:', shouldAuthenticate ? 'YES' : 'NO (needs 2FA)');
       } else {
         setSession(null);
         setUser(null);
-        console.log('Set user: NO (no session)');
       }
       setLoading(false);
     });
@@ -97,16 +84,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
-    console.log('signIn result:', { data, error });
     if (error) throw error;
   };
 
   const signUp = async (email: string, password: string, displayName: string) => {
-    const { data, error } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -115,13 +101,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       },
     });
-    console.log('signUp result:', { data, error });
     if (error) throw error;
   };
 
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
-    console.log('signOut result:', { error });
     if (error) throw error;
 
     // Clear feed cache on logout
@@ -132,7 +116,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined,
     });
-    console.log('resetPassword result:', { error });
     if (error) throw error;
   };
 
@@ -140,7 +123,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.auth.updateUser({
       password: newPassword,
     });
-    console.log('updatePassword result:', { error });
     if (error) throw error;
   };
 

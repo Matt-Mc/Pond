@@ -28,9 +28,7 @@ function AppContent() {
   // Set initial screen to feed when user is logged in
   // Must be before any conditional returns to follow Rules of Hooks
   useEffect(() => {
-    console.log('App.tsx useEffect - user:', !!user, 'currentScreen:', currentScreen);
     if (user && (currentScreen === 'landing' || currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
-      console.log('Navigating to feed because user is authenticated');
       setCurrentScreen('feed');
     }
   }, [user, currentScreen]); // Include currentScreen to ensure it runs when either changes
