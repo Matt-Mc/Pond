@@ -1,3 +1,4 @@
+import './src/lib/selectionPolyfill';
 import "./global.css";
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
