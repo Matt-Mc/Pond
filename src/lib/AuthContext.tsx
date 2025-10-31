@@ -69,10 +69,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       console.log('Auth state change event:', event, 'has session:', !!session);
 
       if (session) {
-        // Check if user has proper AAL level
-        console.log('Checking AAL level for event:', event);
-        const shouldAuthenticate = await checkAALLevel();
-        console.log('AAL check result:', shouldAuthenticate);
+        let shouldAuthenticate = false;
+
+        // If MFA was just verified, trust the event and authenticate immediately
+        if (event === 'MFA_CHALLENGE_VERIFIED') {
+          console.log('MFA verified - authenticating user without AAL check');
+          shouldAuthenticate = true;
+        } else {
+          // For other events, check AAL level
+          console.log('Checking AAL level for event:', event);
+          shouldAuthenticate = await checkAALLevel();
+          console.log('AAL check result:', shouldAuthenticate);
+        }
+
         setSession(session);
         setUser(shouldAuthenticate ? session.user : null);
         console.log('Set user:', shouldAuthenticate ? 'YES' : 'NO (needs 2FA)');
