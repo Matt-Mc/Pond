@@ -125,9 +125,17 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   };
 
   const handleSaveProfile = async () => {
-    if (!user?.id) return;
+    console.log('=== handleSaveProfile CALLED ===');
+    console.log('User:', user?.id);
 
+    if (!user?.id) {
+      console.log('ERROR: No user ID, returning early');
+      return;
+    }
+
+    console.log('Setting isSaving to true');
     setIsSaving(true);
+
     try {
       console.log('Starting save with hasSettings:', hasSettings);
       console.log('User ID:', user.id);
