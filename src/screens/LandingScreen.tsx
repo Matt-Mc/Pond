@@ -2,9 +2,12 @@ import React from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
+import Footer from '../components/Footer';
 
 interface LandingScreenProps {
   onNavigateToSignIn: () => void;
+  onNavigateToPrivacyPolicy: () => void;
+  onNavigateToTermsOfUse: () => void;
 }
 
 const LOGO_SVG = `
@@ -38,7 +41,7 @@ const LOGO_SVG = `
 </svg>
 `;
 
-export default function LandingScreen({ onNavigateToSignIn }: LandingScreenProps) {
+export default function LandingScreen({ onNavigateToSignIn, onNavigateToPrivacyPolicy, onNavigateToTermsOfUse }: LandingScreenProps) {
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
 
@@ -212,6 +215,11 @@ export default function LandingScreen({ onNavigateToSignIn }: LandingScreenProps
           </View>
         </View>
       </ScrollView>
+
+      <Footer
+        onNavigateToPrivacyPolicy={onNavigateToPrivacyPolicy}
+        onNavigateToTermsOfUse={onNavigateToTermsOfUse}
+      />
     </Container>
   );
 }

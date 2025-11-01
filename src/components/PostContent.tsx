@@ -1,6 +1,11 @@
 import React from 'react';
-import { Text } from 'react-native';
-import Markdown from 'react-native-markdown-display';
+import { Text, Platform } from 'react-native';
+
+// Conditionally import Markdown only for native platforms
+let Markdown: any = null;
+if (Platform.OS !== 'web') {
+  Markdown = require('react-native-markdown-display').default;
+}
 
 interface PostContentProps {
   content: string;
@@ -108,6 +113,15 @@ export default function PostContent({ content }: PostContentProps) {
       marginVertical: 12,
     },
   };
+
+  // On web, render as plain text since markdown-display doesn't work
+  if (Platform.OS === 'web' || !Markdown) {
+    return (
+      <Text style={{ color: '#e2e8f0', fontSize: 16, lineHeight: 24 }}>
+        {content}
+      </Text>
+    );
+  }
 
   return (
     <Markdown style={markdownStyles}>

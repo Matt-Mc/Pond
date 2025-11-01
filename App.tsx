@@ -15,9 +15,11 @@ import FriendRequestsScreen from './src/screens/FriendRequestsScreen';
 import FriendsScreen from './src/screens/FriendsScreen';
 import SearchResultsScreen from './src/screens/SearchResultsScreen';
 import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
+import PrivacyPolicyScreen from './src/screens/PrivacyPolicyScreen';
+import TermsOfUseScreen from './src/screens/TermsOfUseScreen';
 import CommunityButton from './src/components/CommunityButton';
 
-type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard';
+type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse';
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -31,6 +33,10 @@ function AppContent() {
   useEffect(() => {
     if (user && (currentScreen === 'landing' || currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
       setCurrentScreen('feed');
+    }
+    // Reset to landing page when user logs out
+    if (!user && currentScreen !== 'landing' && currentScreen !== 'signIn' && currentScreen !== 'resetPassword' && currentScreen !== 'privacyPolicy' && currentScreen !== 'termsOfUse') {
+      setCurrentScreen('landing');
     }
   }, [user, currentScreen]); // Include currentScreen to ensure it runs when either changes
 
@@ -46,7 +52,11 @@ function AppContent() {
     return (
       <>
         {currentScreen === 'landing' && (
-          <LandingScreen onNavigateToSignIn={() => setCurrentScreen('signIn')} />
+          <LandingScreen
+            onNavigateToSignIn={() => setCurrentScreen('signIn')}
+            onNavigateToPrivacyPolicy={() => setCurrentScreen('privacyPolicy')}
+            onNavigateToTermsOfUse={() => setCurrentScreen('termsOfUse')}
+          />
         )}
         {currentScreen === 'signIn' && (
           <SignInScreen
@@ -62,6 +72,12 @@ function AppContent() {
             onBack={() => setCurrentScreen('signIn')}
             initialEmail={resetPasswordEmail}
           />
+        )}
+        {currentScreen === 'privacyPolicy' && (
+          <PrivacyPolicyScreen onBack={() => setCurrentScreen('landing')} />
+        )}
+        {currentScreen === 'termsOfUse' && (
+          <TermsOfUseScreen onBack={() => setCurrentScreen('landing')} />
         )}
         <StatusBar style="light" />
       </>
