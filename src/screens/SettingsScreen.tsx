@@ -17,6 +17,7 @@ interface SettingsScreenProps {
 export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: SettingsScreenProps) {
   const { user, signOut, updatePassword } = useAuth();
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
+  const [originalDisplayName, setOriginalDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [bio, setBio] = useState('');
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
@@ -77,7 +78,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       // Load profile data (public info)
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('avatar_url, bio')
+        .select('avatar_url, bio, display_name')
         .eq('id', user?.id)
         .single();
 
@@ -88,6 +89,10 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       }
       if (profileData?.bio) {
         setBio(profileData.bio);
+      }
+      if (profileData?.display_name) {
+        setDisplayName(profileData.display_name);
+        setOriginalDisplayName(profileData.display_name);
       }
 
       // Load settings data (private info)
@@ -115,33 +120,61 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
     setIsSaving(true);
     try {
+      // Helper function to add timeout to promises
+      const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number = 10000): Promise<T> => {
+        return Promise.race([
+          promise,
+          new Promise<T>((_, reject) =>
+            setTimeout(() => reject(new Error('Request timeout')), timeoutMs)
+          )
+        ]);
+      };
+
       // Run all updates in parallel to ensure atomicity
       // Using Promise.allSettled to capture individual failures
-      const [profileResult, settingsResult, metadataResult] = await Promise.allSettled([
+
+      // Build array of update promises
+      const updates = [
         // Update profile in database (public info)
-        supabase
-          .from('profiles')
-          .update({
-            display_name: displayName,
-            bio: bio,
-            avatar_url: avatarUrl,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', user.id),
+        withTimeout(
+          supabase
+            .from('profiles')
+            .update({
+              display_name: displayName,
+              bio: bio,
+              avatar_url: avatarUrl,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', user.id)
+        ),
         // Update settings in database (private info)
-        supabase
-          .from('profile_settings')
-          .update({
-            show_own_posts_in_feed: showOwnPostsInFeed,
-            show_email: showEmail,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('user_id', user.id),
-        // Update user metadata
-        supabase.auth.updateUser({
-          data: { display_name: displayName }
-        })
-      ]);
+        withTimeout(
+          supabase
+            .from('profile_settings')
+            .update({
+              show_own_posts_in_feed: showOwnPostsInFeed,
+              show_email: showEmail,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('user_id', user.id)
+        )
+      ];
+
+      // Only update auth metadata if display name actually changed
+      if (displayName !== originalDisplayName) {
+        updates.push(
+          withTimeout(
+            supabase.auth.updateUser({
+              data: { display_name: displayName }
+            })
+          )
+        );
+      }
+
+      const results = await Promise.allSettled(updates);
+      const profileResult = results[0];
+      const settingsResult = results[1];
+      const metadataResult = results[2]; // May be undefined if display name didn't change
 
       // Check results
       const profileError = profileResult.status === 'rejected'
@@ -150,34 +183,64 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       const settingsError = settingsResult.status === 'rejected'
         ? settingsResult.reason
         : (settingsResult.value as any).error;
-      const metadataError = metadataResult.status === 'rejected'
+      const metadataError = metadataResult && metadataResult.status === 'rejected'
         ? metadataResult.reason
-        : (metadataResult.value as any).error;
+        : metadataResult ? (metadataResult.value as any).error : null;
 
-      // If all failed, throw error
-      if (profileError && settingsError && metadataError) {
-        console.error('All updates failed:', { profileError, settingsError, metadataError });
-        throw new Error('Failed to update profile, settings, and auth metadata');
+      // Log all results for debugging
+      console.log('Profile result:', profileResult);
+      console.log('Settings result:', settingsResult);
+      if (metadataResult) {
+        console.log('Metadata result:', metadataResult);
+      } else {
+        console.log('Metadata update skipped (display name unchanged)');
+      }
+
+      // If all required updates failed, throw error (metadata is optional)
+      if (profileError && settingsError) {
+        console.error('All updates failed:');
+        console.error('Profile error:', profileError);
+        console.error('Settings error:', settingsError);
+        if (metadataError) {
+          console.error('Metadata error:', metadataError);
+        }
+        throw new Error('Failed to update profile and settings');
       }
 
       // If any failed, warn user but don't fail completely if at least one succeeded
       if (profileError || settingsError || metadataError) {
         const failedUpdates: string[] = [];
-        if (profileError) failedUpdates.push('profile database');
-        if (settingsError) failedUpdates.push('settings database');
-        if (metadataError) failedUpdates.push('authentication metadata');
+        if (profileError) {
+          failedUpdates.push('profile database');
+          console.error('Profile update error:', profileError);
+        }
+        if (settingsError) {
+          failedUpdates.push('settings database');
+          console.error('Settings update error:', settingsError);
+        }
+        if (metadataError) {
+          failedUpdates.push('authentication metadata');
+          console.error('Metadata update error:', metadataError);
+        }
 
-        console.error(`Partial update failure in: ${failedUpdates.join(', ')}`, { profileError, settingsError, metadataError });
+        const errorMessage = `Profile saved with warnings: ${failedUpdates.join(', ')} update failed. ${
+          profileError?.message === 'Request timeout' || settingsError?.message === 'Request timeout' || metadataError?.message === 'Request timeout'
+            ? 'Request timed out - please check your connection and try again.'
+            : 'Some data may be inconsistent.'
+        }`;
 
         if (Platform.OS === 'web') {
-          alert(`Profile saved with warnings: ${failedUpdates.join(', ')} update failed. Some data may be inconsistent.`);
+          alert(errorMessage);
         } else {
-          Alert.alert('Partial Success', `Profile saved with warnings: ${failedUpdates.join(', ')} update failed. Some data may be inconsistent.`);
+          Alert.alert('Partial Success', errorMessage);
         }
         return;
       }
 
       // All succeeded
+      // Update original display name for future comparisons
+      setOriginalDisplayName(displayName);
+
       if (Platform.OS === 'web') {
         alert('Profile settings saved successfully!');
       } else {
