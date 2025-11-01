@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { clearFeedCache } from './feedCache';
 
 interface AuthContextType {
   user: User | null;
@@ -139,9 +138,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
-
-    // Clear feed cache on logout
-    await clearFeedCache();
   };
 
   const resetPassword = async (email: string) => {

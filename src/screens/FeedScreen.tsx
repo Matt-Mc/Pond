@@ -11,7 +11,6 @@ import { supabase } from '../lib/supabase';
 import { PostWithProfile, ReactionGroup } from '../types/database';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
-import { getCachedFeed, updateFeedCache, mergePosts } from '../lib/feedCache';
 
 const LOGO_SVG = `
 <svg width="50" height="50" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
@@ -68,20 +67,6 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
       if (userError || !user) {
         throw new Error('Not authenticated');
-      }
-
-      // Try to load from cache first (only if not forcing refresh and no specific time range)
-      let cachedData = null;
-      if (!forceRefresh && !targetTimeRange) {
-        cachedData = await getCachedFeed();
-        if (cachedData && cachedData.posts.length > 0) {
-          // Display cached posts immediately
-          setPosts(cachedData.posts);
-          setLoading(false);
-
-          // Fetch reactions for cached posts
-          await fetchReactions(cachedData.posts.map(p => p.id));
-        }
       }
 
       // Get user's profile settings
@@ -157,11 +142,6 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
             break;
         }
 
-        // If we have cached data and no specific time range, only fetch newer posts
-        if (cachedData && cachedData.lastUpdated && !targetTimeRange) {
-          query = query.gt('created_at', cachedData.lastUpdated);
-        }
-
         const { data, error: postsError } = await query
           .order('created_at', { ascending: false })
           .limit(100);
@@ -174,11 +154,6 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       } else {
         // No friends and not showing own posts, show empty feed
         postsData = [];
-      }
-
-      // If there are no new posts and we have cache, we're done
-      if ((!postsData || postsData.length === 0) && cachedData) {
-        return;
       }
 
       // Fetch profiles for all unique user IDs
@@ -204,25 +179,28 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         profiles: profilesData?.find(profile => profile.id === post.user_id) || null,
       })) || [];
 
-      // Merge with existing posts
+      // Merge with existing posts when loading more
       let finalPosts: PostWithProfile[];
       if (targetTimeRange && posts.length > 0) {
-        // When loading more, merge with existing posts in state
-        finalPosts = mergePosts(posts, newPostsWithProfiles as PostWithProfile[]);
-      } else if (cachedData && cachedData.posts.length > 0) {
-        // When loading from cache, merge with cached posts
-        finalPosts = mergePosts(cachedData.posts, newPostsWithProfiles as PostWithProfile[]);
+        // When loading more, merge with existing posts in state and deduplicate
+        const postMap = new Map<string, PostWithProfile>();
+
+        // Add existing posts
+        posts.forEach(post => postMap.set(post.id, post));
+
+        // Add new posts (will overwrite if duplicate)
+        (newPostsWithProfiles as PostWithProfile[]).forEach(post => postMap.set(post.id, post));
+
+        // Convert back to array and sort by creation date (newest first)
+        finalPosts = Array.from(postMap.values()).sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
       } else {
         finalPosts = newPostsWithProfiles as PostWithProfile[];
       }
 
       // Update state with merged posts
       setPosts(finalPosts);
-
-      // Update cache with the latest posts
-      if (finalPosts.length > 0) {
-        await updateFeedCache(finalPosts);
-      }
 
       // Fetch reactions for all posts
       await fetchReactions(finalPosts.map(p => p.id));
