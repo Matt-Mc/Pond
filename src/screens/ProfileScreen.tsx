@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Image, TouchableOpacity, Pressable, Platform, Alert, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -41,7 +41,8 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   const email = user?.email || '';
   const joinedDate = user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Recently';
 
-  const fetchUserPosts = async () => {
+  
+  const fetchUserPosts = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -78,9 +79,9 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
-  const fetchFriendsCount = async () => {
+  const fetchFriendsCount = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -89,9 +90,9 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     } catch (error: any) {
       console.error('Error fetching friends count:', error);
     }
-  };
+  }, [user]);
 
-  const fetchPendingRequestsCount = async () => {
+  const fetchPendingRequestsCount = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -109,16 +110,9 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     } catch (error: any) {
       console.error('Error fetching pending requests count:', error);
     }
-  };
-
-  useEffect(() => {
-    fetchUserPosts();
-    fetchFriendsCount();
-    fetchPendingRequestsCount();
-    loadProfileData();
   }, [user]);
 
-  const loadProfileData = async () => {
+  const loadProfileData = useCallback(async () => {
     if (!user?.id) return;
 
     try {
@@ -153,7 +147,26 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     } catch (error) {
       console.error('Error loading profile data:', error);
     }
-  };
+  }, [user?.id]);
+
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        await Promise.all([
+          fetchUserPosts(),
+          fetchFriendsCount(),
+          fetchPendingRequestsCount(),
+          loadProfileData(),
+        ]);
+      } catch (error) {
+        console.error('Error loading profile screen data:', error);
+      }
+    };
+
+    if (user) {
+      loadData();
+    }
+  }, [user, fetchUserPosts, fetchFriendsCount, fetchPendingRequestsCount, loadProfileData]);
 
   const handleDeletePost = async (postId: string, imageUrls?: string | string[]) => {
     const confirmDelete = () => {

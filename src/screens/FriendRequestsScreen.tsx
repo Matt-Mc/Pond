@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Platform, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
@@ -26,12 +26,7 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
   const [myFriendsCount, setMyFriendsCount] = useState(0);
   const MAX_FRIENDS = 100;
 
-  useEffect(() => {
-    fetchPendingRequests();
-    fetchMyFriendsCount();
-  }, [user]);
-
-  const fetchMyFriendsCount = async () => {
+  const fetchMyFriendsCount = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -40,9 +35,9 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
     } catch (error: any) {
       console.error('Error fetching my friends count:', error);
     }
-  };
+  }, [user]);
 
-  const fetchPendingRequests = async () => {
+  const fetchPendingRequests = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -93,7 +88,24 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        await Promise.all([
+          fetchPendingRequests(),
+          fetchMyFriendsCount(),
+        ]);
+      } catch (error) {
+        console.error('Error loading friend requests data:', error);
+      }
+    };
+
+    if (user) {
+      loadData();
+    }
+  }, [user, fetchPendingRequests, fetchMyFriendsCount]);
 
   const handleAccept = async (requestId: string, userId1: string, userId2: string) => {
     try {

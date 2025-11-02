@@ -23,14 +23,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [showResults, setShowResults] = useState(false);
-
-  useEffect(() => {
-    checkPendingRequests();
-    loadProfileData();
-  }, [user]);
-
-  const loadProfileData = async () => {
+  const [showResults, setShowResults] = useState(false);const loadProfileData = useCallback(async () => {
     if (!user?.id) return;
 
     try {
@@ -47,9 +40,9 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     } catch (error) {
       console.error('Error loading profile data:', error);
     }
-  };
+  }, [user?.id]);
 
-  const checkPendingRequests = async () => {
+  const checkPendingRequests = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -66,7 +59,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     } catch (error: any) {
       console.error('Error checking pending requests:', error);
     }
-  };
+  }, [user]);
 
   const handleSignOut = async () => {
     try {
@@ -76,7 +69,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     }
   };
 
-  const handleSearch = async (query: string) => {
+  const handleSearch = useCallback(async (query: string) => {
     const trimmedQuery = query.trim();
 
     if (trimmedQuery.length === 0) {
@@ -111,7 +104,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     } finally {
       setIsSearching(false);
     }
-  };
+  }, []);
 
   const handleSelectUser = (userId: string) => {
     setSearchQuery('');
@@ -134,7 +127,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     }, 300);
 
     return () => clearTimeout(timeoutId);
-  }, [searchQuery]);
+  }, [searchQuery, handleSearch]);
 
   // Get user's display name or email
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';

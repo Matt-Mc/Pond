@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Image, Platform, Alert, ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
@@ -213,7 +213,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   };
 
   // Drag and drop handlers (web only)
-  const handleDragEnter = (e: any) => {
+  const handleDragEnter = useCallback((e: any) => {
     e.preventDefault();
     e.stopPropagation();
     if (Platform.OS === 'web') {
@@ -222,9 +222,9 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         setIsDragging(true);
       }
     }
-  };
+  }, []);
 
-  const handleDragLeave = (e: any) => {
+  const handleDragLeave = useCallback((e: any) => {
     e.preventDefault();
     e.stopPropagation();
     if (Platform.OS === 'web') {
@@ -233,14 +233,14 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         setIsDragging(false);
       }
     }
-  };
+  }, []);
 
-  const handleDragOver = (e: any) => {
+  const handleDragOver = useCallback((e: any) => {
     e.preventDefault();
     e.stopPropagation();
-  };
+  }, []);
 
-  const handleDrop = async (e: any) => {
+  const handleDrop = useCallback(async (e: any) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
@@ -255,22 +255,25 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       return;
     }
 
-    const remainingSlots = MAX_IMAGES - imageUris.length;
-    if (remainingSlots === 0) {
-      alert(`You can only add up to ${MAX_IMAGES} images per post`);
-      return;
-    }
+    setImageUris(prev => {
+      const remainingSlots = MAX_IMAGES - prev.length;
+      if (remainingSlots === 0) {
+        alert(`You can only add up to ${MAX_IMAGES} images per post`);
+        return prev;
+      }
 
-    const filesToAdd = imageFiles.slice(0, remainingSlots);
+      const filesToAdd = imageFiles.slice(0, remainingSlots);
 
-    // Convert files to blob URLs for preview
-    const newUris = filesToAdd.map(file => URL.createObjectURL(file));
-    setImageUris(prev => [...prev, ...newUris]);
+      // Convert files to blob URLs for preview
+      const newUris = filesToAdd.map(file => URL.createObjectURL(file));
 
-    if (imageFiles.length > remainingSlots) {
-      alert(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
-    }
-  };
+      if (imageFiles.length > remainingSlots) {
+        alert(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
+      }
+
+      return [...prev, ...newUris];
+    });
+  }, [MAX_IMAGES]);
 
   // Attach paste event listener on web
   useEffect(() => {
@@ -301,21 +304,24 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       // Prevent default paste behavior if we found images
       e.preventDefault();
 
-      const remainingSlots = MAX_IMAGES - imageUris.length;
-      if (remainingSlots === 0) {
-        alert(`You can only add up to ${MAX_IMAGES} images per post`);
-        return;
-      }
+      setImageUris(prev => {
+        const remainingSlots = MAX_IMAGES - prev.length;
+        if (remainingSlots === 0) {
+          alert(`You can only add up to ${MAX_IMAGES} images per post`);
+          return prev;
+        }
 
-      const filesToAdd = imageFiles.slice(0, remainingSlots);
+        const filesToAdd = imageFiles.slice(0, remainingSlots);
 
-      // Convert files to blob URLs for preview
-      const newUris = filesToAdd.map(file => URL.createObjectURL(file));
-      setImageUris(prev => [...prev, ...newUris]);
+        // Convert files to blob URLs for preview
+        const newUris = filesToAdd.map(file => URL.createObjectURL(file));
 
-      if (imageFiles.length > remainingSlots) {
-        alert(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
-      }
+        if (imageFiles.length > remainingSlots) {
+          alert(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
+        }
+
+        return [...prev, ...newUris];
+      });
     };
 
     // Get the actual DOM element
@@ -345,7 +351,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       container.removeEventListener('dragleave', handleDragLeave);
       container.removeEventListener('drop', handleDrop);
     };
-  }, [imageUris.length]);
+  }, [handleDragEnter, handleDragOver, handleDragLeave, handleDrop]);
 
   return (
     <View
