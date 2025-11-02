@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Platform, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
@@ -26,12 +26,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const MAX_FRIENDS = 100;
 
-  useEffect(() => {
-    fetchUserProfile();
-    checkFriendshipStatus();
-    fetchFriendsCount();
-    fetchMyFriendsCount();
-  }, [userId]);
+  
 
   // Fetch posts only after friendship status is determined
   useEffect(() => {
@@ -48,7 +43,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     }
   }, [friendshipStatus, userId]);
 
-  const fetchMyFriendsCount = async () => {
+  const fetchMyFriendsCount = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -57,9 +52,9 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     } catch (error: any) {
       console.error('Error fetching my friends count:', error);
     }
-  };
+  }, [user]);
 
-  const fetchUserProfile = async () => {
+  const fetchUserProfile = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -80,9 +75,9 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
         Alert.alert('Error', 'Failed to load profile: ' + error.message);
       }
     }
-  };
+  }, [userId]);
 
-  const fetchUserPosts = async () => {
+  const fetchUserPosts = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -119,9 +114,9 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, userId]);
 
-  const checkFriendshipStatus = async () => {
+  const checkFriendshipStatus = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -151,16 +146,47 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     } catch (error: any) {
       console.error('Error checking friendship status:', error);
     }
-  };
+  }, [user, userId]);
 
-  const fetchFriendsCount = async () => {
+  const fetchFriendsCount = useCallback(async () => {
     try {
       const count = await getFriendsCount(userId);
       setFriendsCount(count);
     } catch (error: any) {
       console.error('Error fetching friends count:', error);
     }
-  };
+  }, [userId]);
+
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        await Promise.all([
+          fetchUserProfile(),
+          checkFriendshipStatus(),
+          fetchFriendsCount(),
+          fetchMyFriendsCount(),
+        ]);
+      } catch (error) {
+        console.error('Error loading user profile data:', error);
+      }
+    };
+
+    if (userId) {
+      loadData();
+    }
+  }, [userId, fetchUserProfile, checkFriendshipStatus, fetchFriendsCount, fetchMyFriendsCount]);
+
+  // Fetch posts only after friendship status is determined
+  useEffect(() => {
+    if (user && (userId === user.id || friendshipStatus === 'accepted')) {
+      fetchUserPosts();
+    } else if (friendshipStatus !== 'none' && friendshipStatus !== 'pending_sent' && friendshipStatus !== 'pending_received') {
+      return;
+    } else {
+      setPosts([]);
+      setLoading(false);
+    }
+  }, [friendshipStatus, userId, user, fetchUserPosts]);
 
   const handleFriendAction = async () => {
     if (!user) return;

@@ -1,5 +1,8 @@
 import { supabase } from './supabase';
 import { Post, Profile, ProfileSettings, Reaction, Friendship } from '../types/database';
+import { Platform, Alert } from 'react-native';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 
 interface UserData {
   profile: Profile | null;
@@ -117,17 +120,55 @@ export async function exportUserData(userId: string): Promise<UserData> {
  */
 export async function downloadUserDataAsJson(userId: string, displayName: string = 'user'): Promise<void> {
   const userData = await exportUserData(userId);
-
   const jsonString = JSON.stringify(userData, null, 2);
-  const blob = new Blob([jsonString], { type: 'application/json' });
+  const fileName = `pond-data-${displayName}-${new Date().toISOString().split('T')[0]}.json`;
 
-  // Create download link for web
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `pond-data-${displayName}-${new Date().toISOString().split('T')[0]}.json`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  if (Platform.OS === 'web') {
+    // Web: Use DOM APIs to trigger download
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  } else {
+    // Mobile: Use Expo FileSystem and Sharing
+    try {
+      // Check if sharing is available on this device
+      const isAvailable = await Sharing.isAvailableAsync();
+
+      if (!isAvailable) {
+        Alert.alert(
+          'Sharing Not Available',
+          'File sharing is not available on this device. Please try on another device or use the web version.'
+        );
+        return;
+      }
+
+      // Write file to cache directory
+      const fileUri = `${FileSystem.cacheDirectory}${fileName}`;
+      await FileSystem.writeAsStringAsync(fileUri, jsonString, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+
+      // Share the file
+      await Sharing.shareAsync(fileUri, {
+        mimeType: 'application/json',
+        dialogTitle: 'Save Your Pond Data',
+        UTI: 'public.json',
+      });
+
+      // Note: File will be cleaned up automatically from cache
+    } catch (error: any) {
+      console.error('Error exporting data on mobile:', error);
+      Alert.alert(
+        'Export Failed',
+        'Failed to export your data. Please try again.'
+      );
+      throw error;
+    }
+  }
 }

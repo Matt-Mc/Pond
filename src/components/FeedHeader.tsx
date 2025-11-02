@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform, Alert, Image } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -25,12 +25,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   const [isSearching, setIsSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
 
-  useEffect(() => {
-    checkPendingRequests();
-    loadProfileData();
-  }, [user]);
-
-  const loadProfileData = async () => {
+  const loadProfileData = useCallback(async () => {
     if (!user?.id) return;
 
     try {
@@ -47,9 +42,9 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     } catch (error) {
       console.error('Error loading profile data:', error);
     }
-  };
+  }, [user?.id]);
 
-  const checkPendingRequests = async () => {
+  const checkPendingRequests = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -66,7 +61,15 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     } catch (error: any) {
       console.error('Error checking pending requests:', error);
     }
-  };
+  }, [user]);
+
+  // Load profile data and check pending requests
+  useEffect(() => {
+    if (user) {
+      loadProfileData();
+      checkPendingRequests();
+    }
+  }, [user, loadProfileData, checkPendingRequests]);
 
   const handleSignOut = async () => {
     try {
@@ -76,7 +79,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     }
   };
 
-  const handleSearch = async (query: string) => {
+  const handleSearch = useCallback(async (query: string) => {
     const trimmedQuery = query.trim();
 
     if (trimmedQuery.length === 0) {
@@ -111,7 +114,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     } finally {
       setIsSearching(false);
     }
-  };
+  }, []);
 
   const handleSelectUser = (userId: string) => {
     setSearchQuery('');
@@ -134,7 +137,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     }, 300);
 
     return () => clearTimeout(timeoutId);
-  }, [searchQuery]);
+  }, [searchQuery, handleSearch]);
 
   // Get user's display name or email
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';

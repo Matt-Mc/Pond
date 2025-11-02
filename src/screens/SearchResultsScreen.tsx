@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
@@ -20,11 +20,7 @@ export default function SearchResultsScreen({ searchQuery, onBack, onNavigateToU
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    performSearch();
-  }, [searchQuery]);
-
-  const performSearch = async () => {
+  const performSearch = useCallback(async () => {
     if (!searchQuery.trim()) {
       setResults([]);
       setLoading(false);
@@ -71,7 +67,11 @@ export default function SearchResultsScreen({ searchQuery, onBack, onNavigateToU
     } finally {
       setLoading(false);
     }
-  };
+  }, [searchQuery]);
+
+  useEffect(() => {
+    performSearch();
+  }, [performSearch]);
 
   const handleUserPress = (userId: string) => {
     onNavigateToUserProfile(userId);

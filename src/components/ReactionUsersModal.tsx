@@ -1,5 +1,5 @@
 import { Modal, View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types/database';
 
@@ -19,13 +19,7 @@ export default function ReactionUsersModal({
   const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (visible && userIds.length > 0) {
-      fetchUsers();
-    }
-  }, [visible, userIds]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -44,7 +38,13 @@ export default function ReactionUsersModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, [userIds]);
+
+  useEffect(() => {
+    if (visible && userIds.length > 0) {
+      fetchUsers();
+    }
+  }, [visible, userIds, fetchUsers]);
 
   return (
     <Modal

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
@@ -25,11 +25,7 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
   const [loading, setLoading] = useState(true);
   const MAX_FRIENDS = 100;
 
-  useEffect(() => {
-    fetchFriends();
-  }, [user]);
-
-  const fetchFriends = async () => {
+  const fetchFriends = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -88,7 +84,11 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    fetchFriends();
+  }, [fetchFriends]);
 
   const handleRemoveFriend = async (friendshipId: string, friendName: string) => {
     const confirmRemove = async () => {
