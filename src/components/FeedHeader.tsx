@@ -23,7 +23,9 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [showResults, setShowResults] = useState(false);const loadProfileData = useCallback(async () => {
+  const [showResults, setShowResults] = useState(false);
+
+  const loadProfileData = useCallback(async () => {
     if (!user?.id) return;
 
     try {
@@ -60,6 +62,14 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
       console.error('Error checking pending requests:', error);
     }
   }, [user]);
+
+  // Load profile data and check pending requests
+  useEffect(() => {
+    if (user) {
+      loadProfileData();
+      checkPendingRequests();
+    }
+  }, [user, loadProfileData, checkPendingRequests]);
 
   const handleSignOut = async () => {
     try {
