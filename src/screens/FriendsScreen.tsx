@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Alert, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Alert } from 'react-native';
+import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -202,7 +203,7 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
                             style={{ transform: [{ scale: pressed || hovered ? 1.1 : 1 }] }}
                           >
                             {avatarUrl ? (
-                              <Image
+                              <LazyImage
                                 source={{ uri: avatarUrl }}
                                 className="w-full h-full"
                                 style={{ resizeMode: 'cover' }}

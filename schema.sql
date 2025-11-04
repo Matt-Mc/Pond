@@ -14,71 +14,71 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- ============================================================================
 -- TABLES
 -- ============================================================================
-
--- Profiles Table
--- Stores user profile information
-CREATE TABLE profiles (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    display_name TEXT,
-    avatar_url TEXT,
-    bio TEXT,
-    show_own_posts_in_feed BOOLEAN DEFAULT false,
-    show_email BOOLEAN DEFAULT false,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE public.admin_users (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL UNIQUE,
+  email text NOT NULL UNIQUE,
+  granted_at timestamp with time zone NOT NULL DEFAULT now(),
+  granted_by uuid,
+  notes text,
+  CONSTRAINT admin_users_pkey PRIMARY KEY (id),
+  CONSTRAINT admin_users_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id),
+  CONSTRAINT admin_users_granted_by_fkey FOREIGN KEY (granted_by) REFERENCES auth.users(id)
 );
-
--- Posts Table
--- Stores user posts with optional images
-CREATE TABLE posts (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    content TEXT NOT NULL,
-    image_url TEXT, -- Can store single URL or JSON array of URLs
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE public.friendships (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id_1 uuid NOT NULL,
+  user_id_2 uuid NOT NULL,
+  status text NOT NULL CHECK (status = ANY (ARRAY['pending'::text, 'accepted'::text])),
+  requester_id uuid NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT friendships_pkey PRIMARY KEY (id),
+  CONSTRAINT friendships_user_id_1_fkey FOREIGN KEY (user_id_1) REFERENCES auth.users(id),
+  CONSTRAINT friendships_user_id_2_fkey FOREIGN KEY (user_id_2) REFERENCES auth.users(id),
+  CONSTRAINT friendships_requester_id_fkey FOREIGN KEY (requester_id) REFERENCES auth.users(id)
 );
-
--- Friendships Table
--- Manages friend relationships between users
-CREATE TABLE friendships (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id_1 UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    user_id_2 UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    requester_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    status TEXT NOT NULL CHECK (status IN ('pending', 'accepted')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    -- Ensure no duplicate friendships (regardless of order)
-    CONSTRAINT unique_friendship UNIQUE (user_id_1, user_id_2),
-    -- Ensure users can't be friends with themselves
-    CONSTRAINT no_self_friendship CHECK (user_id_1 != user_id_2),
-    -- Ensure user_id_1 is always less than user_id_2 for consistency
-    CONSTRAINT ordered_user_ids CHECK (user_id_1 < user_id_2)
+CREATE TABLE public.post_reactions (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  post_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  emoji text NOT NULL,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT post_reactions_pkey PRIMARY KEY (id),
+  CONSTRAINT post_reactions_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.posts(id),
+  CONSTRAINT post_reactions_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
-
--- Post Reactions Table
--- Stores emoji reactions to posts
-CREATE TABLE post_reactions (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    post_id UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
-    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    emoji TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    -- One reaction per user per post per emoji
-    CONSTRAINT unique_user_post_emoji UNIQUE (post_id, user_id, emoji)
+CREATE TABLE public.posts (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  content text NOT NULL,
+  image_url ARRAY CHECK (image_url IS NULL OR array_length(image_url, 1) <= 5),
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT posts_pkey PRIMARY KEY (id),
+  CONSTRAINT posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
-
--- Admin Users Table
--- Tracks which users have admin privileges
-CREATE TABLE admin_users (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    email TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT unique_admin_user UNIQUE (user_id),
-    CONSTRAINT unique_admin_email UNIQUE (email)
+CREATE TABLE public.profile_settings (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL UNIQUE,
+  show_own_posts_in_feed boolean DEFAULT true,
+  show_email boolean DEFAULT false,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  hide_discord_button boolean DEFAULT false,
+  CONSTRAINT profile_settings_pkey PRIMARY KEY (id),
+  CONSTRAINT profile_settings_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
+);
+CREATE TABLE public.profiles (
+  id uuid NOT NULL,
+  display_name text,
+  avatar_url text,
+  bio text,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  hide_friend_count boolean DEFAULT false,
+  CONSTRAINT profiles_pkey PRIMARY KEY (id),
+  CONSTRAINT profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id)
 );
 
 -- ============================================================================

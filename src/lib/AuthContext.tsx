@@ -74,15 +74,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         processingAuthChange.current = true;
 
-        // Check if session has actually changed (compare access tokens)
-        const previousToken = previousSessionRef.current?.access_token;
-        const currentToken = session?.access_token;
-
-        // If tokens are the same and it's just a token refresh event, skip update
-        if (previousToken === currentToken && event === 'TOKEN_REFRESHED') {
-          return;
-        }
-
         if (session) {
           let shouldAuthenticate = false;
 

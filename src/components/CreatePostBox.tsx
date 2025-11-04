@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, Platform, Alert, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Platform, Alert, ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
 import { uploadPostImage } from '../lib/storage';
 import MarkdownToolbar from './MarkdownToolbar';
+import LazyImage from './LazyImage';
 
 interface CreatePostBoxProps {
   onPostCreated: () => void;
@@ -461,7 +462,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
                 className="relative bg-slate-950 rounded"
                 style={{ width: 300 }}
               >
-                <Image
+                <LazyImage
                   source={{ uri }}
                   style={{
                     width: 300,

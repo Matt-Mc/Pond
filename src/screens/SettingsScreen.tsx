@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, Image, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, Alert, ActivityIndicator } from 'react-native';
+import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
@@ -20,8 +21,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const [originalDisplayName, setOriginalDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [bio, setBio] = useState('');
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [emailNotifications, setEmailNotifications] = useState(true);
   const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
   const [showEmail, setShowEmail] = useState(true);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -679,7 +678,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                 {/* Avatar Display */}
                 <View className="w-20 h-20 rounded-full bg-teal-600 items-center justify-center mr-4 overflow-hidden">
                   {avatarUrl ? (
-                    <Image
+                    <LazyImage
                       source={{ uri: avatarUrl }}
                       className="w-full h-full"
                       style={{ resizeMode: 'cover' }}
@@ -776,7 +775,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               </View>
 
               {/* Feed Settings */}
-              <View className="border-t border-slate-700 pt-4 mb-4">
+              <View className="border-t border-slate-700 pt-4 mb-6">
                 <Text className="text-slate-200 font-semibold mb-3 text-base">Feed Settings</Text>
 
                 <View className="flex-row items-center justify-between">
@@ -789,37 +788,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                     onValueChange={setShowOwnPostsInFeed}
                     trackColor={{ false: '#475569', true: '#14b8a6' }}
                     thumbColor={showOwnPostsInFeed ? '#fff' : '#cbd5e1'}
-                  />
-                </View>
-              </View>
-
-              {/* Notification Settings */}
-              <View className="border-t border-slate-700 pt-4 mb-6">
-                <Text className="text-slate-200 font-semibold mb-3 text-base">Notifications</Text>
-
-                <View className="flex-row items-center justify-between mb-4">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-slate-200 font-medium mb-1">Push Notifications</Text>
-                    <Text className="text-slate-400 text-sm">Receive notifications on this device</Text>
-                  </View>
-                  <Switch
-                    value={notificationsEnabled}
-                    onValueChange={setNotificationsEnabled}
-                    trackColor={{ false: '#475569', true: '#14b8a6' }}
-                    thumbColor={notificationsEnabled ? '#fff' : '#cbd5e1'}
-                  />
-                </View>
-
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-slate-200 font-medium mb-1">Email Notifications</Text>
-                    <Text className="text-slate-400 text-sm">Receive updates via email</Text>
-                  </View>
-                  <Switch
-                    value={emailNotifications}
-                    onValueChange={setEmailNotifications}
-                    trackColor={{ false: '#475569', true: '#14b8a6' }}
-                    thumbColor={emailNotifications ? '#fff' : '#cbd5e1'}
                   />
                 </View>
               </View>
