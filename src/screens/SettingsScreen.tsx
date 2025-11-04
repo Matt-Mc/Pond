@@ -81,17 +81,20 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         .eq('id', user?.id)
         .single();
 
-      if (profileError) throw profileError;
-
-      if (profileData?.avatar_url) {
-        setAvatarUrl(profileData.avatar_url);
-      }
-      if (profileData?.bio) {
-        setBio(profileData.bio);
-      }
-      if (profileData?.display_name) {
-        setDisplayName(profileData.display_name);
-        setOriginalDisplayName(profileData.display_name);
+      if (profileError) {
+        console.error('Profile load error:', profileError);
+        // Don't throw - allow settings to load even if profile fails
+      } else {
+        if (profileData?.avatar_url) {
+          setAvatarUrl(profileData.avatar_url);
+        }
+        if (profileData?.bio) {
+          setBio(profileData.bio);
+        }
+        if (profileData?.display_name) {
+          setDisplayName(profileData.display_name);
+          setOriginalDisplayName(profileData.display_name);
+        }
       }
 
       // Load settings data (private info)
@@ -101,13 +104,16 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         .eq('user_id', user?.id)
         .single();
 
-      if (settingsError) throw settingsError;
-
-      if (settingsData?.show_own_posts_in_feed !== undefined) {
-        setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
-      }
-      if (settingsData?.show_email !== undefined) {
-        setShowEmail(settingsData.show_email);
+      if (settingsError) {
+        console.error('Settings load error:', settingsError);
+        // Don't throw - use defaults if settings fail
+      } else {
+        if (settingsData?.show_own_posts_in_feed !== undefined) {
+          setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
+        }
+        if (settingsData?.show_email !== undefined) {
+          setShowEmail(settingsData.show_email);
+        }
       }
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -119,54 +125,38 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
     setIsSaving(true);
     try {
-      // Helper function to add timeout to promises
-      const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number = 10000): Promise<T> => {
-        return Promise.race([
-          promise,
-          new Promise<T>((_, reject) =>
-            setTimeout(() => reject(new Error('Request timeout')), timeoutMs)
-          )
-        ]);
-      };
-
       // Run all updates in parallel to ensure atomicity
       // Using Promise.allSettled to capture individual failures
 
       // Build array of update promises
       const updates = [
         // Update profile in database (public info)
-        withTimeout(
-          supabase
-            .from('profiles')
-            .update({
-              display_name: displayName,
-              bio: bio,
-              avatar_url: avatarUrl,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', user.id)
-        ),
+        supabase
+          .from('profiles')
+          .update({
+            display_name: displayName,
+            bio: bio,
+            avatar_url: avatarUrl,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', user.id),
         // Update settings in database (private info)
-        withTimeout(
-          supabase
-            .from('profile_settings')
-            .update({
-              show_own_posts_in_feed: showOwnPostsInFeed,
-              show_email: showEmail,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('user_id', user.id)
-        )
+        supabase
+          .from('profile_settings')
+          .update({
+            show_own_posts_in_feed: showOwnPostsInFeed,
+            show_email: showEmail,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('user_id', user.id)
       ];
 
       // Only update auth metadata if display name actually changed
       if (displayName !== originalDisplayName) {
         updates.push(
-          withTimeout(
-            supabase.auth.updateUser({
-              data: { display_name: displayName }
-            })
-          )
+          supabase.auth.updateUser({
+            data: { display_name: displayName }
+          })
         );
       }
 
