@@ -1,8 +1,9 @@
 import { supabase } from './supabase';
 import { Post, Profile, ProfileSettings, Reaction, Friendship } from '../types/database';
-import { Platform, Alert } from 'react-native';
+import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { showAlert } from './alerts';
 
 interface UserData {
   profile: Profile | null;
@@ -141,7 +142,7 @@ export async function downloadUserDataAsJson(userId: string, displayName: string
       const isAvailable = await Sharing.isAvailableAsync();
 
       if (!isAvailable) {
-        Alert.alert(
+        showAlert(
           'Sharing Not Available',
           'File sharing is not available on this device. Please try on another device or use the web version.'
         );
@@ -164,7 +165,7 @@ export async function downloadUserDataAsJson(userId: string, displayName: string
       // Note: File will be cleaned up automatically from cache
     } catch (error: any) {
       console.error('Error exporting data on mobile:', error);
-      Alert.alert(
+      showAlert(
         'Export Failed',
         'Failed to export your data. Please try again.'
       );

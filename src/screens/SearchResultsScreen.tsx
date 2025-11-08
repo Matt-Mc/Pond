@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform } from 'react-native';
-import LazyImage from '../components/LazyImage';
+import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 
@@ -108,7 +108,6 @@ export default function SearchResultsScreen({ searchQuery, onBack, onNavigateToU
           ) : results.length > 0 ? (
             results.map((result) => {
               const displayName = result.display_name || 'User';
-              const initials = displayName.slice(0, 2).toUpperCase();
 
               return (
                 <Pressable
@@ -118,20 +117,13 @@ export default function SearchResultsScreen({ searchQuery, onBack, onNavigateToU
                 >
                   {({ pressed, hovered }) => (
                     <View className="flex-row items-center">
-                      <View
-                        className="w-12 h-12 rounded-full bg-teal-600 items-center justify-center mr-3 overflow-hidden"
+                      <Avatar
+                        avatarUrl={result.avatar_url}
+                        displayName={displayName}
+                        size="md"
+                        className="mr-3"
                         style={{ transform: [{ scale: pressed || hovered ? 1.1 : 1 }] }}
-                      >
-                        {result.avatar_url ? (
-                          <LazyImage
-                            source={{ uri: result.avatar_url }}
-                            className="w-full h-full"
-                            style={{ resizeMode: 'cover' }}
-                          />
-                        ) : (
-                          <Text className="text-white font-bold text-base">{initials}</Text>
-                        )}
-                      </View>
+                      />
                       <View className="flex-1">
                         <Text
                           className="font-semibold text-base"

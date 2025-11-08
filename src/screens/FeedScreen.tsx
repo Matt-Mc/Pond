@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import LazyImage from '../components/LazyImage';
+import Avatar from '../components/Avatar';
 import { SvgXml } from 'react-native-svg';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
@@ -390,11 +390,6 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
     return post.profiles?.display_name || 'Anonymous';
   };
 
-  const getInitials = (post: PostWithProfile): string => {
-    const name = getDisplayName(post);
-    return name.slice(0, 2).toUpperCase();
-  };
-
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
@@ -445,24 +440,15 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
                   >
                     {({ pressed, hovered }) => (
                       <>
-                        <View
-                          className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden"
+                        <Avatar
+                          avatarUrl={post.profiles?.avatar_url}
+                          displayName={getDisplayName(post)}
+                          size="xs"
+                          className="mr-2"
                           style={{
                             transform: [{ scale: pressed || hovered ? 1.1 : 1 }],
                           }}
-                        >
-                          {post.profiles?.avatar_url ? (
-                            <LazyImage
-                              source={{ uri: post.profiles.avatar_url }}
-                              className="w-full h-full"
-                              style={{ resizeMode: 'cover' }}
-                            />
-                          ) : (
-                            <Text className="text-white font-bold text-xs">
-                              {getInitials(post)}
-                            </Text>
-                          )}
-                        </View>
+                        />
                         <View>
                           <Text
                             className="font-semibold text-base"

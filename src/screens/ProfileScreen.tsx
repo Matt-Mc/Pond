@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Alert, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, TextInput } from 'react-native';
+import Avatar from '../components/Avatar';
 import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -8,6 +9,8 @@ import { supabase } from '../lib/supabase';
 import { Post, ReactionGroup } from '../types/database';
 import { deletePostImage, uploadPostImage } from '../lib/storage';
 import ImageGallery from '../components/ImageGallery';
+import { showConfirm } from '../lib/alerts';
+import { useToast } from '../lib/ToastContext';
 import PostReactions from '../components/PostReactions';
 import PostContent from '../components/PostContent';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
@@ -22,6 +25,7 @@ interface ProfileScreenProps {
 
 export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigateToFriendRequests, onNavigateToFriends }: ProfileScreenProps) {
   const { user } = useAuth();
+  const toast = useToast();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -38,7 +42,6 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   const MAX_FRIENDS = 100;
 
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
-  const initials = displayName.slice(0, 2).toUpperCase();
   const email = user?.email || '';
   const joinedDate = user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Recently';
 
@@ -72,15 +75,11 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
       }
     } catch (error: any) {
       console.error('Error fetching user posts:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to load posts: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to load posts: ' + error.message);
-      }
+      toast.showError('Failed to load posts: ' + error.message);
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, toast]);
 
   const fetchFriendsCount = useCallback(async () => {
     if (!user?.id) return;
@@ -192,23 +191,10 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   }, [user?.id]);
 
   const handleDeletePost = async (postId: string, imageUrls?: string | string[]) => {
-    const confirmDelete = () => {
-      if (Platform.OS === 'web') {
-        return window.confirm('Are you sure you want to delete this post?');
-      }
-      return new Promise<boolean>((resolve) => {
-        Alert.alert(
-          'Delete Post',
-          'Are you sure you want to delete this post?',
-          [
-            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Delete', style: 'destructive', onPress: () => resolve(true) },
-          ]
-        );
-      });
-    };
-
-    const confirmed = await confirmDelete();
+    const confirmed = await showConfirm(
+      'Delete Post',
+      'Are you sure you want to delete this post?'
+    );
     if (!confirmed) return;
 
     try {
@@ -231,16 +217,10 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
       // Update local state
       setPosts(prev => prev.filter(post => post.id !== postId));
 
-      if (Platform.OS === 'web') {
-        alert('Post deleted successfully');
-      }
+      toast.showSuccess('Post deleted successfully');
     } catch (error: any) {
       console.error('Error deleting post:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to delete post: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to delete post: ' + error.message);
-      }
+      toast.showError('Failed to delete post: ' + error.message);
     }
   };
 
@@ -275,11 +255,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     const totalImages = editImageUrls.length + newImageUris.length;
 
     if (totalImages >= MAX_IMAGES) {
-      if (Platform.OS === 'web') {
-        alert(`You can only add up to ${MAX_IMAGES} images per post`);
-      } else {
-        Alert.alert('Limit Reached', `You can only add up to ${MAX_IMAGES} images per post`);
-      }
+      toast.showWarning(`You can only add up to ${MAX_IMAGES} images per post`);
       return;
     }
 
@@ -287,7 +263,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     if (Platform.OS !== 'web') {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        alert('Sorry, we need camera roll permissions to upload images!');
+        toast.showError('Sorry, we need camera roll permissions to upload images!');
         return;
       }
     }
@@ -308,11 +284,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
 
   const handleSaveEdit = async (postId: string) => {
     if (editContent.trim().length === 0 && editImageUrls.length === 0 && newImageUris.length === 0) {
-      if (Platform.OS === 'web') {
-        alert('Post must have content or images');
-      } else {
-        Alert.alert('Error', 'Post must have content or images');
-      }
+      toast.showError('Post must have content or images');
       return;
     }
 
@@ -372,11 +344,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
       setNewImageUris([]);
     } catch (error: any) {
       console.error('Error updating post:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to update post: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to update post: ' + error.message);
-      }
+      toast.showError('Failed to update post: ' + error.message);
     }
   };
 
@@ -473,17 +441,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           {/* Profile Header */}
           <View className="items-center mb-8">
-            <View className="w-24 h-24 rounded-full bg-teal-600 items-center justify-center mb-4 overflow-hidden">
-              {avatarUrl ? (
-                <LazyImage
-                  source={{ uri: avatarUrl }}
-                  className="w-full h-full"
-                  style={{ resizeMode: 'cover' }}
-                />
-              ) : (
-                <Text className="text-white font-bold text-3xl">{initials}</Text>
-              )}
-            </View>
+            <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xl" className="mb-4" />
             <Text className="text-2xl font-bold text-slate-100 mb-2">{displayName}</Text>
             {showEmail && <Text className="text-slate-400 text-base mb-1">{email}</Text>}
             <Text className="text-slate-500 text-sm mb-3">Joined {joinedDate}</Text>
@@ -577,17 +535,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                 {/* Post header */}
                 <View className="flex-row items-center justify-between mb-3">
                   <View className="flex-row items-center">
-                    <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden">
-                      {avatarUrl ? (
-                        <LazyImage
-                          source={{ uri: avatarUrl }}
-                          className="w-full h-full"
-                          style={{ resizeMode: 'cover' }}
-                        />
-                      ) : (
-                        <Text className="text-white font-bold text-xs">{initials}</Text>
-                      )}
-                    </View>
+                    <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xs" className="mr-2" />
                     <View>
                       <Text className="text-slate-100 font-semibold text-base">{displayName}</Text>
                       <Text className="text-slate-400 text-sm">{formatTimestamp(post.created_at)}</Text>

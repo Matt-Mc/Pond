@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
-import LazyImage from './LazyImage';
+import Avatar from './Avatar';
+import { useToast } from '../lib/ToastContext';
 
 interface FeedHeaderProps {
   onNavigateToProfile: () => void;
@@ -19,6 +20,7 @@ interface SearchResult {
 
 export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch }: FeedHeaderProps) {
   const { user, signOut } = useAuth();
+  const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [hasPendingRequests, setHasPendingRequests] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -107,15 +109,11 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
       setShowResults(true);
     } catch (error: any) {
       console.error('Error searching for user:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to search for user: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to search for user: ' + error.message);
-      }
+      toast.showError('Failed to search for user: ' + error.message);
     } finally {
       setIsSearching(false);
     }
-  }, []);
+  }, [toast]);
 
   const handleSelectUser = (userId: string) => {
     setSearchQuery('');
@@ -143,9 +141,6 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   // Get user's display name or email
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
-  // Generate initials for profile picture placeholder
-  const initials = displayName.slice(0, 2).toUpperCase();
-
   return (
     <View className="bg-slate-800 border-b border-slate-700 py-3" style={{ zIndex: 100 }}>
       <View className="flex-row items-center justify-between px-4" style={{ zIndex: 100 }}>
@@ -154,17 +149,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           onPress={onNavigateToProfile}
           className="flex-row items-center relative"
         >
-          <View className="w-10 h-10 rounded-full bg-teal-600 items-center justify-center overflow-hidden">
-            {avatarUrl ? (
-              <LazyImage
-                source={{ uri: avatarUrl }}
-                className="w-full h-full"
-                style={{ resizeMode: 'cover' }}
-              />
-            ) : (
-              <Text className="text-white font-bold text-sm">{initials}</Text>
-            )}
-          </View>
+          <Avatar avatarUrl={avatarUrl} displayName={displayName} size="sm" />
           {/* Red dot indicator for pending friend requests */}
           {hasPendingRequests && (
             <View className="absolute top-0 right-0 w-3 h-3 rounded-full bg-red-500 border-2 border-slate-800" />
@@ -221,7 +206,6 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
                   keyboardShouldPersistTaps="handled"
                 >
                   {searchResults.map((result) => {
-                    const initials = (result.display_name || 'U').slice(0, 2).toUpperCase();
                     return (
                       <TouchableOpacity
                         key={result.id}
@@ -229,17 +213,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
                         className="flex-row items-center px-3 py-3 border-b border-slate-700"
                         activeOpacity={0.7}
                       >
-                        <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-3 overflow-hidden">
-                          {result.avatar_url ? (
-                            <LazyImage
-                              source={{ uri: result.avatar_url }}
-                              className="w-full h-full"
-                              style={{ resizeMode: 'cover' }}
-                            />
-                          ) : (
-                            <Text className="text-white font-bold text-xs">{initials}</Text>
-                          )}
-                        </View>
+                        <Avatar avatarUrl={result.avatar_url} displayName={result.display_name || 'U'} size="xs" className="mr-3" />
                         <Text className="text-slate-100 text-base">{result.display_name}</Text>
                       </TouchableOpacity>
                     );

@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, Alert } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Avatar from '../components/Avatar';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types/database';
 import { getFriendsCount } from '../lib/friendships';
+import { useToast } from '../lib/ToastContext';
 
 interface FriendRequestsScreenProps {
   onBack: () => void;
@@ -21,6 +23,7 @@ interface FriendRequest {
 
 export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenProps) {
   const { user } = useAuth();
+  const toast = useToast();
   const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [myFriendsCount, setMyFriendsCount] = useState(0);
@@ -80,15 +83,11 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
       setRequests(requestsWithProfiles as FriendRequest[]);
     } catch (error: any) {
       console.error('Error fetching friend requests:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to load friend requests: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to load friend requests: ' + error.message);
-      }
+      toast.showError('Failed to load friend requests: ' + error.message);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, toast]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -111,11 +110,7 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
     try {
       // Check if current user is at friend cap before accepting
       if (myFriendsCount >= MAX_FRIENDS) {
-        if (Platform.OS === 'web') {
-          alert(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
-        } else {
-          Alert.alert('Friend Limit Reached', `You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
-        }
+        toast.showWarning(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
         return;
       }
 
@@ -130,16 +125,10 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
       setRequests(prev => prev.filter(req => req.id !== requestId));
       setMyFriendsCount(prev => prev + 1);
 
-      if (Platform.OS === 'web') {
-        alert('Friend request accepted!');
-      }
+      toast.showSuccess('Friend request accepted!');
     } catch (error: any) {
       console.error('Error accepting friend request:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to accept friend request: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to accept friend request: ' + error.message);
-      }
+      toast.showError('Failed to accept friend request: ' + error.message);
     }
   };
 
@@ -156,11 +145,7 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
       setRequests(prev => prev.filter(req => req.id !== requestId));
     } catch (error: any) {
       console.error('Error denying friend request:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to deny friend request: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to deny friend request: ' + error.message);
-      }
+      toast.showError('Failed to deny friend request: ' + error.message);
     }
   };
 
@@ -210,7 +195,6 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
           ) : requests.length > 0 ? (
             requests.map((request) => {
               const displayName = request.profile?.display_name || 'User';
-              const initials = displayName.slice(0, 2).toUpperCase();
 
               return (
                 <View
@@ -218,9 +202,7 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
                   className="mb-4 pb-4 border-b border-slate-700 flex-row items-center justify-between"
                 >
                   <View className="flex-row items-center flex-1">
-                    <View className="w-12 h-12 rounded-full bg-teal-600 items-center justify-center mr-3">
-                      <Text className="text-white font-bold text-base">{initials}</Text>
-                    </View>
+                    <Avatar avatarUrl={request.profile?.avatar_url} displayName={displayName} size="md" className="mr-3" />
                     <View className="flex-1">
                       <Text className="text-slate-100 font-semibold text-base">
                         {displayName}

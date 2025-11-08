@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Alert } from 'react-native';
-import LazyImage from '../components/LazyImage';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types/database';
+import { showConfirm } from '../lib/alerts';
+import { useToast } from '../lib/ToastContext';
+import Avatar from '../components/Avatar';
 
 interface FriendsScreenProps {
   onBack: () => void;
@@ -22,6 +24,7 @@ interface Friend {
 
 export default function FriendsScreen({ onBack, onNavigateToUserProfile }: FriendsScreenProps) {
   const { user } = useAuth();
+  const toast = useToast();
   const [friends, setFriends] = useState<Friend[]>([]);
   const [loading, setLoading] = useState(true);
   const MAX_FRIENDS = 100;
@@ -77,38 +80,21 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
       setFriends(friendsWithProfiles as Friend[]);
     } catch (error: any) {
       console.error('Error fetching friends:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to load friends: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to load friends: ' + error.message);
-      }
+      toast.showError('Failed to load friends: ' + error.message);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, toast]);
 
   useEffect(() => {
     fetchFriends();
   }, [fetchFriends]);
 
   const handleRemoveFriend = async (friendshipId: string, friendName: string) => {
-    const confirmRemove = async () => {
-      if (Platform.OS === 'web') {
-        return window.confirm(`Are you sure you want to remove ${friendName} from your friends?`);
-      }
-      return new Promise<boolean>((resolve) => {
-        Alert.alert(
-          'Remove Friend',
-          `Are you sure you want to remove ${friendName} from your friends?`,
-          [
-            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Remove', style: 'destructive', onPress: () => resolve(true) },
-          ]
-        );
-      });
-    };
-
-    const confirmed = await confirmRemove();
+    const confirmed = await showConfirm(
+      'Remove Friend',
+      `Are you sure you want to remove ${friendName} from your friends?`
+    );
     if (!confirmed) return;
 
     try {
@@ -122,16 +108,10 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
       // Remove from local state
       setFriends(prev => prev.filter(friend => friend.id !== friendshipId));
 
-      if (Platform.OS === 'web') {
-        alert(`${friendName} has been removed from your friends`);
-      }
+      toast.showSuccess(`${friendName} has been removed from your friends`);
     } catch (error: any) {
       console.error('Error removing friend:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to remove friend: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to remove friend: ' + error.message);
-      }
+      toast.showError('Failed to remove friend: ' + error.message);
     }
   };
 
@@ -183,7 +163,6 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
           ) : friends.length > 0 ? (
             friends.map((friend) => {
               const displayName = friend.profile?.display_name || 'User';
-              const initials = displayName.slice(0, 2).toUpperCase();
               const avatarUrl = friend.profile?.avatar_url;
 
               return (
@@ -198,20 +177,13 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
                     >
                       {({ pressed, hovered }) => (
                         <>
-                          <View
-                            className="w-12 h-12 rounded-full bg-teal-600 items-center justify-center mr-3 overflow-hidden"
+                          <Avatar
+                            avatarUrl={avatarUrl}
+                            displayName={displayName}
+                            size="md"
+                            className="mr-3"
                             style={{ transform: [{ scale: pressed || hovered ? 1.1 : 1 }] }}
-                          >
-                            {avatarUrl ? (
-                              <LazyImage
-                                source={{ uri: avatarUrl }}
-                                className="w-full h-full"
-                                style={{ resizeMode: 'cover' }}
-                              />
-                            ) : (
-                              <Text className="text-white font-bold text-base">{initials}</Text>
-                            )}
-                          </View>
+                          />
                           <View className="flex-1">
                             <Text
                               className="font-semibold text-base"
