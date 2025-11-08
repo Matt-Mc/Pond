@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, Alert, ActivityIndicator } from 'react-native';
-import LazyImage from '../components/LazyImage';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, ActivityIndicator } from 'react-native';
+import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
@@ -8,7 +8,9 @@ import { useAuth } from '../lib/AuthContext';
 import { uploadProfileImage, deleteProfileImage } from '../lib/storage';
 import { supabase } from '../lib/supabase';
 import { downloadUserDataAsJson } from '../lib/dataExport';
+import { showConfirm } from '../lib/alerts';
 import { isAdmin } from '../lib/admin';
+import { useToast } from '../lib/ToastContext';
 
 interface SettingsScreenProps {
   onBack: () => void;
@@ -17,6 +19,7 @@ interface SettingsScreenProps {
 
 export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: SettingsScreenProps) {
   const { user, signOut, updatePassword } = useAuth();
+  const toast = useToast();
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [originalDisplayName, setOriginalDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [email, setEmail] = useState(user?.email || '');
@@ -218,11 +221,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
             : 'Some data may be inconsistent.'
         }`;
 
-        if (Platform.OS === 'web') {
-          alert(errorMessage);
-        } else {
-          Alert.alert('Partial Success', errorMessage);
-        }
+        toast.showWarning(errorMessage);
         return;
       }
 
@@ -230,18 +229,10 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       // Update original display name for future comparisons
       setOriginalDisplayName(displayName);
 
-      if (Platform.OS === 'web') {
-        alert('Profile settings saved successfully!');
-      } else {
-        Alert.alert('Success', 'Profile settings saved successfully!');
-      }
+      toast.showSuccess('Profile settings saved successfully!');
     } catch (error) {
       console.error('Error saving profile:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to save profile settings. Please try again.');
-      } else {
-        Alert.alert('Error', 'Failed to save profile settings. Please try again.');
-      }
+      toast.showError('Failed to save profile settings. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -252,11 +243,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       // Request permission
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        if (Platform.OS === 'web') {
-          alert('Sorry, we need camera roll permissions to upload a profile picture.');
-        } else {
-          Alert.alert('Permission needed', 'Sorry, we need camera roll permissions to upload a profile picture.');
-        }
+        toast.showWarning('Sorry, we need camera roll permissions to upload a profile picture.');
         return;
       }
 
@@ -273,11 +260,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       }
     } catch (error) {
       console.error('Error picking image:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to pick image. Please try again.');
-      } else {
-        Alert.alert('Error', 'Failed to pick image. Please try again.');
-      }
+      toast.showError('Failed to pick image. Please try again.');
     }
   };
 
@@ -300,18 +283,10 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       const publicUrl = await uploadProfileImage(uri, user.id);
       setAvatarUrl(publicUrl);
 
-      if (Platform.OS === 'web') {
-        alert('Profile picture uploaded! Remember to click "Save Profile" to save your changes.');
-      } else {
-        Alert.alert('Success', 'Profile picture uploaded! Remember to click "Save Profile" to save your changes.');
-      }
+      toast.showSuccess('Profile picture uploaded! Remember to click "Save Profile" to save your changes.');
     } catch (error) {
       console.error('Error uploading profile picture:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to upload profile picture. Please try again.');
-      } else {
-        Alert.alert('Error', 'Failed to upload profile picture. Please try again.');
-      }
+      toast.showError('Failed to upload profile picture. Please try again.');
     } finally {
       setIsUploading(false);
     }
@@ -320,18 +295,10 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const removeProfilePicture = async () => {
     if (!user?.id || !avatarUrl) return;
 
-    const confirmed = Platform.OS === 'web'
-      ? confirm('Are you sure you want to remove your profile picture?')
-      : await new Promise((resolve) => {
-          Alert.alert(
-            'Remove Profile Picture',
-            'Are you sure you want to remove your profile picture?',
-            [
-              { text: 'Cancel', onPress: () => resolve(false), style: 'cancel' },
-              { text: 'Remove', onPress: () => resolve(true), style: 'destructive' }
-            ]
-          );
-        });
+    const confirmed = await showConfirm(
+      'Remove Profile Picture',
+      'Are you sure you want to remove your profile picture?'
+    );
 
     if (!confirmed) return;
 
@@ -340,57 +307,28 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       await deleteProfileImage(avatarUrl, user.id);
       setAvatarUrl(null);
 
-      if (Platform.OS === 'web') {
-        alert('Profile picture removed! Remember to click "Save Profile" to save your changes.');
-      } else {
-        Alert.alert('Success', 'Profile picture removed! Remember to click "Save Profile" to save your changes.');
-      }
+      toast.showSuccess('Profile picture removed! Remember to click "Save Profile" to save your changes.');
     } catch (error) {
       console.error('Error removing profile picture:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to remove profile picture. Please try again.');
-      } else {
-        Alert.alert('Error', 'Failed to remove profile picture. Please try again.');
-      }
+      toast.showError('Failed to remove profile picture. Please try again.');
     } finally {
       setIsUploading(false);
     }
   };
 
-  const getInitials = (name: string): string => {
-    if (!name) return '?';
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    }
-    return name.slice(0, 2).toUpperCase();
-  };
-
   const handleChangePassword = async () => {
     if (!newPassword || !confirmNewPassword) {
-      if (Platform.OS === 'web') {
-        alert('Please fill in all password fields');
-      } else {
-        Alert.alert('Error', 'Please fill in all password fields');
-      }
+      toast.showError('Please fill in all password fields');
       return;
     }
 
     if (newPassword.length < 6) {
-      if (Platform.OS === 'web') {
-        alert('Password must be at least 6 characters long');
-      } else {
-        Alert.alert('Error', 'Password must be at least 6 characters long');
-      }
+      toast.showError('Password must be at least 6 characters long');
       return;
     }
 
     if (newPassword !== confirmNewPassword) {
-      if (Platform.OS === 'web') {
-        alert('Passwords do not match');
-      } else {
-        Alert.alert('Error', 'Passwords do not match');
-      }
+      toast.showError('Passwords do not match');
       return;
     }
 
@@ -398,11 +336,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
     try {
       await updatePassword(newPassword);
 
-      if (Platform.OS === 'web') {
-        alert('Password changed successfully!');
-      } else {
-        Alert.alert('Success', 'Password changed successfully!');
-      }
+      toast.showSuccess('Password changed successfully!');
 
       // Reset form
       setShowPasswordChange(false);
@@ -410,11 +344,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       setConfirmNewPassword('');
     } catch (error: any) {
       console.error('Error changing password:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to change password: ' + (error.message || 'Please try again.'));
-      } else {
-        Alert.alert('Error', 'Failed to change password: ' + (error.message || 'Please try again.'));
-      }
+      toast.showError('Failed to change password: ' + (error.message || 'Please try again.'));
     } finally {
       setIsChangingPassword(false);
     }
@@ -427,18 +357,10 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
     try {
       await downloadUserDataAsJson(user.id, displayName || 'user');
 
-      if (Platform.OS === 'web') {
-        alert('Your data has been downloaded successfully!');
-      } else {
-        Alert.alert('Success', 'Your data has been downloaded successfully!');
-      }
+      toast.showSuccess('Your data has been downloaded successfully!');
     } catch (error) {
       console.error('Error downloading data:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to download data. Please try again.');
-      } else {
-        Alert.alert('Error', 'Failed to download data. Please try again.');
-      }
+      toast.showError('Failed to download data. Please try again.');
     } finally {
       setIsExportingData(false);
     }
@@ -448,7 +370,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
     // TODO: Implement account deletion with confirmation
     console.log('Delete account');
     if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
-      alert('Account deletion coming soon!');
+      toast.showInfo('Account deletion coming soon!');
     }
   };
 
@@ -507,11 +429,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       }
     } catch (error: any) {
       console.error('Error enrolling in 2FA:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to start 2FA enrollment: ' + (error.message || 'Please try again.'));
-      } else {
-        Alert.alert('Error', 'Failed to start 2FA enrollment: ' + (error.message || 'Please try again.'));
-      }
+      toast.showError('Failed to start 2FA enrollment: ' + (error.message || 'Please try again.'));
     } finally {
       setIsEnrolling2FA(false);
     }
@@ -519,11 +437,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
   const handleVerify2FA = async () => {
     if (!verificationCode || !factorId) {
-      if (Platform.OS === 'web') {
-        alert('Please enter the verification code from your authenticator app');
-      } else {
-        Alert.alert('Error', 'Please enter the verification code from your authenticator app');
-      }
+      toast.showError('Please enter the verification code from your authenticator app');
       return;
     }
 
@@ -544,11 +458,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       if (verifyError) throw verifyError;
 
       // Success!
-      if (Platform.OS === 'web') {
-        alert('Two-factor authentication has been enabled successfully!');
-      } else {
-        Alert.alert('Success', 'Two-factor authentication has been enabled successfully!');
-      }
+      toast.showSuccess('Two-factor authentication has been enabled successfully!');
 
       // Reset state and refresh 2FA status
       setShow2FASetup(false);
@@ -559,29 +469,17 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       await check2FAStatus();
     } catch (error: any) {
       console.error('Error verifying 2FA code:', error);
-      if (Platform.OS === 'web') {
-        alert('Invalid verification code. Please try again.');
-      } else {
-        Alert.alert('Error', 'Invalid verification code. Please try again.');
-      }
+      toast.showError('Invalid verification code. Please try again.');
     } finally {
       setIsVerifying2FA(false);
     }
   };
 
   const handleDisable2FA = async () => {
-    const confirmed = Platform.OS === 'web'
-      ? confirm('Are you sure you want to disable two-factor authentication? This will make your account less secure.')
-      : await new Promise((resolve) => {
-          Alert.alert(
-            'Disable 2FA',
-            'Are you sure you want to disable two-factor authentication? This will make your account less secure.',
-            [
-              { text: 'Cancel', onPress: () => resolve(false), style: 'cancel' },
-              { text: 'Disable', onPress: () => resolve(true), style: 'destructive' }
-            ]
-          );
-        });
+    const confirmed = await showConfirm(
+      'Disable 2FA',
+      'Are you sure you want to disable two-factor authentication? This will make your account less secure.'
+    );
 
     if (!confirmed) return;
 
@@ -601,20 +499,12 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         });
       }
 
-      if (Platform.OS === 'web') {
-        alert('Two-factor authentication has been disabled.');
-      } else {
-        Alert.alert('Success', 'Two-factor authentication has been disabled.');
-      }
+      toast.showSuccess('Two-factor authentication has been disabled.');
 
       await check2FAStatus();
     } catch (error: any) {
       console.error('Error disabling 2FA:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to disable 2FA: ' + (error.message || 'Please try again.'));
-      } else {
-        Alert.alert('Error', 'Failed to disable 2FA: ' + (error.message || 'Please try again.'));
-      }
+      toast.showError('Failed to disable 2FA: ' + (error.message || 'Please try again.'));
     } finally {
       setIsDisabling2FA(false);
     }
@@ -666,19 +556,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               <Text className="text-slate-200 font-medium mb-3">Profile Picture</Text>
               <View className="flex-row items-center mb-4">
                 {/* Avatar Display */}
-                <View className="w-20 h-20 rounded-full bg-teal-600 items-center justify-center mr-4 overflow-hidden">
-                  {avatarUrl ? (
-                    <LazyImage
-                      source={{ uri: avatarUrl }}
-                      className="w-full h-full"
-                      style={{ resizeMode: 'cover' }}
-                    />
-                  ) : (
-                    <Text className="text-white text-2xl font-bold">
-                      {getInitials(displayName)}
-                    </Text>
-                  )}
-                </View>
+                <Avatar avatarUrl={avatarUrl} displayName={displayName} size="lg" className="mr-4" />
 
                 {/* Upload/Remove Buttons */}
                 <View className="flex-1">

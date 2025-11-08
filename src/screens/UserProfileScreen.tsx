@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, Alert } from 'react-native';
-import LazyImage from '../components/LazyImage';
+import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -10,6 +10,7 @@ import PostContent from '../components/PostContent';
 import PostReactions from '../components/PostReactions';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { getFriendsCount } from '../lib/friendships';
+import { useToast } from '../lib/ToastContext';
 
 interface UserProfileScreenProps {
   userId: string;
@@ -18,6 +19,7 @@ interface UserProfileScreenProps {
 
 export default function UserProfileScreen({ userId, onBack }: UserProfileScreenProps) {
   const { user } = useAuth();
+  const toast = useToast();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,13 +72,9 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
       setProfile(data);
     } catch (error: any) {
       console.error('Error fetching user profile:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to load profile: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to load profile: ' + error.message);
-      }
+      toast.showError('Failed to load profile: ' + error.message);
     }
-  }, [userId]);
+  }, [userId, toast]);
 
   const fetchUserPosts = useCallback(async () => {
     if (!user?.id) return;
@@ -107,15 +105,11 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
       }
     } catch (error: any) {
       console.error('Error fetching user posts:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to load posts: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to load posts: ' + error.message);
-      }
+      toast.showError('Failed to load posts: ' + error.message);
     } finally {
       setLoading(false);
     }
-  }, [user?.id, userId]);
+  }, [user?.id, userId, toast]);
 
   const checkFriendshipStatus = useCallback(async () => {
     if (!user?.id) return;
@@ -209,21 +203,13 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
       if (friendshipStatus === 'none') {
         // Check if current user is at friend cap
         if (myFriendsCount >= MAX_FRIENDS) {
-          if (Platform.OS === 'web') {
-            alert(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
-          } else {
-            Alert.alert('Friend Limit Reached', `You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
-          }
+          toast.showWarning(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
           return;
         }
 
         // Check if target user is at friend cap
         if (friendsCount >= MAX_FRIENDS) {
-          if (Platform.OS === 'web') {
-            alert(`${profile?.display_name || 'This user'} has reached their friend limit of ${MAX_FRIENDS}.`);
-          } else {
-            Alert.alert('Friend Limit Reached', `${profile?.display_name || 'This user'} has reached their friend limit of ${MAX_FRIENDS}.`);
-          }
+          toast.showWarning(`${profile?.display_name || 'This user'} has reached their friend limit of ${MAX_FRIENDS}.`);
           return;
         }
 
@@ -254,11 +240,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
       } else if (friendshipStatus === 'pending_received') {
         // Check if current user is at friend cap before accepting
         if (myFriendsCount >= MAX_FRIENDS) {
-          if (Platform.OS === 'web') {
-            alert(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
-          } else {
-            Alert.alert('Friend Limit Reached', `You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
-          }
+          toast.showWarning(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
           return;
         }
 
@@ -290,11 +272,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
       }
     } catch (error: any) {
       console.error('Error handling friend action:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to update friendship: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to update friendship: ' + error.message);
-      }
+      toast.showError('Failed to update friendship: ' + error.message);
     }
   };
 
@@ -376,7 +354,6 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   };
 
   const displayName = profile?.display_name || 'User';
-  const initials = displayName.slice(0, 2).toUpperCase();
   const joinedDate = profile?.created_at
     ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : 'Recently';
@@ -397,17 +374,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           {/* Profile Header */}
           <View className="items-center mb-8">
-            <View className="w-24 h-24 rounded-full bg-teal-600 items-center justify-center mb-4 overflow-hidden">
-              {profile?.avatar_url ? (
-                <LazyImage
-                  source={{ uri: profile.avatar_url }}
-                  className="w-full h-full"
-                  style={{ resizeMode: 'cover' }}
-                />
-              ) : (
-                <Text className="text-white font-bold text-3xl">{initials}</Text>
-              )}
-            </View>
+            <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="xl" className="mb-4" />
             <Text className="text-2xl font-bold text-slate-100 mb-2">{displayName}</Text>
             {profile?.bio && (
               <Text className="text-slate-400 text-base mb-2 text-center">{profile.bio}</Text>
@@ -472,17 +439,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
               >
                 {/* Post header */}
                 <View className="flex-row items-center mb-3">
-                  <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden">
-                    {profile?.avatar_url ? (
-                      <LazyImage
-                        source={{ uri: profile.avatar_url }}
-                        className="w-full h-full"
-                        style={{ resizeMode: 'cover' }}
-                      />
-                    ) : (
-                      <Text className="text-white font-bold text-xs">{initials}</Text>
-                    )}
-                  </View>
+                  <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="xs" className="mr-2" />
                   <View>
                     <Text className="text-slate-100 font-semibold text-base">{displayName}</Text>
                     <Text className="text-slate-400 text-sm">{formatTimestamp(post.created_at)}</Text>

@@ -1,23 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SvgXml } from 'react-native-svg';
+import { showAlert } from '../lib/alerts';
 
 interface SignInScreenProps {
   onNavigateToResetPassword?: (email: string) => void;
   onNavigateToLanding?: () => void;
-}
-
-// Custom alert function that works on all platforms
-function showAlert(title: string, message: string) {
-  if (Platform.OS === 'web') {
-    // On web, use native alert
-    window.alert(`${title}\n\n${message}`);
-  } else {
-    // On native platforms, use React Native Alert
-    Alert.alert(title, message);
-  }
 }
 
 function getErrorMessage(error: any): string {

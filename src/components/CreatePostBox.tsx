@@ -1,16 +1,18 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Platform, Alert, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Platform, ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
 import { uploadPostImage } from '../lib/storage';
 import MarkdownToolbar from './MarkdownToolbar';
 import LazyImage from './LazyImage';
+import { useToast } from '../lib/ToastContext';
 
 interface CreatePostBoxProps {
   onPostCreated: () => void;
 }
 
 export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
+  const toast = useToast();
   const [content, setContent] = useState('');
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -56,11 +58,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
 
   const pickImage = async () => {
     if (imageUris.length >= MAX_IMAGES) {
-      if (Platform.OS === 'web') {
-        alert(`You can only add up to ${MAX_IMAGES} images per post`);
-      } else {
-        Alert.alert('Limit Reached', `You can only add up to ${MAX_IMAGES} images per post`);
-      }
+      toast.showWarning(`You can only add up to ${MAX_IMAGES} images per post`);
       return;
     }
 
@@ -68,7 +66,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
     if (Platform.OS !== 'web') {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        alert('Sorry, we need camera roll permissions to upload images!');
+        toast.showWarning('Sorry, we need camera roll permissions to upload images!');
         return;
       }
     }
@@ -118,11 +116,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       }
 
       if (count !== null && count >= MAX_DAILY_POSTS) {
-        if (Platform.OS === 'web') {
-          alert(`You've reached the daily limit of ${MAX_DAILY_POSTS} posts. Try again tomorrow!`);
-        } else {
-          Alert.alert('Daily Limit Reached', `You've reached the daily limit of ${MAX_DAILY_POSTS} posts. Try again tomorrow!`);
-        }
+        toast.showWarning(`You've reached the daily limit of ${MAX_DAILY_POSTS} posts. Try again tomorrow!`);
         setIsPosting(false);
         return;
       }
@@ -162,14 +156,13 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       // Refresh post count
       fetchTodayPostCount();
 
+      // Show success message
+      toast.showSuccess('Post created successfully!');
+
       console.log('Post created:', data);
     } catch (error: any) {
       console.error('Error creating post:', error);
-      if (Platform.OS === 'web') {
-        alert('Failed to create post: ' + error.message);
-      } else {
-        Alert.alert('Error', 'Failed to create post: ' + error.message);
-      }
+      toast.showError('Failed to create post: ' + error.message);
     } finally {
       setIsPosting(false);
     }
@@ -252,14 +245,14 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
     const imageFiles = files.filter(file => file.type.startsWith('image/'));
 
     if (imageFiles.length === 0) {
-      alert('Please drop image files only');
+      toast.showWarning('Please drop image files only');
       return;
     }
 
     setImageUris(prev => {
       const remainingSlots = MAX_IMAGES - prev.length;
       if (remainingSlots === 0) {
-        alert(`You can only add up to ${MAX_IMAGES} images per post`);
+        toast.showWarning(`You can only add up to ${MAX_IMAGES} images per post`);
         return prev;
       }
 
@@ -269,12 +262,12 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       const newUris = filesToAdd.map(file => URL.createObjectURL(file));
 
       if (imageFiles.length > remainingSlots) {
-        alert(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
+        toast.showInfo(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
       }
 
       return [...prev, ...newUris];
     });
-  }, [MAX_IMAGES]);
+  }, [MAX_IMAGES, toast]);
 
   // Attach paste event listener on web
   useEffect(() => {
@@ -308,7 +301,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       setImageUris(prev => {
         const remainingSlots = MAX_IMAGES - prev.length;
         if (remainingSlots === 0) {
-          alert(`You can only add up to ${MAX_IMAGES} images per post`);
+          toast.showWarning(`You can only add up to ${MAX_IMAGES} images per post`);
           return prev;
         }
 
@@ -318,7 +311,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         const newUris = filesToAdd.map(file => URL.createObjectURL(file));
 
         if (imageFiles.length > remainingSlots) {
-          alert(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
+          toast.showInfo(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
         }
 
         return [...prev, ...newUris];
@@ -333,7 +326,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         inputElement.removeEventListener('paste', handlePaste);
       };
     }
-  }, [imageUris.length]);
+  }, [imageUris.length, toast]);
 
   // Attach drag and drop event listeners on web
   useEffect(() => {
