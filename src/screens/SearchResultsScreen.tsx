@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform } from 'react-native';
+import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 
@@ -122,7 +123,7 @@ export default function SearchResultsScreen({ searchQuery, onBack, onNavigateToU
                         style={{ transform: [{ scale: pressed || hovered ? 1.1 : 1 }] }}
                       >
                         {result.avatar_url ? (
-                          <Image
+                          <LazyImage
                             source={{ uri: result.avatar_url }}
                             className="w-full h-full"
                             style={{ resizeMode: 'cover' }}

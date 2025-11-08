@@ -6,6 +6,7 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  sessionRefreshedAt: number | null;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -19,6 +20,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionRefreshedAt, setSessionRefreshedAt] = useState<number | null>(null);
   const processingAuthChange = useRef(false);
   const previousSessionRef = useRef<Session | null>(null);
 
@@ -74,15 +76,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         processingAuthChange.current = true;
 
-        // Check if session has actually changed (compare access tokens)
-        const previousToken = previousSessionRef.current?.access_token;
-        const currentToken = session?.access_token;
-
-        // If tokens are the same and it's just a token refresh event, skip update
-        if (previousToken === currentToken && event === 'TOKEN_REFRESHED') {
-          return;
-        }
-
         if (session) {
           let shouldAuthenticate = false;
 
@@ -97,10 +90,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setSession(session);
           setUser(shouldAuthenticate ? session.user : null);
           previousSessionRef.current = session;
+
+          // Update refresh timestamp when token is refreshed
+          if (event === 'TOKEN_REFRESHED') {
+            setSessionRefreshedAt(Date.now());
+          }
         } else {
           setSession(null);
           setUser(null);
           previousSessionRef.current = null;
+          setSessionRefreshedAt(null);
         }
         setLoading(false);
       } catch (error) {
@@ -155,7 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signIn, signUp, signOut, resetPassword, updatePassword }}>
+    <AuthContext.Provider value={{ user, session, loading, sessionRefreshedAt, signIn, signUp, signOut, resetPassword, updatePassword }}>
       {children}
     </AuthContext.Provider>
   );

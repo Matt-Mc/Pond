@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, Platform, Linking } from 'react-native';
+import { Text, View, Platform, Linking } from 'react-native';
 
 // Conditionally import Markdown only for native platforms
 let Markdown: any = null;
@@ -187,13 +187,203 @@ export default function PostContent({ content }: PostContentProps) {
     },
   };
 
-  // On web, render as plain text since markdown-display doesn't work
+  // On web, use simple markdown parser
   if (Platform.OS === 'web' || !Markdown) {
-    return (
-      <Text style={{ color: '#e2e8f0', fontSize: 16, lineHeight: 24 }}>
-        {content}
-      </Text>
-    );
+    // Simple markdown parser for web
+    const parseMarkdown = (text: string) => {
+      const lines = text.split('\n');
+      const elements: JSX.Element[] = [];
+      let key = 0;
+      let inCodeBlock = false;
+      let codeBlockContent: string[] = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        let line = lines[i];
+
+        // Code blocks ```
+        if (line.trim().startsWith('```')) {
+          if (inCodeBlock) {
+            // End code block
+            elements.push(
+              <Text key={key++} style={{ backgroundColor: '#1e293b', color: '#cbd5e1', padding: 12, borderRadius: 4, marginVertical: 8, fontFamily: 'monospace', fontSize: 14 }}>
+                {codeBlockContent.join('\n')}
+              </Text>
+            );
+            codeBlockContent = [];
+            inCodeBlock = false;
+          } else {
+            // Start code block
+            inCodeBlock = true;
+          }
+          continue;
+        }
+
+        if (inCodeBlock) {
+          codeBlockContent.push(line);
+          continue;
+        }
+
+        // Headers (must come before list items to avoid conflict with ###)
+        if (line.startsWith('### ')) {
+          elements.push(
+            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 18, fontWeight: 'bold', marginTop: 4, marginBottom: 4 }}>
+              {line.substring(4)}
+            </Text>
+          );
+          continue;
+        }
+        if (line.startsWith('## ')) {
+          elements.push(
+            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 20, fontWeight: 'bold', marginTop: 8, marginBottom: 8 }}>
+              {line.substring(3)}
+            </Text>
+          );
+          continue;
+        }
+        if (line.startsWith('# ')) {
+          elements.push(
+            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 24, fontWeight: 'bold', marginTop: 8, marginBottom: 8 }}>
+              {line.substring(2)}
+            </Text>
+          );
+          continue;
+        }
+
+        // Blockquote
+        if (line.startsWith('> ')) {
+          elements.push(
+            <Text key={key++} style={{ backgroundColor: '#1e293b', borderLeftColor: '#5eead4', borderLeftWidth: 4, paddingLeft: 12, paddingRight: 12, paddingVertical: 8, marginVertical: 8, color: '#e2e8f0', fontSize: 16 }}>
+              {line.substring(2)}
+            </Text>
+          );
+          continue;
+        }
+
+        // Horizontal rule
+        if (line.trim() === '---' || line.trim() === '***' || line.trim() === '___') {
+          elements.push(
+            <View key={key++} style={{ backgroundColor: '#475569', height: 1, marginVertical: 12 }} />
+          );
+          continue;
+        }
+
+        // Bullet list
+        if (line.match(/^[\-\*\+]\s/)) {
+          const processInline = processInlineMarkdown;
+          elements.push(
+            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 16, marginVertical: 2, marginLeft: 16 }}>
+              • {processInline(line.substring(2))}
+            </Text>
+          );
+          continue;
+        }
+
+        // Numbered list
+        if (line.match(/^\d+\.\s/)) {
+          const processInline = processInlineMarkdown;
+          const number = line.match(/^(\d+)\.\s/)?.[1];
+          elements.push(
+            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 16, marginVertical: 2, marginLeft: 16 }}>
+              {number}. {processInline(line.substring(number!.length + 2))}
+            </Text>
+          );
+          continue;
+        }
+
+        // Process inline markdown
+        const processInlineMarkdown = (text: string) => {
+          const parts: (string | JSX.Element)[] = [];
+          let remaining = text;
+          let partKey = 0;
+
+          while (remaining.length > 0) {
+            // Inline code `code` - check this BEFORE bold/italic to avoid conflicts
+            const codeMatch = remaining.match(/^`([^`]+)`/);
+            if (codeMatch) {
+              parts.push(
+                <Text key={partKey++} style={{ backgroundColor: '#1e293b', color: '#5eead4', paddingHorizontal: 4, paddingVertical: 2, fontFamily: 'monospace', fontSize: 14 }}>
+                  {codeMatch[1]}
+                </Text>
+              );
+              remaining = remaining.substring(codeMatch[0].length);
+              continue;
+            }
+
+            // Bold **text**
+            const boldMatch = remaining.match(/^\*\*([^*]+)\*\*/);
+            if (boldMatch) {
+              parts.push(
+                <Text key={partKey++} style={{ fontWeight: 'bold', color: '#f1f5f9' }}>
+                  {boldMatch[1]}
+                </Text>
+              );
+              remaining = remaining.substring(boldMatch[0].length);
+              continue;
+            }
+
+            // Italic *text* (must come after bold to avoid matching first * of **)
+            const italicMatch = remaining.match(/^\*([^*]+)\*/);
+            if (italicMatch) {
+              parts.push(
+                <Text key={partKey++} style={{ fontStyle: 'italic', color: '#cbd5e1' }}>
+                  {italicMatch[1]}
+                </Text>
+              );
+              remaining = remaining.substring(italicMatch[0].length);
+              continue;
+            }
+
+            // Links [text](url)
+            const linkMatch = remaining.match(/^\[([^\]]+)\]\(([^)]+)\)/);
+            if (linkMatch) {
+              const href = sanitizeUrl(linkMatch[2]);
+              if (href) {
+                parts.push(
+                  <Text
+                    key={partKey++}
+                    style={{ color: '#5eead4', textDecorationLine: 'underline' }}
+                    onPress={() => {
+                      if (typeof window !== 'undefined' && href) {
+                        window.open(href, '_blank');
+                      }
+                    }}
+                  >
+                    {linkMatch[1]}
+                  </Text>
+                );
+              } else {
+                parts.push(linkMatch[1]);
+              }
+              remaining = remaining.substring(linkMatch[0].length);
+              continue;
+            }
+
+            // Regular text
+            parts.push(remaining[0]);
+            remaining = remaining.substring(1);
+          }
+
+          return parts;
+        };
+
+        // Empty line
+        if (line.trim() === '') {
+          elements.push(<Text key={key++}>{'\n'}</Text>);
+          continue;
+        }
+
+        // Regular paragraph with inline processing
+        elements.push(
+          <Text key={key++} style={{ color: '#e2e8f0', fontSize: 16, lineHeight: 24, marginBottom: 8 }}>
+            {processInlineMarkdown(line)}
+          </Text>
+        );
+      }
+
+      return elements;
+    };
+
+    return <>{parseMarkdown(content)}</>;
   }
 
   return (

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, Image, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, Alert, ActivityIndicator } from 'react-native';
+import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
@@ -20,8 +21,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const [originalDisplayName, setOriginalDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [bio, setBio] = useState('');
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [emailNotifications, setEmailNotifications] = useState(true);
   const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
   const [showEmail, setShowEmail] = useState(true);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -82,17 +81,20 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         .eq('id', user?.id)
         .single();
 
-      if (profileError) throw profileError;
-
-      if (profileData?.avatar_url) {
-        setAvatarUrl(profileData.avatar_url);
-      }
-      if (profileData?.bio) {
-        setBio(profileData.bio);
-      }
-      if (profileData?.display_name) {
-        setDisplayName(profileData.display_name);
-        setOriginalDisplayName(profileData.display_name);
+      if (profileError) {
+        console.error('Profile load error:', profileError);
+        // Don't throw - allow settings to load even if profile fails
+      } else {
+        if (profileData?.avatar_url) {
+          setAvatarUrl(profileData.avatar_url);
+        }
+        if (profileData?.bio) {
+          setBio(profileData.bio);
+        }
+        if (profileData?.display_name) {
+          setDisplayName(profileData.display_name);
+          setOriginalDisplayName(profileData.display_name);
+        }
       }
 
       // Load settings data (private info)
@@ -102,13 +104,16 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         .eq('user_id', user?.id)
         .single();
 
-      if (settingsError) throw settingsError;
-
-      if (settingsData?.show_own_posts_in_feed !== undefined) {
-        setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
-      }
-      if (settingsData?.show_email !== undefined) {
-        setShowEmail(settingsData.show_email);
+      if (settingsError) {
+        console.error('Settings load error:', settingsError);
+        // Don't throw - use defaults if settings fail
+      } else {
+        if (settingsData?.show_own_posts_in_feed !== undefined) {
+          setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
+        }
+        if (settingsData?.show_email !== undefined) {
+          setShowEmail(settingsData.show_email);
+        }
       }
     } catch (error) {
       console.error('Error loading profile:', error);
@@ -120,54 +125,38 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
     setIsSaving(true);
     try {
-      // Helper function to add timeout to promises
-      const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number = 10000): Promise<T> => {
-        return Promise.race([
-          promise,
-          new Promise<T>((_, reject) =>
-            setTimeout(() => reject(new Error('Request timeout')), timeoutMs)
-          )
-        ]);
-      };
-
       // Run all updates in parallel to ensure atomicity
       // Using Promise.allSettled to capture individual failures
 
       // Build array of update promises
       const updates = [
         // Update profile in database (public info)
-        withTimeout(
-          supabase
-            .from('profiles')
-            .update({
-              display_name: displayName,
-              bio: bio,
-              avatar_url: avatarUrl,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', user.id)
-        ),
+        supabase
+          .from('profiles')
+          .update({
+            display_name: displayName,
+            bio: bio,
+            avatar_url: avatarUrl,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', user.id),
         // Update settings in database (private info)
-        withTimeout(
-          supabase
-            .from('profile_settings')
-            .update({
-              show_own_posts_in_feed: showOwnPostsInFeed,
-              show_email: showEmail,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('user_id', user.id)
-        )
+        supabase
+          .from('profile_settings')
+          .update({
+            show_own_posts_in_feed: showOwnPostsInFeed,
+            show_email: showEmail,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('user_id', user.id)
       ];
 
       // Only update auth metadata if display name actually changed
       if (displayName !== originalDisplayName) {
         updates.push(
-          withTimeout(
-            supabase.auth.updateUser({
-              data: { display_name: displayName }
-            })
-          )
+          supabase.auth.updateUser({
+            data: { display_name: displayName }
+          })
         );
       }
 
@@ -679,7 +668,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                 {/* Avatar Display */}
                 <View className="w-20 h-20 rounded-full bg-teal-600 items-center justify-center mr-4 overflow-hidden">
                   {avatarUrl ? (
-                    <Image
+                    <LazyImage
                       source={{ uri: avatarUrl }}
                       className="w-full h-full"
                       style={{ resizeMode: 'cover' }}
@@ -776,7 +765,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               </View>
 
               {/* Feed Settings */}
-              <View className="border-t border-slate-700 pt-4 mb-4">
+              <View className="border-t border-slate-700 pt-4 mb-6">
                 <Text className="text-slate-200 font-semibold mb-3 text-base">Feed Settings</Text>
 
                 <View className="flex-row items-center justify-between">
@@ -789,37 +778,6 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                     onValueChange={setShowOwnPostsInFeed}
                     trackColor={{ false: '#475569', true: '#14b8a6' }}
                     thumbColor={showOwnPostsInFeed ? '#fff' : '#cbd5e1'}
-                  />
-                </View>
-              </View>
-
-              {/* Notification Settings */}
-              <View className="border-t border-slate-700 pt-4 mb-6">
-                <Text className="text-slate-200 font-semibold mb-3 text-base">Notifications</Text>
-
-                <View className="flex-row items-center justify-between mb-4">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-slate-200 font-medium mb-1">Push Notifications</Text>
-                    <Text className="text-slate-400 text-sm">Receive notifications on this device</Text>
-                  </View>
-                  <Switch
-                    value={notificationsEnabled}
-                    onValueChange={setNotificationsEnabled}
-                    trackColor={{ false: '#475569', true: '#14b8a6' }}
-                    thumbColor={notificationsEnabled ? '#fff' : '#cbd5e1'}
-                  />
-                </View>
-
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-slate-200 font-medium mb-1">Email Notifications</Text>
-                    <Text className="text-slate-400 text-sm">Receive updates via email</Text>
-                  </View>
-                  <Switch
-                    value={emailNotifications}
-                    onValueChange={setEmailNotifications}
-                    trackColor={{ false: '#475569', true: '#14b8a6' }}
-                    thumbColor={emailNotifications ? '#fff' : '#cbd5e1'}
                   />
                 </View>
               </View>

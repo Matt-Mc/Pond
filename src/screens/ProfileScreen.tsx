@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, Image, TouchableOpacity, Pressable, Platform, Alert, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, Alert, TextInput } from 'react-native';
+import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
@@ -43,7 +44,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
 
   
   const fetchUserPosts = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
 
     try {
       const { data, error } = await supabase
@@ -79,10 +80,10 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user?.id]);
 
   const fetchFriendsCount = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
 
     try {
       const count = await getFriendsCount(user.id);
@@ -90,10 +91,10 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     } catch (error: any) {
       console.error('Error fetching friends count:', error);
     }
-  }, [user]);
+  }, [user?.id]);
 
   const fetchPendingRequestsCount = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
 
     try {
       // Count pending requests where user is NOT the requester
@@ -110,7 +111,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     } catch (error: any) {
       console.error('Error fetching pending requests count:', error);
     }
-  }, [user]);
+  }, [user?.id]);
 
   const loadProfileData = useCallback(async () => {
     if (!user?.id) return;
@@ -150,7 +151,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   }, [user?.id]);
 
   useEffect(() => {
-    const loadData = async () => {
+    const loadData = async (retryCount: number = 0) => {
       try {
         await Promise.all([
           fetchUserPosts(),
@@ -158,15 +159,37 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
           fetchPendingRequestsCount(),
           loadProfileData(),
         ]);
-      } catch (error) {
+      } catch (error: any) {
         console.error('Error loading profile screen data:', error);
+
+        // Retry up to 2 times for auth errors (token refresh can take 2-5 seconds)
+        if (error.message?.includes('Not authenticated') && retryCount < 2) {
+          console.log(`Retrying ProfileScreen loadData after auth error (attempt ${retryCount + 1}/2)...`);
+          await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 seconds for token refresh
+          return loadData(retryCount + 1);
+        }
       }
     };
 
     if (user) {
       loadData();
     }
-  }, [user, fetchUserPosts, fetchFriendsCount, fetchPendingRequestsCount, loadProfileData]);
+  }, [user?.id]);
+
+  // Add page visibility detection to refresh data when tab becomes visible
+  useEffect(() => {
+    if (Platform.OS === 'web' && user) {
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          console.log('Tab visible - refreshing profile');
+          loadData(); // Refresh profile data when tab becomes visible
+        }
+      };
+
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+  }, [user?.id]);
 
   const handleDeletePost = async (postId: string, imageUrls?: string | string[]) => {
     const confirmDelete = () => {
@@ -452,7 +475,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
           <View className="items-center mb-8">
             <View className="w-24 h-24 rounded-full bg-teal-600 items-center justify-center mb-4 overflow-hidden">
               {avatarUrl ? (
-                <Image
+                <LazyImage
                   source={{ uri: avatarUrl }}
                   className="w-full h-full"
                   style={{ resizeMode: 'cover' }}
@@ -556,7 +579,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                   <View className="flex-row items-center">
                     <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden">
                       {avatarUrl ? (
-                        <Image
+                        <LazyImage
                           source={{ uri: avatarUrl }}
                           className="w-full h-full"
                           style={{ resizeMode: 'cover' }}
@@ -620,7 +643,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                               className="relative bg-slate-950 rounded"
                               style={{ width: 200 }}
                             >
-                              <Image
+                              <LazyImage
                                 source={{ uri: url }}
                                 style={{ width: 200, height: 150, borderRadius: 4 }}
                                 resizeMode="contain"
@@ -654,7 +677,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                               className="relative bg-slate-950 rounded"
                               style={{ width: 200 }}
                             >
-                              <Image
+                              <LazyImage
                                 source={{ uri }}
                                 style={{ width: 200, height: 150, borderRadius: 4 }}
                                 resizeMode="contain"

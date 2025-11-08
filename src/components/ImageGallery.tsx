@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, Image, TouchableOpacity, Modal, Platform, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, Modal, Platform, ScrollView } from 'react-native';
+import LazyImage from './LazyImage';
 
 interface ImageGalleryProps {
   imageUrls: string | string[];
@@ -36,7 +37,7 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
                 className="bg-slate-950 rounded"
                 style={{ width: 300 }}
               >
-                <Image
+                <LazyImage
                   source={{ uri: url }}
                   style={{
                     width: 300,
@@ -75,7 +76,7 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
           onPress={closeFullScreen}
         >
           {selectedImage && (
-            <Image
+            <LazyImage
               source={{ uri: selectedImage }}
               style={{
                 width: '90%',

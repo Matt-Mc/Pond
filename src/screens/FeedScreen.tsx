@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable, Image } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import LazyImage from '../components/LazyImage';
 import { SvgXml } from 'react-native-svg';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
@@ -60,7 +61,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const [timeRange, setTimeRange] = useState<TimeRange>('week');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
 
-  const fetchPosts = async (forceRefresh: boolean = false, targetTimeRange?: TimeRange) => {
+  const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange, retryCount: number = 0) => {
     try {
       // Get current user
       const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -202,23 +203,28 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       // Update state with merged posts
       setPosts(finalPosts);
 
-      // Fetch reactions for all posts
-      await fetchReactions(finalPosts.map(p => p.id));
+      // Fetch reactions for all posts (using the authenticated user from this function)
+      await fetchReactions(finalPosts.map(p => p.id), user.id);
     } catch (error: any) {
       console.error('Error fetching posts:', error);
+
+      // Retry up to 2 times for auth errors (token refresh can take 2-5 seconds)
+      if (error.message?.includes('Not authenticated') && retryCount < 2) {
+        console.log(`Retrying fetchPosts after auth error (attempt ${retryCount + 1}/2)...`);
+        await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 seconds for token refresh
+        return fetchPosts(forceRefresh, targetTimeRange, retryCount + 1);
+      }
     } finally {
       setLoading(false);
     }
-  };
+  }, [timeRange]);
 
-  const fetchReactions = async (postIds: string[]) => {
-    if (!user) return;
-
+  const fetchReactions = async (postIds: string[], userId: string) => {
     const reactionsMap: Record<string, ReactionGroup[]> = {};
 
     await Promise.all(
       postIds.map(async (postId) => {
-        const reactions = await getPostReactions(postId, user.id);
+        const reactions = await getPostReactions(postId, userId);
         reactionsMap[postId] = reactions;
       })
     );
@@ -284,7 +290,22 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
   useEffect(() => {
     fetchPosts();
-  }, []);
+  }, [timeRange]); // Depend on timeRange directly instead of fetchPosts to avoid unnecessary rerenders
+
+  // Add page visibility detection to refresh data when tab becomes visible
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          console.log('Tab visible - refreshing feed');
+          fetchPosts(true); // Force refresh when tab becomes visible
+        }
+      };
+
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+  }, [fetchPosts]);
 
   // Posts are already filtered by time range at the database level
   const getFilteredPosts = () => {
@@ -327,7 +348,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
     setTimeRange('week');
     await fetchPosts(true); // Force refresh from database
     setRefreshing(false);
-  }, []);
+  }, [fetchPosts]);
 
   const handlePostCreated = () => {
     // Refresh the feed after a new post is created
@@ -431,7 +452,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
                           }}
                         >
                           {post.profiles?.avatar_url ? (
-                            <Image
+                            <LazyImage
                               source={{ uri: post.profiles.avatar_url }}
                               className="w-full h-full"
                               style={{ resizeMode: 'cover' }}

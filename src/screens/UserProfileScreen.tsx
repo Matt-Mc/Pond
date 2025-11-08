@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, Alert, Image } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Platform, Alert } from 'react-native';
+import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -44,7 +45,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   }, [friendshipStatus, userId]);
 
   const fetchMyFriendsCount = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
 
     try {
       const count = await getFriendsCount(user.id);
@@ -52,7 +53,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     } catch (error: any) {
       console.error('Error fetching my friends count:', error);
     }
-  }, [user]);
+  }, [user?.id]);
 
   const fetchUserProfile = useCallback(async () => {
     try {
@@ -78,7 +79,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   }, [userId]);
 
   const fetchUserPosts = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
 
     try {
       const { data, error } = await supabase
@@ -114,10 +115,10 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     } finally {
       setLoading(false);
     }
-  }, [user, userId]);
+  }, [user?.id, userId]);
 
   const checkFriendshipStatus = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
 
     try {
       // Order user IDs so smaller ID is always first
@@ -146,7 +147,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     } catch (error: any) {
       console.error('Error checking friendship status:', error);
     }
-  }, [user, userId]);
+  }, [user?.id, userId]);
 
   const fetchFriendsCount = useCallback(async () => {
     try {
@@ -158,7 +159,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   }, [userId]);
 
   useEffect(() => {
-    const loadData = async () => {
+    const loadData = async (retryCount: number = 0) => {
       try {
         await Promise.all([
           fetchUserProfile(),
@@ -166,27 +167,37 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
           fetchFriendsCount(),
           fetchMyFriendsCount(),
         ]);
-      } catch (error) {
+      } catch (error: any) {
         console.error('Error loading user profile data:', error);
+
+        // Retry up to 2 times for auth errors (token refresh can take 2-5 seconds)
+        if (error.message?.includes('Not authenticated') && retryCount < 2) {
+          console.log(`Retrying UserProfileScreen loadData after auth error (attempt ${retryCount + 1}/2)...`);
+          await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 seconds for token refresh
+          return loadData(retryCount + 1);
+        }
       }
     };
 
-    if (userId) {
+    if (userId && user?.id) {
       loadData();
     }
-  }, [userId, fetchUserProfile, checkFriendshipStatus, fetchFriendsCount, fetchMyFriendsCount]);
+  }, [userId, user?.id]);
 
-  // Fetch posts only after friendship status is determined
+  // Add page visibility detection to refresh data when tab becomes visible
   useEffect(() => {
-    if (user && (userId === user.id || friendshipStatus === 'accepted')) {
-      fetchUserPosts();
-    } else if (friendshipStatus !== 'none' && friendshipStatus !== 'pending_sent' && friendshipStatus !== 'pending_received') {
-      return;
-    } else {
-      setPosts([]);
-      setLoading(false);
+    if (Platform.OS === 'web' && userId && user?.id) {
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          console.log('Tab visible - refreshing user profile');
+          loadData(); // Refresh user profile data when tab becomes visible
+        }
+      };
+
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
     }
-  }, [friendshipStatus, userId, user, fetchUserPosts]);
+  }, [userId, user?.id]);
 
   const handleFriendAction = async () => {
     if (!user) return;
@@ -388,7 +399,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
           <View className="items-center mb-8">
             <View className="w-24 h-24 rounded-full bg-teal-600 items-center justify-center mb-4 overflow-hidden">
               {profile?.avatar_url ? (
-                <Image
+                <LazyImage
                   source={{ uri: profile.avatar_url }}
                   className="w-full h-full"
                   style={{ resizeMode: 'cover' }}
@@ -463,7 +474,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
                 <View className="flex-row items-center mb-3">
                   <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-2 overflow-hidden">
                     {profile?.avatar_url ? (
-                      <Image
+                      <LazyImage
                         source={{ uri: profile.avatar_url }}
                         className="w-full h-full"
                         style={{ resizeMode: 'cover' }}

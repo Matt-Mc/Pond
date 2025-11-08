@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform, Alert, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform, Alert } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import LazyImage from './LazyImage';
 
 interface FeedHeaderProps {
   onNavigateToProfile: () => void;
@@ -155,7 +156,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
         >
           <View className="w-10 h-10 rounded-full bg-teal-600 items-center justify-center overflow-hidden">
             {avatarUrl ? (
-              <Image
+              <LazyImage
                 source={{ uri: avatarUrl }}
                 className="w-full h-full"
                 style={{ resizeMode: 'cover' }}
@@ -230,7 +231,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
                       >
                         <View className="w-8 h-8 rounded-full bg-teal-600 items-center justify-center mr-3 overflow-hidden">
                           {result.avatar_url ? (
-                            <Image
+                            <LazyImage
                               source={{ uri: result.avatar_url }}
                               className="w-full h-full"
                               style={{ resizeMode: 'cover' }}
