@@ -19,6 +19,7 @@ import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
 import PrivacyPolicyScreen from './src/screens/PrivacyPolicyScreen';
 import TermsOfUseScreen from './src/screens/TermsOfUseScreen';
 import CommunityButton from './src/components/CommunityButton';
+import InstallPWA from './src/components/InstallPWA';
 
 type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse';
 
@@ -95,6 +96,7 @@ function AppContent() {
         {currentScreen === 'termsOfUse' && (
           <TermsOfUseScreen onBack={() => setCurrentScreen('landing')} />
         )}
+        <InstallPWA />
         <StatusBar style="light" />
       </>
     );
@@ -165,6 +167,7 @@ function AppContent() {
         <AdminDashboardScreen onBack={() => setCurrentScreen('settings')} />
       )}
       <CommunityButton />
+      <InstallPWA />
       <StatusBar style="light" />
     </>
   );

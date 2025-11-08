@@ -1,0 +1,163 @@
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { usePWADetection } from '../lib/usePWADetection';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+export default function InstallPWA() {
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [showInstallPrompt, setShowInstallPrompt] = useState(false);
+  const { isPWA } = usePWADetection();
+
+  useEffect(() => {
+    // Only run on web platform
+    if (Platform.OS !== 'web') return;
+
+    // Never show install prompt if already running as installed PWA
+    if (isPWA) {
+      return;
+    }
+
+    // Check if already shown this session
+    if (typeof sessionStorage !== 'undefined') {
+      if (sessionStorage.getItem('pwa-prompt-shown')) {
+        return;
+      }
+    }
+
+    // Check if dismissed recently (within 7 days)
+    if (typeof localStorage !== 'undefined') {
+      const dismissedTime = localStorage.getItem('pwa-install-dismissed');
+      if (dismissedTime) {
+        const daysSinceDismissal = (Date.now() - parseInt(dismissedTime)) / (1000 * 60 * 60 * 24);
+        if (daysSinceDismissal < 7) {
+          return;
+        }
+      }
+    }
+
+    // Listen for the beforeinstallprompt event
+    const handleBeforeInstallPrompt = (e: Event) => {
+      // Prevent the mini-infobar from appearing on mobile
+      e.preventDefault();
+
+      // Stash the event so it can be triggered later
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+
+      // Show install prompt after a short delay (better UX)
+      setTimeout(() => {
+        setShowInstallPrompt(true);
+        // Mark as shown in this session
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('pwa-prompt-shown', 'true');
+        }
+      }, 3000);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    // Check if app was installed
+    window.addEventListener('appinstalled', () => {
+      setShowInstallPrompt(false);
+      setDeferredPrompt(null);
+      console.log('PWA was installed');
+    });
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, [isPWA]);
+
+  const handleInstallClick = async () => {
+    if (!deferredPrompt) return;
+
+    // Show the install prompt
+    await deferredPrompt.prompt();
+
+    // Wait for the user to respond to the prompt
+    const { outcome } = await deferredPrompt.userChoice;
+
+    if (outcome === 'accepted') {
+      console.log('User accepted the install prompt');
+    } else {
+      console.log('User dismissed the install prompt');
+    }
+
+    // Clear the deferredPrompt
+    setDeferredPrompt(null);
+    setShowInstallPrompt(false);
+  };
+
+  const handleDismiss = () => {
+    setShowInstallPrompt(false);
+
+    // Show again after 7 days
+    const dismissTime = Date.now();
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('pwa-install-dismissed', dismissTime.toString());
+    }
+  };
+
+  const handleNeverShow = () => {
+    setShowInstallPrompt(false);
+
+    // Never show again (set far future date)
+    const neverShowTime = Date.now() + (365 * 24 * 60 * 60 * 1000); // 1 year from now
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('pwa-install-dismissed', neverShowTime.toString());
+    }
+  };
+
+  // Don't render anything if we shouldn't show the prompt
+  if (!showInstallPrompt || Platform.OS !== 'web') {
+    return null;
+  }
+
+  return (
+    <View className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-white border-2 border-blue-500 rounded-lg shadow-lg p-4 z-50">
+      <View className="flex-row items-start justify-between mb-2">
+        <Text className="text-lg font-semibold flex-1">Install Pond</Text>
+        <TouchableOpacity
+          onPress={handleDismiss}
+          className="ml-2 p-1"
+          accessibilityLabel="Dismiss install prompt"
+        >
+          <Text className="text-gray-500 text-xl">×</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text className="text-gray-700 mb-4">
+        Install Pond on your device for a better experience. Access it quickly from your home screen!
+      </Text>
+
+      <View className="flex-row gap-2 mb-2">
+        <TouchableOpacity
+          onPress={handleInstallClick}
+          className="flex-1 bg-blue-500 py-3 px-4 rounded-lg"
+          accessibilityLabel="Install app"
+        >
+          <Text className="text-white text-center font-semibold">Install</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={handleDismiss}
+          className="flex-1 bg-gray-200 py-3 px-4 rounded-lg"
+          accessibilityLabel="Not now"
+        >
+          <Text className="text-gray-700 text-center font-semibold">Not Now</Text>
+        </TouchableOpacity>
+      </View>
+
+      <TouchableOpacity
+        onPress={handleNeverShow}
+        className="py-2"
+        accessibilityLabel="Don't show again"
+      >
+        <Text className="text-gray-500 text-center text-sm">Don't show again</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
