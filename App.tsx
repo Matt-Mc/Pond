@@ -27,6 +27,7 @@ function AppContent() {
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [resetPasswordEmail, setResetPasswordEmail] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [authTimeout, setAuthTimeout] = useState(false);
 
   // Set initial screen to feed when user is logged in
   // Must be before any conditional returns to follow Rules of Hooks
@@ -40,7 +41,21 @@ function AppContent() {
     }
   }, [user, currentScreen]); // Include currentScreen to ensure it runs when either changes
 
-  if (loading) {
+  // Add timeout for auth loading to prevent infinite spinner
+  useEffect(() => {
+    if (loading) {
+      const timeout = setTimeout(() => {
+        console.error('Auth loading timeout - forcing show landing screen');
+        setAuthTimeout(true);
+      }, 10000); // 10 second timeout
+
+      return () => clearTimeout(timeout);
+    } else {
+      setAuthTimeout(false);
+    }
+  }, [loading]);
+
+  if (loading && !authTimeout) {
     return (
       <View className="flex-1 bg-slate-900 items-center justify-center">
         <ActivityIndicator size="large" color="#14b8a6" />

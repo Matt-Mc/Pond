@@ -159,7 +159,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   }, [userId]);
 
   useEffect(() => {
-    const loadData = async () => {
+    const loadData = async (retryCount: number = 0) => {
       try {
         await Promise.all([
           fetchUserProfile(),
@@ -167,13 +167,35 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
           fetchFriendsCount(),
           fetchMyFriendsCount(),
         ]);
-      } catch (error) {
+      } catch (error: any) {
         console.error('Error loading user profile data:', error);
+
+        // Retry up to 2 times for auth errors (token refresh can take 2-5 seconds)
+        if (error.message?.includes('Not authenticated') && retryCount < 2) {
+          console.log(`Retrying UserProfileScreen loadData after auth error (attempt ${retryCount + 1}/2)...`);
+          await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 seconds for token refresh
+          return loadData(retryCount + 1);
+        }
       }
     };
 
     if (userId && user?.id) {
       loadData();
+    }
+  }, [userId, user?.id]);
+
+  // Add page visibility detection to refresh data when tab becomes visible
+  useEffect(() => {
+    if (Platform.OS === 'web' && userId && user?.id) {
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          console.log('Tab visible - refreshing user profile');
+          loadData(); // Refresh user profile data when tab becomes visible
+        }
+      };
+
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
     }
   }, [userId, user?.id]);
 

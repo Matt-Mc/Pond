@@ -61,7 +61,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const [timeRange, setTimeRange] = useState<TimeRange>('week');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
 
-  const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange) => {
+  const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange, retryCount: number = 0) => {
     try {
       // Get current user
       const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -207,6 +207,13 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       await fetchReactions(finalPosts.map(p => p.id), user.id);
     } catch (error: any) {
       console.error('Error fetching posts:', error);
+
+      // Retry up to 2 times for auth errors (token refresh can take 2-5 seconds)
+      if (error.message?.includes('Not authenticated') && retryCount < 2) {
+        console.log(`Retrying fetchPosts after auth error (attempt ${retryCount + 1}/2)...`);
+        await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 seconds for token refresh
+        return fetchPosts(forceRefresh, targetTimeRange, retryCount + 1);
+      }
     } finally {
       setLoading(false);
     }
@@ -283,6 +290,21 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
   useEffect(() => {
     fetchPosts();
+  }, [timeRange]); // Depend on timeRange directly instead of fetchPosts to avoid unnecessary rerenders
+
+  // Add page visibility detection to refresh data when tab becomes visible
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          console.log('Tab visible - refreshing feed');
+          fetchPosts(true); // Force refresh when tab becomes visible
+        }
+      };
+
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
   }, [fetchPosts]);
 
   // Posts are already filtered by time range at the database level
