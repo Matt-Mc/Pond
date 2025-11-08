@@ -16,6 +16,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Emoji reactions** (16 available emojis)
 - **Privacy controls** (hide friend count, email visibility)
 - **GDPR-compliant data export**
+- **Progressive Web App (PWA)** with offline support and installability
 
 ## Tech Stack
 
@@ -40,9 +41,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **react-native-markdown-display** for markdown rendering (native only)
 - **react-native-qrcode-svg** for QR code generation (native only)
 
-### Cross-Platform Support
+### Cross-Platform Support & PWA
 - **react-native-web** for web compatibility
 - Deployed to **Vercel** for web hosting
+- **Workbox** for service worker generation and caching strategies
+- **Progressive Web App (PWA)** features:
+  - Offline support with service workers
+  - Installable to home screen (mobile & desktop)
+  - App-like experience in standalone mode
+  - Optimized caching for images, API calls, and static resources
+  - Custom offline fallback page
+  - Install prompt component
 
 ## Development Commands
 
@@ -58,8 +67,9 @@ npm run android    # Android (requires Android SDK)
 npm run ios        # iOS (requires macOS with Xcode)
 npm run web        # Web browser
 
-# Build for web
-npm run build      # Outputs to /dist directory
+# Build for web (includes PWA service worker generation)
+npm run build      # Outputs to /dist directory with service worker
+npm run build:pwa  # Same as build (explicit PWA build command)
 ```
 
 ## Architecture
@@ -127,6 +137,14 @@ pond/
 - `MarkdownToolbar.tsx` - Markdown formatting toolbar
 - `Footer.tsx` - App footer
 
+**PWA Features**
+- `InstallPWA.tsx` - Install prompt for Progressive Web App
+  - Automatically shown after 3 seconds on first visit (web only)
+  - Hidden when already installed or running as PWA
+  - Once per session (uses sessionStorage)
+  - Dismissible for 7 days or 1 year
+  - Uses usePWADetection hook to detect installed state
+
 **Community Features**
 - `CommunityButton.tsx` - Floating action button for community
 - `CommunityModal.tsx` - Community interactions modal
@@ -147,6 +165,11 @@ pond/
 - `storage.ts` - Image upload/delete for posts and profile pictures
 - `admin.ts` - Admin status checking (5-min cache) and dashboard metrics
 - `dataExport.ts` - GDPR-compliant user data export
+- `usePWADetection.ts` - Custom hook to detect if app is running as installed PWA
+  - Cross-browser compatible detection
+  - Returns isPWA, isStandalone, isIOSStandalone, displayMode
+  - Used to hide install prompt when already installed
+  - Can be used anywhere to conditionally show/hide features
 
 **Polyfills**
 - `selectionPolyfill.ts` - Fixes IndexSizeError in React Native Web TextInput
