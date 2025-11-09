@@ -366,6 +366,45 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
     }
   };
 
+  const handleClearCache = async () => {
+    const confirmed = await showConfirm(
+      'Clear Cache & Storage?',
+      'This will clear all cached data and reload the app. You will remain logged in. Use this if you\'re experiencing issues.'
+    );
+
+    if (!confirmed) return;
+
+    try {
+      // Clear localStorage (settings, PWA dismissals, etc.)
+      if (typeof localStorage !== 'undefined') {
+        localStorage.clear();
+      }
+
+      // Clear sessionStorage (session-specific data)
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.clear();
+      }
+
+      // Clear service worker caches (PWA offline data)
+      if (Platform.OS === 'web' && 'caches' in window) {
+        const cacheNames = await caches.keys();
+        await Promise.all(cacheNames.map(name => caches.delete(name)));
+      }
+
+      toast.showSuccess('Cache cleared! Reloading app...');
+
+      // Reload the app after a short delay
+      setTimeout(() => {
+        if (Platform.OS === 'web') {
+          window.location.reload();
+        }
+      }, 1000);
+    } catch (error) {
+      console.error('Error clearing cache:', error);
+      toast.showError('Failed to clear cache. Please try again.');
+    }
+  };
+
   const handleDeleteAccount = () => {
     // TODO: Implement account deletion with confirmation
     console.log('Delete account');
@@ -919,6 +958,23 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                   {isExportingData && (
                     <ActivityIndicator size="small" color="#14b8a6" className="ml-2" />
                   )}
+                </View>
+              </TouchableOpacity>
+
+              <View className="border-t border-slate-600 my-2" />
+
+              <TouchableOpacity
+                onPress={handleClearCache}
+                className="py-3"
+              >
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1">
+                    <Text className="text-slate-200 text-base font-medium">Clear Cache & Storage</Text>
+                    <Text className="text-slate-400 text-sm mt-1">
+                      Clear all cached data and reload the app (useful for troubleshooting)
+                    </Text>
+                  </View>
+                  <Text className="text-slate-400 text-lg">🗑️</Text>
                 </View>
               </TouchableOpacity>
             </View>
