@@ -83,6 +83,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session) {
           let shouldAuthenticate = false;
 
+          // Skip SIGNED_IN events if we already have a user with the same ID
+          // This prevents unnecessary re-renders when getSession() is called
+          if (event === 'SIGNED_IN' && previousSessionRef.current?.user?.id === session.user.id) {
+            console.log('Skipping SIGNED_IN event for already signed-in user');
+            return;
+          }
+
           // For token refresh, check if user actually changed
           if (event === 'TOKEN_REFRESHED' && previousSessionRef.current?.user?.id === session.user.id) {
             console.log('Token refreshed for same user - updating session only');
