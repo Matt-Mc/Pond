@@ -29,12 +29,20 @@
       "name": "Pond - Slow Social Media",
       "shortName": "Pond",
       "description": "A slow social media platform focused on meaningful connections and thoughtful content",
-      "themeColor": "#3b82f6",
-      "backgroundColor": "#ffffff",
+      "themeColor": "#0f172a",
+      "backgroundColor": "#0f172a",
       "display": "standalone",
       "orientation": "portrait",
       "scope": "/",
-      "startUrl": "/"
+      "startUrl": "/",
+      "icons": [
+        {
+          "src": "./assets/icon.png",
+          "sizes": "512x512",
+          "type": "image/png",
+          "purpose": "any maskable"
+        }
+      ]
     }
   }
 }
