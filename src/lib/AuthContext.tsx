@@ -68,27 +68,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      // Prevent concurrent processing of auth changes
-      if (processingAuthChange.current) {
+      // For critical events, always process them
+      const criticalEvents = ['SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED', 'MFA_CHALLENGE_VERIFIED'];
+
+      if (processingAuthChange.current && !criticalEvents.includes(event)) {
+        console.log('Skipping non-critical auth event due to concurrent processing:', event);
         return;
       }
 
       try {
         processingAuthChange.current = true;
+        console.log('Processing auth event:', event, 'Session:', !!session);
 
         if (session) {
           let shouldAuthenticate = false;
 
+          // For token refresh, check if user actually changed
+          if (event === 'TOKEN_REFRESHED' && previousSessionRef.current?.user?.id === session.user.id) {
+            console.log('Token refreshed for same user - updating session only');
+            // Same user, just update session and timestamp
+            setSession(session);
+            setSessionRefreshedAt(Date.now());
+            previousSessionRef.current = session;
+            setLoading(false);
+            return; // Don't update user state
+          }
+
           // If MFA was just verified, trust the event and authenticate immediately
           if (event === 'MFA_CHALLENGE_VERIFIED') {
             shouldAuthenticate = true;
+          } else if (event === 'SIGNED_IN') {
+            // Always authenticate on sign in unless 2FA is required
+            shouldAuthenticate = await checkAALLevel();
           } else {
             // For other events, check AAL level
             shouldAuthenticate = await checkAALLevel();
           }
 
+          const newUser = shouldAuthenticate ? session.user : null;
+
+          // Only update user if it's different
+          if (previousSessionRef.current?.user?.id !== newUser?.id) {
+            console.log('User changed - updating user state:', newUser?.id);
+            setUser(newUser);
+          } else {
+            console.log('Same user - skipping user state update');
+          }
+
           setSession(session);
-          setUser(shouldAuthenticate ? session.user : null);
           previousSessionRef.current = session;
 
           // Update refresh timestamp when token is refreshed
@@ -106,7 +133,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.error('Error handling auth state change:', error);
         setLoading(false);
       } finally {
-        processingAuthChange.current = false;
+        // Add a small delay before releasing the lock for SIGNED_IN events
+        if (event === 'SIGNED_IN') {
+          setTimeout(() => {
+            processingAuthChange.current = false;
+          }, 100);
+        } else {
+          processingAuthChange.current = false;
+        }
       }
     });
 

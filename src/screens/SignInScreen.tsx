@@ -86,8 +86,39 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   const [mfaChallengeId, setMfaChallengeId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [isVerifying2FA, setIsVerifying2FA] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
 
   const { user, signIn, signUp, resetPassword } = useAuth();
+
+  // Check for existing session on mount and refresh if found
+  useEffect(() => {
+    const checkExistingSession = async () => {
+      try {
+        console.log('SignInScreen - Checking for existing session');
+        const { data: { session }, error } = await supabase.auth.getSession();
+
+        if (error) {
+          console.error('Session check error:', error);
+          setCheckingSession(false);
+          return;
+        }
+
+        if (session) {
+          console.log('SignInScreen - Active session found, user should be redirected by App.tsx');
+          // Keep showing loading state - App.tsx will redirect to feed
+          // Don't set checkingSession to false so form doesn't flash
+        } else {
+          console.log('SignInScreen - No active session found, showing login form');
+          setCheckingSession(false);
+        }
+      } catch (error) {
+        console.error('Error checking session:', error);
+        setCheckingSession(false);
+      }
+    };
+
+    checkExistingSession();
+  }, []);
 
   // Clear 2FA screen when user is authenticated
   useEffect(() => {
@@ -133,17 +164,23 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         setSuccess('Account created! Please check your email to verify your account.');
         setShowForgotPasswordPrompt(false);
       } else {
+        // Sign in first
         await signIn(email, password);
         setError('');
         setShowForgotPasswordPrompt(false);
 
-        // Check if user needs 2FA
-        const { data: aalData, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        // Wait a moment for the session to establish
+        await new Promise(resolve => setTimeout(resolve, 500));
 
-        if (!aalError && aalData) {
-          // If currentLevel is aal1 and nextLevel is aal2, user has 2FA enabled
-          if (aalData.currentLevel === 'aal1' && aalData.nextLevel === 'aal2') {
-            // Get the verified TOTP factor
+        // Only check 2FA if sign-in succeeded
+        const { data: { session } } = await supabase.auth.getSession();
+
+        if (session) {
+          // Check if user needs 2FA
+          const { data: aalData, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+          if (!aalError && aalData?.currentLevel === 'aal1' && aalData?.nextLevel === 'aal2') {
+            // User has 2FA enabled
             const { data: factors } = await supabase.auth.mfa.listFactors();
             const totpFactor = factors?.totp?.find(f => f.status === 'verified');
 
@@ -165,6 +202,8 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
               return; // Don't complete sign-in yet
             }
           }
+          // If no 2FA or 2FA check failed, user should be logged in normally
+          // The auth state change handler will handle the redirect
         }
       }
     } catch (error: any) {
@@ -278,6 +317,18 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
       switchMode('forgot');
     }
   };
+
+  // Show loading state while checking for existing session
+  if (checkingSession) {
+    return (
+      <View className="flex-1 bg-slate-900 items-center justify-center">
+        <ActivityIndicator size="large" color="#14b8a6" />
+        <Text className="text-slate-400 text-center text-base mt-4">
+          Checking session...
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
