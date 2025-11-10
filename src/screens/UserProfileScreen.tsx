@@ -3,7 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native
 import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
-import { supabase } from '../lib/supabase';
+import { supabase, ensureConnection } from '../lib/supabase';
 import { Post, Profile, ReactionGroup } from '../types/database';
 import ImageGallery from '../components/ImageGallery';
 import PostContent from '../components/PostContent';
@@ -181,17 +181,32 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   // Add page visibility detection to refresh data when tab becomes visible
   useEffect(() => {
     if (Platform.OS === 'web' && userId && user?.id) {
-      const handleVisibilityChange = () => {
+      const handleVisibilityChange = async () => {
         if (document.visibilityState === 'visible') {
-          console.log('Tab visible - refreshing user profile');
-          loadData(); // Refresh user profile data when tab becomes visible
+          console.log('Tab visible - ensuring connection before refreshing');
+
+          // Ensure Supabase client is connected and session is valid
+          const connected = await ensureConnection();
+
+          if (connected) {
+            console.log('Connection verified - fetching user profile data');
+            // Now safe to fetch data with refreshed token
+            await Promise.all([
+              fetchUserProfile(),
+              checkFriendshipStatus(),
+              fetchFriendsCount(),
+              fetchMyFriendsCount(),
+            ]);
+          } else {
+            console.log('Connection check failed - skipping data fetch');
+          }
         }
       };
 
       document.addEventListener('visibilitychange', handleVisibilityChange);
       return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
     }
-  }, [userId, user?.id]);
+  }, [userId, user?.id, fetchUserProfile, checkFriendshipStatus, fetchFriendsCount, fetchMyFriendsCount]);
 
   const handleFriendAction = async () => {
     if (!user) return;

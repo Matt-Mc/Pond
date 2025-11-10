@@ -5,7 +5,7 @@ import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
-import { supabase } from '../lib/supabase';
+import { supabase, ensureConnection } from '../lib/supabase';
 import { Post, ReactionGroup } from '../types/database';
 import { deletePostImage, uploadPostImage } from '../lib/storage';
 import ImageGallery from '../components/ImageGallery';
@@ -178,17 +178,32 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   // Add page visibility detection to refresh data when tab becomes visible
   useEffect(() => {
     if (Platform.OS === 'web' && user) {
-      const handleVisibilityChange = () => {
+      const handleVisibilityChange = async () => {
         if (document.visibilityState === 'visible') {
-          console.log('Tab visible - refreshing profile');
-          loadData(); // Refresh profile data when tab becomes visible
+          console.log('Tab visible - ensuring connection before refreshing');
+
+          // Ensure Supabase client is connected and session is valid
+          const connected = await ensureConnection();
+
+          if (connected) {
+            console.log('Connection verified - fetching profile data');
+            // Now safe to fetch data with refreshed token
+            await Promise.all([
+              fetchUserPosts(),
+              fetchFriendsCount(),
+              fetchPendingRequestsCount(),
+              loadProfileData(),
+            ]);
+          } else {
+            console.log('Connection check failed - skipping data fetch');
+          }
         }
       };
 
       document.addEventListener('visibilitychange', handleVisibilityChange);
       return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
     }
-  }, [user?.id]);
+  }, [user?.id, fetchUserPosts, fetchFriendsCount, fetchPendingRequestsCount, loadProfileData]);
 
   const handleDeletePost = async (postId: string, imageUrls?: string | string[]) => {
     const confirmed = await showConfirm(

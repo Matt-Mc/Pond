@@ -8,7 +8,7 @@ import CreatePostBox from '../components/CreatePostBox';
 import ImageGallery from '../components/ImageGallery';
 import PostReactions from '../components/PostReactions';
 import PostContent from '../components/PostContent';
-import { supabase } from '../lib/supabase';
+import { supabase, ensureConnection } from '../lib/supabase';
 import { PostWithProfile, ReactionGroup } from '../types/database';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
@@ -295,10 +295,20 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   // Add page visibility detection to refresh data when tab becomes visible
   useEffect(() => {
     if (Platform.OS === 'web') {
-      const handleVisibilityChange = () => {
+      const handleVisibilityChange = async () => {
         if (document.visibilityState === 'visible') {
-          console.log('Tab visible - refreshing feed');
-          fetchPosts(true); // Force refresh when tab becomes visible
+          console.log('Tab visible - ensuring connection before refreshing');
+
+          // Ensure Supabase client is connected and session is valid
+          const connected = await ensureConnection();
+
+          if (connected) {
+            console.log('Connection verified - fetching posts');
+            // Now safe to fetch data with refreshed token
+            fetchPosts(true);
+          } else {
+            console.log('Connection check failed - skipping data fetch');
+          }
         }
       };
 

@@ -34,11 +34,15 @@ function AppContent() {
   // Set initial screen to feed when user is logged in
   // Must be before any conditional returns to follow Rules of Hooks
   useEffect(() => {
+    console.log('App.tsx - User state changed:', !!user, 'Current screen:', currentScreen);
+
     if (user && (currentScreen === 'landing' || currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
+      console.log('Redirecting to feed screen');
       setCurrentScreen('feed');
     }
     // Reset to landing page when user logs out
     if (!user && currentScreen !== 'landing' && currentScreen !== 'signIn' && currentScreen !== 'resetPassword' && currentScreen !== 'privacyPolicy' && currentScreen !== 'termsOfUse') {
+      console.log('User logged out, redirecting to landing');
       setCurrentScreen('landing');
     }
   }, [user, currentScreen]); // Include currentScreen to ensure it runs when either changes
