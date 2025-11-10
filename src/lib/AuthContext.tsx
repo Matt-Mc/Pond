@@ -114,8 +114,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           const newUser = shouldAuthenticate ? session.user : null;
 
-          // Only update user if it's different
-          if (previousSessionRef.current?.user?.id !== newUser?.id) {
+          // Always update user state for MFA_CHALLENGE_VERIFIED
+          // because we're transitioning from null (AAL1) to authenticated (AAL2)
+          if (event === 'MFA_CHALLENGE_VERIFIED') {
+            console.log('MFA verified - updating user state:', newUser?.id);
+            setUser(newUser);
+          }
+          // Only update user if it's different for other events
+          else if (previousSessionRef.current?.user?.id !== newUser?.id) {
             console.log('User changed - updating user state:', newUser?.id);
             setUser(newUser);
           } else {
