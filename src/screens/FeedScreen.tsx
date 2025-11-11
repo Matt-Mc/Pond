@@ -12,6 +12,7 @@ import { supabase, ensureConnection } from '../lib/supabase';
 import { PostWithProfile, ReactionGroup } from '../types/database';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
+import { networkManager } from '../lib/networkManager';
 
 const LOGO_SVG = `
 <svg width="50" height="50" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
@@ -54,7 +55,7 @@ interface FeedScreenProps {
 type TimeRange = 'today' | 'yesterday' | 'week' | 'month' | 'all';
 
 export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch }: FeedScreenProps) {
-  const { user } = useAuth();
+  const { user, networkStatus } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,6 +64,13 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
   const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange, retryCount: number = 0) => {
     try {
+      // Check if we're online before attempting to fetch
+      if (!networkManager.isOnline()) {
+        console.log('Device is offline - skipping post fetch');
+        setLoading(false);
+        return;
+      }
+
       // Get current user
       const { data: { user }, error: userError } = await supabase.auth.getUser();
 
@@ -430,7 +438,17 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
 
           <View className="border-b border-slate-700 my-8" />
 
-          {loading ? (
+          {/* Show offline message if not connected */}
+          {!networkStatus.isConnected || networkStatus.isInternetReachable === false ? (
+            <View className="py-8 px-4 bg-slate-800 rounded-lg border border-slate-700">
+              <Text className="text-slate-300 text-center text-base mb-2">
+                You're offline
+              </Text>
+              <Text className="text-slate-500 text-center text-sm">
+                Connect to the internet to see your feed
+              </Text>
+            </View>
+          ) : loading ? (
             <View className="py-8">
               <Text className="text-slate-400 text-center text-base">
                 Loading posts...
