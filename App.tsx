@@ -24,7 +24,7 @@ import InstallPWA from './src/components/InstallPWA';
 type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse';
 
 function AppContent() {
-  const { user, loading } = useAuth();
+  const { user, loading, lastSignOutWasTimeout, clearTimeoutFlag } = useAuth();
   const [currentScreen, setCurrentScreen] = useState<Screen>('landing');
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
   const [resetPasswordEmail, setResetPasswordEmail] = useState('');
@@ -40,12 +40,19 @@ function AppContent() {
       console.log('Redirecting to feed screen');
       setCurrentScreen('feed');
     }
-    // Reset to landing page when user logs out
+    // Reset to landing or sign-in page when user logs out
     if (!user && currentScreen !== 'landing' && currentScreen !== 'signIn' && currentScreen !== 'resetPassword' && currentScreen !== 'privacyPolicy' && currentScreen !== 'termsOfUse') {
-      console.log('User logged out, redirecting to landing');
-      setCurrentScreen('landing');
+      // If sign-out was due to timeout, go directly to sign-in screen
+      if (lastSignOutWasTimeout) {
+        console.log('User logged out due to session timeout, redirecting to sign-in');
+        setCurrentScreen('signIn');
+        clearTimeoutFlag();
+      } else {
+        console.log('User logged out, redirecting to landing');
+        setCurrentScreen('landing');
+      }
     }
-  }, [user, currentScreen]); // Include currentScreen to ensure it runs when either changes
+  }, [user, currentScreen, lastSignOutWasTimeout, clearTimeoutFlag]); // Include currentScreen to ensure it runs when either changes
 
   // Add timeout for auth loading to prevent infinite spinner
   useEffect(() => {

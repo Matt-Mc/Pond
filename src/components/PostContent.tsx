@@ -197,6 +197,82 @@ export default function PostContent({ content }: PostContentProps) {
       let inCodeBlock = false;
       let codeBlockContent: string[] = [];
 
+      // Process inline markdown - declared early to avoid temporal dead zone
+      const processInlineMarkdown = (text: string) => {
+        const parts: (string | JSX.Element)[] = [];
+        let remaining = text;
+        let partKey = 0;
+
+        while (remaining.length > 0) {
+          // Inline code `code` - check this BEFORE bold/italic to avoid conflicts
+          const codeMatch = remaining.match(/^`([^`]+)`/);
+          if (codeMatch) {
+            parts.push(
+              <Text key={partKey++} style={{ backgroundColor: '#1e293b', color: '#5eead4', paddingHorizontal: 4, paddingVertical: 2, fontFamily: 'monospace', fontSize: 14 }}>
+                {codeMatch[1]}
+              </Text>
+            );
+            remaining = remaining.substring(codeMatch[0].length);
+            continue;
+          }
+
+          // Bold **text**
+          const boldMatch = remaining.match(/^\*\*([^*]+)\*\*/);
+          if (boldMatch) {
+            parts.push(
+              <Text key={partKey++} style={{ fontWeight: 'bold', color: '#f1f5f9' }}>
+                {boldMatch[1]}
+              </Text>
+            );
+            remaining = remaining.substring(boldMatch[0].length);
+            continue;
+          }
+
+          // Italic *text* (must come after bold to avoid matching first * of **)
+          const italicMatch = remaining.match(/^\*([^*]+)\*/);
+          if (italicMatch) {
+            parts.push(
+              <Text key={partKey++} style={{ fontStyle: 'italic', color: '#cbd5e1' }}>
+                {italicMatch[1]}
+              </Text>
+            );
+            remaining = remaining.substring(italicMatch[0].length);
+            continue;
+          }
+
+          // Links [text](url)
+          const linkMatch = remaining.match(/^\[([^\]]+)\]\(([^)]+)\)/);
+          if (linkMatch) {
+            const href = sanitizeUrl(linkMatch[2]);
+            if (href) {
+              parts.push(
+                <Text
+                  key={partKey++}
+                  style={{ color: '#5eead4', textDecorationLine: 'underline' }}
+                  onPress={() => {
+                    if (typeof window !== 'undefined' && href) {
+                      window.open(href, '_blank');
+                    }
+                  }}
+                >
+                  {linkMatch[1]}
+                </Text>
+              );
+            } else {
+              parts.push(linkMatch[1]);
+            }
+            remaining = remaining.substring(linkMatch[0].length);
+            continue;
+          }
+
+          // Regular text
+          parts.push(remaining[0]);
+          remaining = remaining.substring(1);
+        }
+
+        return parts;
+      };
+
       for (let i = 0; i < lines.length; i++) {
         let line = lines[i];
 
@@ -289,82 +365,6 @@ export default function PostContent({ content }: PostContentProps) {
           );
           continue;
         }
-
-        // Process inline markdown
-        const processInlineMarkdown = (text: string) => {
-          const parts: (string | JSX.Element)[] = [];
-          let remaining = text;
-          let partKey = 0;
-
-          while (remaining.length > 0) {
-            // Inline code `code` - check this BEFORE bold/italic to avoid conflicts
-            const codeMatch = remaining.match(/^`([^`]+)`/);
-            if (codeMatch) {
-              parts.push(
-                <Text key={partKey++} style={{ backgroundColor: '#1e293b', color: '#5eead4', paddingHorizontal: 4, paddingVertical: 2, fontFamily: 'monospace', fontSize: 14 }}>
-                  {codeMatch[1]}
-                </Text>
-              );
-              remaining = remaining.substring(codeMatch[0].length);
-              continue;
-            }
-
-            // Bold **text**
-            const boldMatch = remaining.match(/^\*\*([^*]+)\*\*/);
-            if (boldMatch) {
-              parts.push(
-                <Text key={partKey++} style={{ fontWeight: 'bold', color: '#f1f5f9' }}>
-                  {boldMatch[1]}
-                </Text>
-              );
-              remaining = remaining.substring(boldMatch[0].length);
-              continue;
-            }
-
-            // Italic *text* (must come after bold to avoid matching first * of **)
-            const italicMatch = remaining.match(/^\*([^*]+)\*/);
-            if (italicMatch) {
-              parts.push(
-                <Text key={partKey++} style={{ fontStyle: 'italic', color: '#cbd5e1' }}>
-                  {italicMatch[1]}
-                </Text>
-              );
-              remaining = remaining.substring(italicMatch[0].length);
-              continue;
-            }
-
-            // Links [text](url)
-            const linkMatch = remaining.match(/^\[([^\]]+)\]\(([^)]+)\)/);
-            if (linkMatch) {
-              const href = sanitizeUrl(linkMatch[2]);
-              if (href) {
-                parts.push(
-                  <Text
-                    key={partKey++}
-                    style={{ color: '#5eead4', textDecorationLine: 'underline' }}
-                    onPress={() => {
-                      if (typeof window !== 'undefined' && href) {
-                        window.open(href, '_blank');
-                      }
-                    }}
-                  >
-                    {linkMatch[1]}
-                  </Text>
-                );
-              } else {
-                parts.push(linkMatch[1]);
-              }
-              remaining = remaining.substring(linkMatch[0].length);
-              continue;
-            }
-
-            // Regular text
-            parts.push(remaining[0]);
-            remaining = remaining.substring(1);
-          }
-
-          return parts;
-        };
 
         // Empty line
         if (line.trim() === '') {

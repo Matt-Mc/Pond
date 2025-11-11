@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 import { networkManager, NetworkStatus } from './networkManager';
 import { tokenRefreshManager } from './tokenRefreshManager';
 import { useToast } from './ToastContext';
+import { withTimeout, isSessionTimeoutError } from './sessionTimeout';
 
 interface AuthContextType {
   user: User | null;
@@ -11,11 +12,13 @@ interface AuthContextType {
   loading: boolean;
   sessionRefreshedAt: number | null;
   networkStatus: NetworkStatus;
+  lastSignOutWasTimeout: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
+  clearTimeoutFlag: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -26,29 +29,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [sessionRefreshedAt, setSessionRefreshedAt] = useState<number | null>(null);
   const [networkStatus, setNetworkStatus] = useState<NetworkStatus>(networkManager.getStatus());
+  const [lastSignOutWasTimeout, setLastSignOutWasTimeout] = useState(false);
   const processingAuthChange = useRef(false);
   const previousSessionRef = useRef<Session | null>(null);
   const toast = useToast();
   const offlineToastShownRef = useRef(false);
 
   // Check if user has appropriate AAL level
-  const checkAALLevel = async (): Promise<boolean> => {
+  // Returns: true = authenticate, false = requires 2FA
+  // Throws: error if unable to verify (timeout, network error, etc.)
+  const checkAALLevel = async (timeoutMs: number = 2000): Promise<boolean> => {
     try {
-      const { data: aalData, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      console.log(`AAL check starting with ${timeoutMs}ms timeout`);
+
+      // Wrap AAL check with configurable timeout
+      const { data: aalData, error } = await withTimeout(
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+        timeoutMs,
+        'AAL level check timed out'
+      );
 
       if (error) {
-        return true; // Default to allowing if check fails
+        // Check if this is a timeout error - critical security issue
+        if (isSessionTimeoutError(error)) {
+          console.error('AAL check timed out - cannot verify authentication level');
+          throw new Error('Unable to verify authentication level. Please try again.');
+        }
+
+        // Other errors - log and throw
+        console.error('AAL check API error:', error.message);
+        throw new Error('Authentication verification failed. Please try again.');
       }
 
       // If user needs aal2 but is only at aal1, don't authenticate yet
       if (aalData.currentLevel === 'aal1' && aalData.nextLevel === 'aal2') {
+        console.log('User requires 2FA verification (AAL1 → AAL2)');
         return false;
       }
 
       // User either doesn't have 2FA or has already verified it
+      console.log(`AAL check passed: ${aalData.currentLevel} (authenticating user)`);
       return true;
     } catch (error) {
-      return true; // Default to allowing if check fails
+      // Re-throw timeout and API errors
+      if (error instanceof Error && error.message.includes('verify authentication')) {
+        throw error;
+      }
+
+      // Unexpected errors
+      console.error('AAL check unexpected exception:', error);
+      throw new Error('Authentication verification failed. Please try again.');
     }
   };
 
@@ -81,38 +111,90 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Set up token refresh failure callback
     const unsubscribeRefresh = tokenRefreshManager.onRefreshResult((success, error) => {
       if (!success) {
-        console.error('Token refresh failed after all retries:', error?.message);
-        toast.showError(
-          'Your session has expired. Please sign in again.',
-          8000
-        );
+        const isTimeout = error && isSessionTimeoutError(error);
+
+        if (isTimeout) {
+          console.error('Session check timed out - signing out silently');
+          // Set flag for timeout-based sign out (no toast shown per user preference)
+          setLastSignOutWasTimeout(true);
+        } else {
+          console.error('Token refresh failed after all retries:', error?.message);
+          toast.showError(
+            'Your session has expired. Please sign in again.',
+            8000
+          );
+        }
+
         // Sign out the user
         signOut().catch(console.error);
       }
     });
 
     // Get initial session and check AAL
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session) {
-        const shouldAuthenticate = await checkAALLevel();
-        setSession(session);
-        setUser(shouldAuthenticate ? session.user : null);
-        previousSessionRef.current = session;
+    const initializeSession = async () => {
+      try {
+        console.log('AuthContext - Getting initial session');
 
-        // Start monitoring session expiry
-        if (shouldAuthenticate) {
-          tokenRefreshManager.startMonitoring(session);
+        // Wrap initial session check with 2-second timeout
+        const { data: { session }, error } = await withTimeout(
+          supabase.auth.getSession(),
+          2000,
+          'Initial session check timed out'
+        );
+
+        if (error) {
+          console.error('Error getting initial session:', error);
+          setSession(null);
+          setUser(null);
+          previousSessionRef.current = null;
+          setLoading(false);
+          return;
         }
-      } else {
+
+        if (session) {
+          console.log('AuthContext - Session found, checking AAL');
+
+          try {
+            // Use 5-second timeout for initial session check (cold start)
+            const shouldAuthenticate = await checkAALLevel(5000);
+            setSession(session);
+            setUser(shouldAuthenticate ? session.user : null);
+            previousSessionRef.current = session;
+
+            // Start monitoring session expiry
+            if (shouldAuthenticate) {
+              tokenRefreshManager.startMonitoring(session);
+            }
+          } catch (aalError: any) {
+            // AAL check failed - sign out and show error
+            console.error('AAL check failed during initialization:', aalError.message);
+            toast.showError(aalError.message || 'Unable to verify authentication. Please sign in again.');
+
+            // Clear session state
+            setSession(null);
+            setUser(null);
+            previousSessionRef.current = null;
+
+            // Sign out to clean up server-side session
+            supabase.auth.signOut().catch(console.error);
+          }
+        } else {
+          console.log('AuthContext - No session found');
+          setSession(null);
+          setUser(null);
+          previousSessionRef.current = null;
+        }
+        setLoading(false);
+      } catch (error) {
+        console.error('Error initializing session:', error);
         setSession(null);
         setUser(null);
         previousSessionRef.current = null;
+        setLoading(false);
       }
-      setLoading(false);
-    }).catch((error) => {
-      console.error('Error getting session:', error);
-      setLoading(false);
-    });
+    };
+
+    initializeSession();
 
     // Listen for auth changes
     const {
@@ -141,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // This prevents unnecessary re-renders when getSession() is called
           if (event === 'SIGNED_IN' && previousSessionRef.current?.user?.id === session.user.id) {
             console.log('Skipping SIGNED_IN event for already signed-in user');
+            setLoading(false);
             return;
           }
 
@@ -160,10 +243,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             shouldAuthenticate = true;
           } else if (event === 'SIGNED_IN') {
             // Always authenticate on sign in unless 2FA is required
-            shouldAuthenticate = await checkAALLevel();
+            // Use 5-second timeout for SIGNED_IN (cold start scenarios)
+            try {
+              shouldAuthenticate = await checkAALLevel(5000);
+            } catch (aalError: any) {
+              // AAL check failed - sign out and show error
+              console.error('AAL check failed during SIGNED_IN:', aalError.message);
+              toast.showError(aalError.message || 'Unable to verify authentication. Please try again.');
+
+              // Clear state and sign out
+              setSession(null);
+              setUser(null);
+              previousSessionRef.current = null;
+              setLoading(false);
+
+              // Sign out to clean up server-side session
+              supabase.auth.signOut().catch(console.error);
+              return;
+            }
           } else {
-            // For other events, check AAL level
-            shouldAuthenticate = await checkAALLevel();
+            // For other events, check AAL level with default timeout
+            try {
+              shouldAuthenticate = await checkAALLevel();
+            } catch (aalError: any) {
+              // AAL check failed for non-SIGNED_IN event
+              console.error(`AAL check failed during ${event}:`, aalError.message);
+              // For non-SIGNED_IN events, just don't authenticate
+              shouldAuthenticate = false;
+            }
           }
 
           const newUser = shouldAuthenticate ? session.user : null;
@@ -260,6 +367,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
   };
 
+  const clearTimeoutFlag = () => {
+    setLastSignOutWasTimeout(false);
+  };
+
   const resetPassword = async (email: string) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined,
@@ -275,7 +386,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, sessionRefreshedAt, networkStatus, signIn, signUp, signOut, resetPassword, updatePassword }}>
+    <AuthContext.Provider value={{ user, session, loading, sessionRefreshedAt, networkStatus, lastSignOutWasTimeout, signIn, signUp, signOut, resetPassword, updatePassword, clearTimeoutFlag }}>
       {children}
     </AuthContext.Provider>
   );
