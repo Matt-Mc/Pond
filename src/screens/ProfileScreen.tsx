@@ -21,9 +21,10 @@ interface ProfileScreenProps {
   onNavigateToSettings: () => void;
   onNavigateToFriendRequests: () => void;
   onNavigateToFriends: () => void;
+  onNavigateToInvites: () => void;
 }
 
-export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigateToFriendRequests, onNavigateToFriends }: ProfileScreenProps) {
+export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigateToFriendRequests, onNavigateToFriends, onNavigateToInvites }: ProfileScreenProps) {
   const { user } = useAuth();
   const toast = useToast();
   const [posts, setPosts] = useState<Post[]>([]);
@@ -531,6 +532,16 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
               </View>
             </TouchableOpacity>
           )}
+
+          {/* Invite Management Button */}
+          <TouchableOpacity
+            onPress={onNavigateToInvites}
+            className="border border-teal-600 px-4 py-3 mb-6"
+          >
+            <Text className="text-teal-400 text-base font-semibold">
+              Manage Invite Codes
+            </Text>
+          </TouchableOpacity>
 
           {/* Recent Posts */}
           <Text className="text-xl font-bold text-slate-100 mb-6">Recent Posts</Text>

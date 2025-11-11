@@ -82,6 +82,42 @@ CREATE TABLE public.profiles (
 );
 
 -- ============================================================================
+-- INVITE SYSTEM TABLES
+-- ============================================================================
+
+-- Table to track invite codes (one permanent code per user)
+CREATE TABLE public.invite_codes (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  code text NOT NULL UNIQUE,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  uses_count integer DEFAULT 0,
+  max_uses integer DEFAULT NULL,  -- NULL means unlimited uses
+  expires_at timestamp with time zone DEFAULT NULL,  -- NULL means never expires
+  is_active boolean DEFAULT true,
+  CONSTRAINT invite_codes_pkey PRIMARY KEY (id),
+  CONSTRAINT invite_codes_user_id_fkey FOREIGN KEY (user_id)
+    REFERENCES auth.users(id) ON DELETE CASCADE
+);
+
+-- Table to track who invited whom (referral tracking)
+CREATE TABLE public.user_referrals (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  inviter_id uuid NOT NULL,
+  invitee_id uuid NOT NULL UNIQUE,  -- Each user can only be invited once
+  invite_code_id uuid NOT NULL,
+  invited_at timestamp with time zone NOT NULL DEFAULT now(),
+  signup_completed_at timestamp with time zone,
+  CONSTRAINT user_referrals_pkey PRIMARY KEY (id),
+  CONSTRAINT user_referrals_inviter_id_fkey FOREIGN KEY (inviter_id)
+    REFERENCES auth.users(id) ON DELETE CASCADE,
+  CONSTRAINT user_referrals_invitee_id_fkey FOREIGN KEY (invitee_id)
+    REFERENCES auth.users(id) ON DELETE CASCADE,
+  CONSTRAINT user_referrals_invite_code_id_fkey FOREIGN KEY (invite_code_id)
+    REFERENCES public.invite_codes(id) ON DELETE CASCADE
+);
+
+-- ============================================================================
 -- INDEXES
 -- ============================================================================
 
@@ -110,6 +146,17 @@ CREATE INDEX idx_reactions_created_at ON post_reactions(created_at);
 -- Admin Users
 CREATE INDEX idx_admin_users_user_id ON admin_users(user_id);
 CREATE INDEX idx_admin_users_email ON admin_users(email);
+
+-- Invite Codes
+CREATE INDEX idx_invite_codes_user_id ON invite_codes(user_id);
+CREATE INDEX idx_invite_codes_code ON invite_codes(code);
+CREATE INDEX idx_invite_codes_active ON invite_codes(is_active) WHERE is_active = true;
+
+-- User Referrals
+CREATE INDEX idx_user_referrals_inviter_id ON user_referrals(inviter_id);
+CREATE INDEX idx_user_referrals_invitee_id ON user_referrals(invitee_id);
+CREATE INDEX idx_user_referrals_signup_completed ON user_referrals(signup_completed_at)
+  WHERE signup_completed_at IS NOT NULL;
 
 -- ============================================================================
 -- FUNCTIONS
@@ -296,12 +343,19 @@ COMMENT ON TABLE posts IS 'User posts with optional single or multiple images';
 COMMENT ON TABLE friendships IS 'Friend relationships between users with pending/accepted status';
 COMMENT ON TABLE post_reactions IS 'Emoji reactions to posts';
 COMMENT ON TABLE admin_users IS 'Administrative users with elevated privileges';
+COMMENT ON TABLE invite_codes IS 'User invite codes for tracking referrals and building community';
+COMMENT ON TABLE user_referrals IS 'Tracks who invited whom and signup completion status';
 
 COMMENT ON COLUMN profiles.show_own_posts_in_feed IS 'Whether user wants to see their own posts in the feed';
 COMMENT ON COLUMN profiles.show_email IS 'Whether to show email in profile (privacy setting)';
 COMMENT ON COLUMN posts.image_url IS 'Can store single URL string or JSON array of URL strings';
 COMMENT ON COLUMN friendships.requester_id IS 'User who initiated the friendship request';
 COMMENT ON COLUMN friendships.status IS 'Friendship status: pending or accepted';
+COMMENT ON COLUMN invite_codes.code IS 'Unique 8-character invite code (e.g., ABCD1234)';
+COMMENT ON COLUMN invite_codes.max_uses IS 'Maximum number of times code can be used (NULL = unlimited)';
+COMMENT ON COLUMN invite_codes.expires_at IS 'Expiration date for invite code (NULL = never expires)';
+COMMENT ON COLUMN user_referrals.invitee_id IS 'User who was invited (unique constraint - one invite per user)';
+COMMENT ON COLUMN user_referrals.signup_completed_at IS 'Timestamp when invitee completed signup';
 
 -- ============================================================================
 -- INITIAL DATA (Optional)
