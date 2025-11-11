@@ -466,7 +466,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
                     className="flex-row items-center mb-3"
                     onPress={() => onNavigateToUserProfile(post.user_id)}
                   >
-                    {({ pressed, hovered }) => (
+                    {({ pressed }) => (
                       <>
                         <Avatar
                           avatarUrl={post.profiles?.avatar_url}
@@ -474,16 +474,14 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
                           size="xs"
                           className="mr-2"
                           style={{
-                            transform: [{ scale: pressed || hovered ? 1.1 : 1 }],
+                            opacity: pressed ? 0.8 : 1,
                           }}
                         />
                         <View>
                           <Text
                             className="font-semibold text-base"
                             style={{
-                              color: pressed || hovered ? '#5eead4' : '#f1f5f9',
-                              textDecorationLine: pressed || hovered ? 'underline' : 'none',
-                              transform: [{ scale: pressed || hovered ? 1.05 : 1 }],
+                              color: pressed ? '#5eead4' : '#f1f5f9',
                             }}
                           >
                             {getDisplayName(post)}
