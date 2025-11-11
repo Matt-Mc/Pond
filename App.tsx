@@ -18,10 +18,11 @@ import SearchResultsScreen from './src/screens/SearchResultsScreen';
 import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
 import PrivacyPolicyScreen from './src/screens/PrivacyPolicyScreen';
 import TermsOfUseScreen from './src/screens/TermsOfUseScreen';
+import InvitesScreen from './src/screens/InvitesScreen';
 import CommunityButton from './src/components/CommunityButton';
 import InstallPWA from './src/components/InstallPWA';
 
-type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse';
+type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse' | 'invites';
 
 function AppContent() {
   const { user, loading, lastSignOutWasTimeout, clearTimeoutFlag } = useAuth();
@@ -30,6 +31,7 @@ function AppContent() {
   const [resetPasswordEmail, setResetPasswordEmail] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [authTimeout, setAuthTimeout] = useState(false);
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
 
   // Set initial screen to feed when user is logged in
   // Must be before any conditional returns to follow Rules of Hooks
@@ -68,6 +70,28 @@ function AppContent() {
     }
   }, [loading]);
 
+  // Handle invite code from URL (web only)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const path = window.location.pathname;
+      const inviteMatch = path.match(/^\/invite\/([A-Z0-9]+)$/i);
+
+      if (inviteMatch) {
+        const code = inviteMatch[1].toUpperCase();
+        console.log('Detected invite code from URL:', code);
+        setInviteCode(code);
+
+        // Navigate to sign-in screen if not logged in
+        if (!user) {
+          setCurrentScreen('signIn');
+        }
+
+        // Clear the invite URL from history (but keep the code in state)
+        window.history.replaceState({}, '', '/');
+      }
+    }
+  }, [user]);
+
   if (loading && !authTimeout) {
     return (
       <View className="flex-1 bg-slate-900 items-center justify-center">
@@ -93,6 +117,7 @@ function AppContent() {
               setCurrentScreen('resetPassword');
             }}
             onNavigateToLanding={() => setCurrentScreen('landing')}
+            inviteCode={inviteCode || undefined}
           />
         )}
         {currentScreen === 'resetPassword' && (
@@ -144,6 +169,7 @@ function AppContent() {
           onNavigateToSettings={() => setCurrentScreen('settings')}
           onNavigateToFriendRequests={() => setCurrentScreen('friendRequests')}
           onNavigateToFriends={() => setCurrentScreen('friends')}
+          onNavigateToInvites={() => setCurrentScreen('invites')}
         />
       )}
       {currentScreen === 'settings' && (
@@ -163,6 +189,12 @@ function AppContent() {
       )}
       {currentScreen === 'friends' && (
         <FriendsScreen
+          onBack={() => setCurrentScreen('profile')}
+          onNavigateToUserProfile={handleNavigateToUserProfile}
+        />
+      )}
+      {currentScreen === 'invites' && (
+        <InvitesScreen
           onBack={() => setCurrentScreen('profile')}
           onNavigateToUserProfile={handleNavigateToUserProfile}
         />

@@ -5,10 +5,12 @@ import { supabase } from '../lib/supabase';
 import { SvgXml } from 'react-native-svg';
 import { showAlert } from '../lib/alerts';
 import { withTimeout } from '../lib/sessionTimeout';
+import { validateInviteCode, recordReferral } from '../lib/invites';
 
 interface SignInScreenProps {
   onNavigateToResetPassword?: (email: string) => void;
   onNavigateToLanding?: () => void;
+  inviteCode?: string;
 }
 
 function getErrorMessage(error: any): string {
@@ -69,7 +71,7 @@ const LOGO_SVG = `
 </svg>
 `;
 
-export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLanding }: SignInScreenProps = {}) {
+export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLanding, inviteCode: initialInviteCode }: SignInScreenProps = {}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -88,6 +90,11 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   const [mfaCode, setMfaCode] = useState('');
   const [isVerifying2FA, setIsVerifying2FA] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+
+  // Invite code states
+  const [inviteCodeInput, setInviteCodeInput] = useState('');
+  const [validatedInviteCode, setValidatedInviteCode] = useState<any>(null);
+  const [inviteCodeError, setInviteCodeError] = useState('');
 
   const { user, signIn, signUp, resetPassword } = useAuth();
 
@@ -150,6 +157,36 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
     }
   }, [user, requires2FA]);
 
+  // Handle invite code from URL
+  useEffect(() => {
+    if (initialInviteCode) {
+      console.log('Pre-filling invite code from URL:', initialInviteCode);
+      setInviteCodeInput(initialInviteCode);
+      setIsSignUp(true); // Auto-switch to signup mode
+      // Validate the code immediately
+      validateInviteCodeAsync(initialInviteCode);
+    }
+  }, [initialInviteCode]);
+
+  // Validate invite code
+  const validateInviteCodeAsync = async (code: string) => {
+    if (!code || code.trim().length === 0) {
+      setValidatedInviteCode(null);
+      setInviteCodeError('');
+      return;
+    }
+
+    const result = await validateInviteCode(code);
+    if (result.valid && result.inviteCode) {
+      setValidatedInviteCode(result.inviteCode);
+      setInviteCodeError('');
+      console.log('Invite code validated successfully');
+    } else {
+      setValidatedInviteCode(null);
+      setInviteCodeError(result.error || 'Invalid invite code');
+    }
+  };
+
   const handleAuth = async () => {
     // Clear previous messages
     setError('');
@@ -178,7 +215,40 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
     setLoading(true);
     try {
       if (isSignUp) {
-        await signUp(email, password, displayName);
+        // Validate invite code if provided (optional but warn if invalid)
+        if (inviteCodeInput && inviteCodeInput.trim().length > 0 && !validatedInviteCode) {
+          // Re-validate to be sure
+          const validation = await validateInviteCode(inviteCodeInput);
+          if (!validation.valid) {
+            setError(validation.error || 'Invalid invite code. You can still sign up, but the invite code will not be recorded.');
+            // Don't return - allow signup to continue
+          }
+        }
+
+        // Sign up and get the user data
+        const signUpData = await signUp(email, password, displayName);
+
+        // If invite code was provided and valid, record the referral
+        if (validatedInviteCode && signUpData?.user) {
+          try {
+            console.log('Recording referral for invite code:', validatedInviteCode.code, 'User ID:', signUpData.user.id);
+            const success = await recordReferral(
+              validatedInviteCode.id,
+              validatedInviteCode.user_id,
+              signUpData.user.id
+            );
+
+            if (success) {
+              console.log('Referral recorded successfully');
+            } else {
+              console.error('Failed to record referral - check database logs');
+            }
+          } catch (refError) {
+            console.error('Error recording referral:', refError);
+            // Don't fail signup if referral recording fails
+          }
+        }
+
         setError('');
         setSuccess('Account created! Please check your email to verify your account.');
         setShowForgotPasswordPrompt(false);
@@ -565,6 +635,42 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                     secureTextEntry
                     editable={!loading}
                   />
+                </View>
+              )}
+
+              {isSignUp && (
+                <View className="mb-6">
+                  <View className="flex-row items-center justify-between mb-2">
+                    <Text className="text-slate-200 font-medium">Invite Code (Optional)</Text>
+                    {validatedInviteCode && (
+                      <Text className="text-green-400 text-xs">✓ Valid</Text>
+                    )}
+                  </View>
+                  <TextInput
+                    className={`border px-3 py-2 text-base text-slate-200 ${
+                      inviteCodeError ? 'border-red-500 bg-red-900/20' : 'border-slate-600 bg-slate-900'
+                    }`}
+                    placeholder="ABCD1234"
+                    placeholderTextColor="#94a3b8"
+                    value={inviteCodeInput}
+                    onChangeText={(text) => {
+                      setInviteCodeInput(text.toUpperCase());
+                      setInviteCodeError('');
+                    }}
+                    onBlur={() => {
+                      if (inviteCodeInput) {
+                        validateInviteCodeAsync(inviteCodeInput);
+                      }
+                    }}
+                    autoCapitalize="characters"
+                    editable={!loading}
+                  />
+                  {inviteCodeError && (
+                    <Text className="text-red-400 text-sm mt-1">{inviteCodeError}</Text>
+                  )}
+                  <Text className="text-slate-500 text-xs mt-1">
+                    Have an invite code? Enter it to join and be tracked by your inviter!
+                  </Text>
                 </View>
               )}
 
