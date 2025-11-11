@@ -1,6 +1,7 @@
 import { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { networkManager } from './networkManager';
+import { withTimeout, isSessionTimeoutError } from './sessionTimeout';
 
 export type SessionExpiryWarning = {
   showWarning: boolean;
@@ -125,7 +126,13 @@ class TokenRefreshManager {
       await networkManager.executeWithRetry(
         async () => {
           console.log('Attempting to refresh session...');
-          const { data, error } = await supabase.auth.refreshSession();
+
+          // Wrap refresh session call with 2-second timeout
+          const { data, error } = await withTimeout(
+            supabase.auth.refreshSession(),
+            2000,
+            'Session refresh timed out after 2 seconds'
+          );
 
           if (error) {
             console.error('Session refresh failed:', error.message);
@@ -148,7 +155,14 @@ class TokenRefreshManager {
       this.notifyRefreshCallbacks(true);
       return true;
     } catch (error: any) {
-      console.error('Token refresh failed after all retries:', error.message);
+      // Check if this is a timeout error
+      if (isSessionTimeoutError(error)) {
+        console.error('Token refresh timed out after 2 seconds - session will be invalidated');
+        this.stopMonitoring(); // Stop monitoring since session is now invalid
+      } else {
+        console.error('Token refresh failed after all retries:', error.message);
+      }
+
       this.isRefreshing = false;
       this.notifyRefreshCallbacks(false, error);
       return false;

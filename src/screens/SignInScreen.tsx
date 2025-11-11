@@ -4,6 +4,7 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SvgXml } from 'react-native-svg';
 import { showAlert } from '../lib/alerts';
+import { withTimeout } from '../lib/sessionTimeout';
 
 interface SignInScreenProps {
   onNavigateToResetPassword?: (email: string) => void;
@@ -92,10 +93,18 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
 
   // Check for existing session on mount and refresh if found
   useEffect(() => {
+    let safetyTimeout: NodeJS.Timeout;
+
     const checkExistingSession = async () => {
       try {
         console.log('SignInScreen - Checking for existing session');
-        const { data: { session }, error } = await supabase.auth.getSession();
+
+        // Wrap session check with 2-second timeout
+        const { data: { session }, error } = await withTimeout(
+          supabase.auth.getSession(),
+          2000,
+          'Session check timed out in SignInScreen'
+        );
 
         if (error) {
           console.error('Session check error:', error);
@@ -105,8 +114,11 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
 
         if (session) {
           console.log('SignInScreen - Active session found, user should be redirected by App.tsx');
-          // Keep showing loading state - App.tsx will redirect to feed
-          // Don't set checkingSession to false so form doesn't flash
+          // Set a safety timeout in case App.tsx doesn't redirect
+          safetyTimeout = setTimeout(() => {
+            console.log('SignInScreen - Safety timeout: showing login form');
+            setCheckingSession(false);
+          }, 3000); // 3 second safety timeout
         } else {
           console.log('SignInScreen - No active session found, showing login form');
           setCheckingSession(false);
@@ -118,6 +130,13 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
     };
 
     checkExistingSession();
+
+    // Cleanup safety timeout on unmount
+    return () => {
+      if (safetyTimeout) {
+        clearTimeout(safetyTimeout);
+      }
+    };
   }, []);
 
   // Clear 2FA screen when user is authenticated
@@ -176,11 +195,17 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         const { data: { session } } = await supabase.auth.getSession();
 
         if (session) {
-          // Check if user needs 2FA
-          const { data: aalData, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+          // Check if user needs 2FA with timeout protection
+          const { data: aalData, error: aalError } = await withTimeout(
+            supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+            5000, // 5-second timeout to match AuthContext
+            'AAL check timed out during sign-in'
+          );
 
           if (!aalError && aalData?.currentLevel === 'aal1' && aalData?.nextLevel === 'aal2') {
             // User has 2FA enabled
+            console.log('2FA required, creating challenge');
+
             const { data: factors } = await supabase.auth.mfa.listFactors();
             const totpFactor = factors?.totp?.find(f => f.status === 'verified');
 
@@ -201,6 +226,10 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
               setLoading(false);
               return; // Don't complete sign-in yet
             }
+          } else if (aalError) {
+            // AAL check error or timeout
+            console.error('AAL check error in SignInScreen:', aalError);
+            // Let AuthContext handle it - it will show error and sign out
           }
           // If no 2FA or 2FA check failed, user should be logged in normally
           // The auth state change handler will handle the redirect
