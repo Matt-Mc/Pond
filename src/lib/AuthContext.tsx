@@ -1,12 +1,16 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { networkManager, NetworkStatus } from './networkManager';
+import { tokenRefreshManager } from './tokenRefreshManager';
+import { useToast } from './ToastContext';
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
   sessionRefreshedAt: number | null;
+  networkStatus: NetworkStatus;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, displayName: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -21,8 +25,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionRefreshedAt, setSessionRefreshedAt] = useState<number | null>(null);
+  const [networkStatus, setNetworkStatus] = useState<NetworkStatus>(networkManager.getStatus());
   const processingAuthChange = useRef(false);
   const previousSessionRef = useRef<Session | null>(null);
+  const toast = useToast();
+  const offlineToastShownRef = useRef(false);
 
   // Check if user has appropriate AAL level
   const checkAALLevel = async (): Promise<boolean> => {
@@ -46,6 +53,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    // Set up network status monitoring
+    const unsubscribeNetwork = networkManager.onStatusChange((status) => {
+      console.log('Network status changed in AuthContext:', status);
+      setNetworkStatus(status);
+
+      // Show toast when going offline or coming back online
+      if (!status.isConnected || status.isInternetReachable === false) {
+        if (!offlineToastShownRef.current) {
+          toast.showInfo("You're offline. Changes will sync when reconnected.");
+          offlineToastShownRef.current = true;
+        }
+      } else if (offlineToastShownRef.current) {
+        toast.showSuccess("You're back online!");
+        offlineToastShownRef.current = false;
+      }
+    });
+
+    // Set up session expiry warning callback
+    tokenRefreshManager.setExpiryWarningCallback((minutesRemaining) => {
+      toast.showWarning(
+        `Your session will expire in ${minutesRemaining} minute${minutesRemaining !== 1 ? 's' : ''}. Please save your work.`,
+        10000 // Show for 10 seconds
+      );
+    });
+
+    // Set up token refresh failure callback
+    const unsubscribeRefresh = tokenRefreshManager.onRefreshResult((success, error) => {
+      if (!success) {
+        console.error('Token refresh failed after all retries:', error?.message);
+        toast.showError(
+          'Your session has expired. Please sign in again.',
+          8000
+        );
+        // Sign out the user
+        signOut().catch(console.error);
+      }
+    });
+
     // Get initial session and check AAL
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session) {
@@ -53,6 +98,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(session);
         setUser(shouldAuthenticate ? session.user : null);
         previousSessionRef.current = session;
+
+        // Start monitoring session expiry
+        if (shouldAuthenticate) {
+          tokenRefreshManager.startMonitoring(session);
+        }
       } else {
         setSession(null);
         setUser(null);
@@ -79,6 +129,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         processingAuthChange.current = true;
         console.log('Processing auth event:', event, 'Session:', !!session);
+
+        // Note: Token refresh failures are handled automatically by Supabase's autoRefreshToken
+        // If refresh fails, the session will become null and user will be signed out
+        // Network-related failures are handled by networkManager's retry logic in operations
 
         if (session) {
           let shouldAuthenticate = false;
@@ -119,11 +173,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (event === 'MFA_CHALLENGE_VERIFIED') {
             console.log('MFA verified - updating user state:', newUser?.id);
             setUser(newUser);
+            // Start monitoring session
+            if (shouldAuthenticate) {
+              tokenRefreshManager.startMonitoring(session);
+            }
           }
           // Only update user if it's different for other events
           else if (previousSessionRef.current?.user?.id !== newUser?.id) {
             console.log('User changed - updating user state:', newUser?.id);
             setUser(newUser);
+            // Start monitoring session for new user
+            if (shouldAuthenticate && event === 'SIGNED_IN') {
+              tokenRefreshManager.startMonitoring(session);
+            }
           } else {
             console.log('Same user - skipping user state update');
           }
@@ -134,12 +196,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Update refresh timestamp when token is refreshed
           if (event === 'TOKEN_REFRESHED') {
             setSessionRefreshedAt(Date.now());
+            tokenRefreshManager.resetWarningState();
+            // Update session monitoring with new expiry time
+            tokenRefreshManager.startMonitoring(session);
           }
         } else {
           setSession(null);
           setUser(null);
           previousSessionRef.current = null;
           setSessionRefreshedAt(null);
+          // Stop monitoring when signed out
+          tokenRefreshManager.stopMonitoring();
         }
         setLoading(false);
       } catch (error) {
@@ -157,8 +224,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
+    return () => {
+      subscription.unsubscribe();
+      unsubscribeNetwork();
+      unsubscribeRefresh();
+      tokenRefreshManager.stopMonitoring();
+    };
+  }, [toast]);
 
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({
@@ -182,6 +254,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
+    // Stop monitoring session
+    tokenRefreshManager.stopMonitoring();
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
   };
@@ -201,7 +275,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, sessionRefreshedAt, signIn, signUp, signOut, resetPassword, updatePassword }}>
+    <AuthContext.Provider value={{ user, session, loading, sessionRefreshedAt, networkStatus, signIn, signUp, signOut, resetPassword, updatePassword }}>
       {children}
     </AuthContext.Provider>
   );
