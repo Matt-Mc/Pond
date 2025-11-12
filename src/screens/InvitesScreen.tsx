@@ -122,11 +122,7 @@ export default function InvitesScreen({ onBack, onNavigateToUserProfile }: Invit
           <View className="flex-row justify-around">
             <View className="items-center">
               <Text className="text-2xl font-bold text-teal-400">{stats.successful_signups}</Text>
-              <Text className="text-slate-400 text-xs mt-1">Successful</Text>
-            </View>
-            <View className="items-center">
-              <Text className="text-2xl font-bold text-yellow-400">{stats.pending_invites}</Text>
-              <Text className="text-slate-400 text-xs mt-1">Pending</Text>
+              <Text className="text-slate-400 text-xs mt-1">Successful Referrals</Text>
             </View>
             <View className="items-center">
               <Text className="text-2xl font-bold text-white">
@@ -335,16 +331,9 @@ function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps)
                   {referral.invitee_profile?.display_name || 'User'}
                 </Text>
                 <Text className="text-slate-400 text-sm">
-                  {referral.signup_completed_at
-                    ? `Joined ${new Date(referral.signup_completed_at).toLocaleDateString()}`
-                    : 'Invite pending'}
+                  Joined {new Date(referral.signup_completed_at!).toLocaleDateString()}
                 </Text>
               </View>
-              {referral.signup_completed_at && (
-                <View className="bg-green-900/30 rounded-full px-3 py-1">
-                  <Text className="text-green-400 text-xs font-semibold">Joined</Text>
-                </View>
-              )}
             </View>
           </TouchableOpacity>
         ))

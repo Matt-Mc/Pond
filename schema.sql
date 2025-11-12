@@ -114,7 +114,11 @@ CREATE TABLE public.user_referrals (
   CONSTRAINT user_referrals_invitee_id_fkey FOREIGN KEY (invitee_id)
     REFERENCES auth.users(id) ON DELETE CASCADE,
   CONSTRAINT user_referrals_invite_code_id_fkey FOREIGN KEY (invite_code_id)
-    REFERENCES public.invite_codes(id) ON DELETE CASCADE
+    REFERENCES public.invite_codes(id) ON DELETE CASCADE,
+  CONSTRAINT user_referrals_inviter_profile_fkey FOREIGN KEY (inviter_id)
+    REFERENCES public.profiles(id) ON DELETE CASCADE,
+  CONSTRAINT user_referrals_invitee_profile_fkey FOREIGN KEY (invitee_id)
+    REFERENCES public.profiles(id) ON DELETE CASCADE
 );
 
 -- ============================================================================
