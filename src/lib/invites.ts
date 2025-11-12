@@ -32,9 +32,7 @@ export interface UserReferralWithProfile extends UserReferral {
 }
 
 export interface InviteStats {
-  total_invites_sent: number;
   successful_signups: number;
-  pending_invites: number;
   invite_rank: number;
 }
 
@@ -197,12 +195,13 @@ export async function getUserReferrals(userId: string): Promise<UserReferralWith
       .from('user_referrals')
       .select(`
         *,
-        profiles!user_referrals_invitee_id_fkey (
+        profiles!invitee_id (
           display_name,
           avatar_url
         )
       `)
       .eq('inviter_id', userId)
+      .not('signup_completed_at', 'is', null)
       .order('invited_at', { ascending: false });
 
     if (error) {
@@ -244,17 +243,13 @@ export async function getUserInviteStats(userId: string): Promise<InviteStats> {
     const stats = data?.[0];
 
     return {
-      total_invites_sent: stats?.total_invites_sent || 0,
       successful_signups: stats?.successful_signups || 0,
-      pending_invites: stats?.pending_invites || 0,
       invite_rank: stats?.invite_rank || 0,
     };
   } catch (error) {
     console.error('Error in getUserInviteStats:', error);
     return {
-      total_invites_sent: 0,
       successful_signups: 0,
-      pending_invites: 0,
       invite_rank: 0,
     };
   }
@@ -275,7 +270,7 @@ export async function getTopInviters(limit: number = 10): Promise<TopInviter[]> 
       .from('user_referrals')
       .select(`
         inviter_id,
-        profiles!user_referrals_inviter_id_fkey (
+        profiles!inviter_id (
           display_name,
           avatar_url
         )
