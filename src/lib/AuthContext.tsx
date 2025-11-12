@@ -100,14 +100,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    // Set up session expiry warning callback
-    tokenRefreshManager.setExpiryWarningCallback((minutesRemaining) => {
-      toast.showWarning(
-        `Your session will expire in ${minutesRemaining} minute${minutesRemaining !== 1 ? 's' : ''}. Please save your work.`,
-        10000 // Show for 10 seconds
-      );
-    });
-
     // Set up token refresh failure callback
     const unsubscribeRefresh = tokenRefreshManager.onRefreshResult((success, error) => {
       if (!success) {
@@ -303,7 +295,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Update refresh timestamp when token is refreshed
           if (event === 'TOKEN_REFRESHED') {
             setSessionRefreshedAt(Date.now());
-            tokenRefreshManager.resetWarningState();
             // Update session monitoring with new expiry time
             tokenRefreshManager.startMonitoring(session);
           }
