@@ -12,12 +12,8 @@ export type TokenRefreshCallback = (success: boolean, error?: Error) => void;
 
 class TokenRefreshManager {
   private sessionExpiryCheckInterval: NodeJS.Timeout | null = null;
-  private sessionExpiryWarningShown: boolean = false;
   private refreshCallbacks: TokenRefreshCallback[] = [];
   private isRefreshing: boolean = false;
-
-  // Session expiry warning threshold (5 minutes)
-  private readonly EXPIRY_WARNING_THRESHOLD_MS = 5 * 60 * 1000;
 
   /**
    * Start monitoring session expiry
@@ -49,7 +45,6 @@ class TokenRefreshManager {
       clearInterval(this.sessionExpiryCheckInterval);
       this.sessionExpiryCheckInterval = null;
     }
-    this.sessionExpiryWarningShown = false;
   }
 
   /**
@@ -67,17 +62,6 @@ class TokenRefreshManager {
     // Log session status
     const minutesRemaining = Math.floor(timeUntilExpiry / 1000 / 60);
     console.log(`Session expires in ${minutesRemaining} minutes (at ${expiresAt.toLocaleString()})`);
-
-    // Show warning if session expires in less than 5 minutes
-    if (
-      timeUntilExpiry <= this.EXPIRY_WARNING_THRESHOLD_MS &&
-      timeUntilExpiry > 0 &&
-      !this.sessionExpiryWarningShown
-    ) {
-      console.log('Session expiring soon - triggering warning');
-      this.notifyExpiryWarning(minutesRemaining);
-      this.sessionExpiryWarningShown = true;
-    }
 
     // If session has expired, stop monitoring
     if (timeUntilExpiry <= 0) {
@@ -188,63 +172,13 @@ class TokenRefreshManager {
   }
 
   /**
-   * Notify about session expiry warning
-   * This should be handled by AuthContext to show toast
-   */
-  private notifyExpiryWarning(minutesRemaining: number) {
-    // This is a placeholder - actual notification will be handled by AuthContext
-    console.log(`⚠️ Session expiry warning: ${minutesRemaining} minutes remaining`);
-  }
-
-  /**
-   * Get expiry warning callback (to be set by AuthContext)
-   */
-  private expiryWarningCallback: ((minutesRemaining: number) => void) | null = null;
-
-  setExpiryWarningCallback(callback: (minutesRemaining: number) => void) {
-    this.expiryWarningCallback = callback;
-  }
-
-  private notifyExpiryWarningCallback(minutesRemaining: number) {
-    if (this.expiryWarningCallback) {
-      this.expiryWarningCallback(minutesRemaining);
-    }
-  }
-
-  // Override the notifyExpiryWarning to use callback
-  private notifyExpiryWarningInternal(minutesRemaining: number) {
-    console.log(`⚠️ Session expiry warning: ${minutesRemaining} minutes remaining`);
-    this.notifyExpiryWarningCallback(minutesRemaining);
-  }
-
-  /**
-   * Reset warning state (useful when session is refreshed)
-   */
-  resetWarningState() {
-    this.sessionExpiryWarningShown = false;
-  }
-
-  /**
    * Cleanup resources
    */
   destroy() {
     this.stopMonitoring();
     this.refreshCallbacks = [];
-    this.expiryWarningCallback = null;
   }
 }
 
 // Singleton instance
 export const tokenRefreshManager = new TokenRefreshManager();
-
-// Fix the notifyExpiryWarning method to use the internal one
-Object.defineProperty(TokenRefreshManager.prototype, 'notifyExpiryWarning', {
-  value: function(minutesRemaining: number) {
-    console.log(`⚠️ Session expiry warning: ${minutesRemaining} minutes remaining`);
-    if (this.expiryWarningCallback) {
-      this.expiryWarningCallback(minutesRemaining);
-    }
-  },
-  writable: true,
-  configurable: true,
-});
