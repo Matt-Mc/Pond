@@ -62,7 +62,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const [timeRange, setTimeRange] = useState<TimeRange>('week');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
 
-  const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange, retryCount: number = 0) => {
+  const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange) => {
     try {
       // Check if we're online before attempting to fetch
       if (!networkManager.isOnline()) {
@@ -215,13 +215,8 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
       await fetchReactions(finalPosts.map(p => p.id), user.id);
     } catch (error: any) {
       console.error('Error fetching posts:', error);
-
-      // Retry up to 2 times for auth errors (token refresh can take 2-5 seconds)
-      if (error.message?.includes('Not authenticated') && retryCount < 2) {
-        console.log(`Retrying fetchPosts after auth error (attempt ${retryCount + 1}/2)...`);
-        await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 seconds for token refresh
-        return fetchPosts(forceRefresh, targetTimeRange, retryCount + 1);
-      }
+      // If not authenticated, AuthContext will handle sign out automatically
+      // Don't show error for auth issues - user will see login screen
     } finally {
       setLoading(false);
     }
