@@ -147,8 +147,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.log('AuthContext - Session found, checking AAL');
 
           try {
-            // Use 5-second timeout for initial session check (cold start)
-            const shouldAuthenticate = await checkAALLevel(5000);
+            // Use 10-second timeout for initial session check (cold start can be slow)
+            const shouldAuthenticate = await checkAALLevel(10000);
             setSession(session);
             setUser(shouldAuthenticate ? session.user : null);
             previousSessionRef.current = session;
@@ -158,17 +158,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               tokenRefreshManager.startMonitoring(session);
             }
           } catch (aalError: any) {
-            // AAL check failed - sign out and show error
             console.error('AAL check failed during initialization:', aalError.message);
-            toast.showError(aalError.message || 'Unable to verify authentication. Please sign in again.');
 
-            // Clear session state
-            setSession(null);
-            setUser(null);
-            previousSessionRef.current = null;
-
-            // Sign out to clean up server-side session
-            supabase.auth.signOut().catch(console.error);
+            // On timeout during init, proceed with session but log warning
+            // This prevents users from being kicked out due to slow initial checks
+            if (isSessionTimeoutError(aalError)) {
+              console.warn('AAL check timed out during initialization - allowing session to proceed');
+              setSession(session);
+              setUser(session.user); // Allow user through despite timeout
+              previousSessionRef.current = session;
+              // Still start monitoring in case we need to refresh later
+              tokenRefreshManager.startMonitoring(session);
+            } else {
+              // For actual auth errors (not timeouts), sign out
+              toast.showError(aalError.message || 'Unable to verify authentication. Please sign in again.');
+              setSession(null);
+              setUser(null);
+              previousSessionRef.current = null;
+              supabase.auth.signOut().catch(console.error);
+            }
           }
         } else {
           console.log('AuthContext - No session found');

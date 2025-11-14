@@ -3,7 +3,6 @@ import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SvgXml } from 'react-native-svg';
-import { showAlert } from '../lib/alerts';
 import { withTimeout } from '../lib/sessionTimeout';
 import { validateInviteCode, recordReferral } from '../lib/invites';
 
@@ -89,7 +88,6 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   const [mfaChallengeId, setMfaChallengeId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [isVerifying2FA, setIsVerifying2FA] = useState(false);
-  const [checkingSession, setCheckingSession] = useState(true);
 
   // Invite code states
   const [inviteCodeInput, setInviteCodeInput] = useState('');
@@ -97,54 +95,6 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   const [inviteCodeError, setInviteCodeError] = useState('');
 
   const { user, signIn, signUp, resetPassword } = useAuth();
-
-  // Check for existing session on mount and refresh if found
-  useEffect(() => {
-    let safetyTimeout: NodeJS.Timeout;
-
-    const checkExistingSession = async () => {
-      try {
-        console.log('SignInScreen - Checking for existing session');
-
-        // Wrap session check with 2-second timeout
-        const { data: { session }, error } = await withTimeout(
-          supabase.auth.getSession(),
-          2000,
-          'Session check timed out in SignInScreen'
-        );
-
-        if (error) {
-          console.error('Session check error:', error);
-          setCheckingSession(false);
-          return;
-        }
-
-        if (session) {
-          console.log('SignInScreen - Active session found, user should be redirected by App.tsx');
-          // Set a safety timeout in case App.tsx doesn't redirect
-          safetyTimeout = setTimeout(() => {
-            console.log('SignInScreen - Safety timeout: showing login form');
-            setCheckingSession(false);
-          }, 3000); // 3 second safety timeout
-        } else {
-          console.log('SignInScreen - No active session found, showing login form');
-          setCheckingSession(false);
-        }
-      } catch (error) {
-        console.error('Error checking session:', error);
-        setCheckingSession(false);
-      }
-    };
-
-    checkExistingSession();
-
-    // Cleanup safety timeout on unmount
-    return () => {
-      if (safetyTimeout) {
-        clearTimeout(safetyTimeout);
-      }
-    };
-  }, []);
 
   // Clear 2FA screen when user is authenticated
   useEffect(() => {
@@ -416,18 +366,6 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
       switchMode('forgot');
     }
   };
-
-  // Show loading state while checking for existing session
-  if (checkingSession) {
-    return (
-      <View className="flex-1 bg-slate-900 items-center justify-center">
-        <ActivityIndicator size="large" color="#14b8a6" />
-        <Text className="text-slate-400 text-center text-base mt-4">
-          Checking session...
-        </Text>
-      </View>
-    );
-  }
 
   return (
     <KeyboardAvoidingView
