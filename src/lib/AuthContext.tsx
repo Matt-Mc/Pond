@@ -223,17 +223,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // This prevents unnecessary re-renders when getSession() is called
           if (event === 'SIGNED_IN' && previousSessionRef.current?.user?.id === session.user.id) {
             console.log('Skipping SIGNED_IN event for already signed-in user');
+
+            // CRITICAL FIX: Restore user state if it's null
+            if (!user) {
+              console.log('User state was null - restoring user state from session');
+              setUser(session.user);
+            }
+
             setLoading(false);
             return;
           }
 
           // For token refresh, check if user actually changed
           if (event === 'TOKEN_REFRESHED' && previousSessionRef.current?.user?.id === session.user.id) {
-            console.log('Token refreshed for same user - updating session only');
+            console.log('Token refreshed for same user - updating session');
             // Same user, just update session and timestamp
             setSession(session);
             setSessionRefreshedAt(Date.now());
             previousSessionRef.current = session;
+
+            // CRITICAL FIX: If user state is null, populate it even for same user
+            if (!user) {
+              console.log('User state was null - restoring user state from session');
+              setUser(session.user);
+            }
+
             setLoading(false);
             return; // Don't update user state
           }
@@ -286,8 +300,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
           }
           // Only update user if it's different for other events
-          else if (previousSessionRef.current?.user?.id !== newUser?.id) {
-            console.log('User changed - updating user state:', newUser?.id);
+          else if (previousSessionRef.current?.user?.id !== newUser?.id || !user) {
+            console.log('User changed or state was null - updating user state:', newUser?.id);
             setUser(newUser);
             // Start monitoring session for new user
             if (shouldAuthenticate && event === 'SIGNED_IN') {
