@@ -15,6 +15,9 @@ import PostReactions from '../components/PostReactions';
 import PostContent from '../components/PostContent';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { getFriendsCount } from '../lib/friendships';
+import PostingHistoryChart from '../components/PostingHistoryChart';
+import { getContributionData } from '../lib/postingHistory';
+import { ContributionDay } from '../types/database';
 
 interface ProfileScreenProps {
   onBack: () => void;
@@ -40,6 +43,8 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   const [showEmail, setShowEmail] = useState(true);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const MAX_IMAGES = 5;
+  const [contributionData, setContributionData] = useState<ContributionDay[]>([]);
+  const [showPosts, setShowPosts] = useState(true);
   const MAX_FRIENDS = 100;
 
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
@@ -150,6 +155,17 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     }
   }, [user?.id]);
 
+  const fetchContributionData = useCallback(async () => {
+    if (!user?.id) return;
+
+    try {
+      const data = await getContributionData(user.id);
+      setContributionData(data);
+    } catch (error) {
+      console.error("Error fetching contribution data:", error);
+    }
+  }, [user?.id]);
+
   useEffect(() => {
     const loadData = async () => {
       try {
@@ -188,6 +204,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
               fetchFriendsCount(),
               fetchPendingRequestsCount(),
               loadProfileData(),
+              fetchContributionData(),
             ]);
           } else {
             console.log('Connection check failed - skipping data fetch');
@@ -536,6 +553,9 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
               Manage Invite Codes
             </Text>
           </TouchableOpacity>
+
+          {/* Posting History Chart */}
+          <PostingHistoryChart data={contributionData} />
 
           {/* Recent Posts */}
           <Text className="text-xl font-bold text-slate-100 mb-6">Recent Posts</Text>

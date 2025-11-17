@@ -368,3 +368,83 @@ COMMENT ON COLUMN user_referrals.signup_completed_at IS 'Timestamp when invitee 
 -- Example: Insert a system admin (update with actual user ID after first user signs up)
 -- INSERT INTO admin_users (user_id, email)
 -- VALUES ('your-user-uuid-here', 'admin@example.com');
+
+-- ============================================================================
+-- POSTING HISTORY TABLE
+-- ============================================================================
+
+-- Table to track daily posting activity for contribution chart
+CREATE TABLE public.posting_history (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  post_date date NOT NULL,
+  post_count integer DEFAULT 1,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT posting_history_pkey PRIMARY KEY (id),
+  CONSTRAINT posting_history_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE,
+  CONSTRAINT posting_history_unique_user_date UNIQUE (user_id, post_date)
+);
+
+-- Index for efficient querying of posting history by user and date range
+CREATE INDEX idx_posting_history_user_id ON posting_history(user_id);
+CREATE INDEX idx_posting_history_post_date ON posting_history(post_date DESC);
+CREATE INDEX idx_posting_history_user_date ON posting_history(user_id, post_date DESC);
+
+-- Enable RLS
+ALTER TABLE posting_history ENABLE ROW LEVEL SECURITY;
+
+-- RLS Policies - users can only view their own posting history
+CREATE POLICY "Users can view their own posting history"
+    ON posting_history FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+-- Allow system to insert/update (via trigger)
+CREATE POLICY "System can insert posting history"
+    ON posting_history FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "System can update posting history"
+    ON posting_history FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+-- Trigger to update updated_at
+CREATE TRIGGER update_posting_history_updated_at
+    BEFORE UPDATE ON posting_history
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
+-- ============================================================================
+-- POSTING HISTORY FUNCTION AND TRIGGER
+-- ============================================================================
+
+-- Function to track posting activity when a post is created
+CREATE OR REPLACE FUNCTION track_posting_activity()
+RETURNS TRIGGER AS $$
+BEGIN
+    -- Insert or update posting history for today
+    INSERT INTO public.posting_history (user_id, post_date, post_count)
+    VALUES (NEW.user_id, CURRENT_DATE, 1)
+    ON CONFLICT (user_id, post_date)
+    DO UPDATE SET 
+        post_count = posting_history.post_count + 1,
+        updated_at = NOW();
+    
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Trigger to automatically track posting activity
+CREATE TRIGGER track_post_creation
+    AFTER INSERT ON posts
+    FOR EACH ROW
+    EXECUTE FUNCTION track_posting_activity();
+
+-- Comment on table
+COMMENT ON TABLE posting_history IS 'Tracks daily posting activity for binary contribution charts (posted vs not posted)';
+COMMENT ON COLUMN posting_history.post_date IS 'The date (UTC) when the user posted';
+COMMENT ON COLUMN posting_history.post_count IS 'Number of posts made on this date (displayed as binary: 0 or 1+ in UI)';
+
