@@ -15,6 +15,9 @@ import PostReactions from '../components/PostReactions';
 import PostContent from '../components/PostContent';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { getFriendsCount } from '../lib/friendships';
+import PostingHistoryChart from '../components/PostingHistoryChart';
+import { getContributionData } from '../lib/postingHistory';
+import { ContributionDay } from '../types/database';
 
 interface ProfileScreenProps {
   onBack: () => void;
@@ -39,6 +42,9 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   const [bio, setBio] = useState<string | null>(null);
   const [showEmail, setShowEmail] = useState(true);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
+  const [contributionData, setContributionData] = useState<ContributionDay[]>([]);
+  const [showPosts, setShowPosts] = useState(true);
+  const [showActivity, setShowActivity] = useState(true);
   const MAX_IMAGES = 5;
   const MAX_FRIENDS = 100;
 
@@ -150,6 +156,17 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     }
   }, [user?.id]);
 
+  const fetchContributionData = useCallback(async () => {
+    if (!user?.id) return;
+
+    try {
+      const data = await getContributionData(user.id);
+      setContributionData(data);
+    } catch (error) {
+      console.error("Error fetching contribution data:", error);
+    }
+  }, [user?.id]);
+
   useEffect(() => {
     const loadData = async () => {
       try {
@@ -158,6 +175,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
           fetchFriendsCount(),
           fetchPendingRequestsCount(),
           loadProfileData(),
+          fetchContributionData(),
         ]);
       } catch (error: any) {
         console.error('Error loading profile screen data:', error);
@@ -188,6 +206,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
               fetchFriendsCount(),
               fetchPendingRequestsCount(),
               loadProfileData(),
+              fetchContributionData(),
             ]);
           } else {
             console.log('Connection check failed - skipping data fetch');
@@ -198,7 +217,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
       document.addEventListener('visibilitychange', handleVisibilityChange);
       return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
     }
-  }, [user?.id, fetchUserPosts, fetchFriendsCount, fetchPendingRequestsCount, loadProfileData]);
+  }, [user?.id, fetchUserPosts, fetchFriendsCount, fetchPendingRequestsCount, loadProfileData, fetchContributionData]);
 
   const handleDeletePost = async (postId: string, imageUrls?: string | string[]) => {
     const confirmed = await showConfirm(
@@ -449,277 +468,314 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
 
       <ScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
-          {/* Profile Header */}
-          <View className="items-center mb-8">
-            <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xl" className="mb-4" />
-            <Text className="text-2xl font-bold text-slate-100 mb-2">{displayName}</Text>
-            {showEmail && <Text className="text-slate-400 text-base mb-1">{email}</Text>}
-            <Text className="text-slate-500 text-sm mb-3">Joined {joinedDate}</Text>
+          
+          {/* PROFILE HERO CARD */}
+          <View className="bg-slate-800 border border-slate-700 rounded-lg p-6 mb-4">
+            <View className="items-center mb-4">
+              <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xl" className="mb-3" />
+              <Text className="text-2xl font-bold text-slate-100 mb-1">{displayName}</Text>
+              {showEmail && <Text className="text-slate-400 text-sm mb-1">{email}</Text>}
+              <Text className="text-slate-500 text-xs">Joined {joinedDate}</Text>
+            </View>
 
             {/* Bio */}
             {bio ? (
-              <Text className="text-slate-300 text-center text-base max-w-md px-4 mb-4">
+              <Text className="text-slate-300 text-center text-sm max-w-md mx-auto mb-4 leading-5">
                 {bio}
               </Text>
             ) : (
-              <Text className="text-slate-500 text-center text-sm italic mb-4">
+              <Text className="text-slate-500 text-center text-xs italic mb-4">
                 No bio yet
               </Text>
             )}
 
+            {/* Quick Stats - Inline */}
+            <View className="flex-row justify-center items-center mb-4 py-3 border-t border-b border-slate-700">
+              <View className="items-center mx-6">
+                <Text className="text-xl font-bold text-teal-400">{posts.length}</Text>
+                <Text className="text-slate-400 text-xs">Posts</Text>
+              </View>
+              <Pressable onPress={onNavigateToFriends} className="mx-6">
+                {({ pressed, hovered }) => (
+                  <View className="items-center">
+                    <Text className="text-xl font-bold text-teal-400">
+                      {friendsCount}
+                      <Text className="text-slate-500 text-sm">/{MAX_FRIENDS}</Text>
+                    </Text>
+                    <Text
+                      className="text-xs"
+                      style={{
+                        color: pressed || hovered ? '#5eead4' : '#94a3b8',
+                        textDecorationLine: pressed || hovered ? 'underline' : 'none',
+                      }}
+                    >
+                      Friends
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            </View>
+
             {/* Account Settings Button */}
             <TouchableOpacity
               onPress={onNavigateToSettings}
-              className="border border-teal-600 px-4 py-2"
+              className="bg-teal-600 py-2.5 px-4 rounded items-center"
             >
-              <Text className="text-teal-400 text-sm">Account Settings</Text>
+              <Text className="text-white text-sm font-semibold">Account Settings</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Stats */}
-          <View className="flex-row justify-center items-baseline mb-8 pb-8 border-b border-slate-700">
-            <View className="items-center mx-8">
-              <Text className="text-2xl font-bold text-teal-400">{posts.length}</Text>
-              <Text className="text-slate-400 text-sm">Posts</Text>
-            </View>
-            <Pressable onPress={onNavigateToFriends} className="mx-8">
-              {({ pressed, hovered }) => (
-                <View className="items-center" style={{ transform: [{ scale: pressed || hovered ? 1.1 : 1 }] }}>
-                  <Text className="text-2xl font-bold text-teal-400">
-                    {friendsCount}<Text className="text-slate-500">/{MAX_FRIENDS}</Text>
-                  </Text>
-                  <Text
-                    className="text-sm"
-                    style={{
-                      color: pressed || hovered ? '#5eead4' : '#94a3b8',
-                      textDecorationLine: pressed || hovered ? 'underline' : 'none',
-                    }}
-                  >
-                    Friends
-                  </Text>
-                  {friendsCount < MAX_FRIENDS && (
-                    <Text className="text-slate-500 text-xs mt-1">
-                      {MAX_FRIENDS - friendsCount} slots left
-                    </Text>
-                  )}
-                  {friendsCount >= MAX_FRIENDS && (
-                    <Text className="text-yellow-500 text-xs mt-1">
-                      Friend limit reached
-                    </Text>
-                  )}
+          {/* TWO-COLUMN LAYOUT: Activity Card + Action Cards */}
+          <View className="flex-row gap-4 mb-4">
+            {/* ACTIVITY CARD - Collapsible (Left Half) */}
+            <View className="flex-1 bg-slate-800 border border-slate-700 rounded-lg overflow-hidden">
+              <TouchableOpacity
+                onPress={() => setShowActivity(!showActivity)}
+                className="flex-row items-center justify-between p-4 border-b border-slate-700"
+              >
+                <Text className="text-slate-100 text-base font-semibold">Activity History</Text>
+                <Text className="text-teal-400 text-lg">{showActivity ? '▼' : '▶'}</Text>
+              </TouchableOpacity>
+              
+              {showActivity && (
+                <View className="p-4">
+                  <PostingHistoryChart data={contributionData} />
                 </View>
               )}
-            </Pressable>
-          </View>
-
-          {/* Friend Requests Button */}
-          {pendingRequestsCount > 0 && (
-            <TouchableOpacity
-              onPress={onNavigateToFriendRequests}
-              className="bg-teal-600 border border-teal-600 px-4 py-3 mb-6 flex-row items-center justify-between"
-            >
-              <Text className="text-white text-base font-semibold">
-                View Friend Requests
-              </Text>
-              <View className="bg-white rounded-full w-6 h-6 items-center justify-center">
-                <Text className="text-teal-600 text-xs font-bold">{pendingRequestsCount}</Text>
-              </View>
-            </TouchableOpacity>
-          )}
-
-          {/* Invite Management Button */}
-          <TouchableOpacity
-            onPress={onNavigateToInvites}
-            className="border border-teal-600 px-4 py-3 mb-6"
-          >
-            <Text className="text-teal-400 text-base font-semibold">
-              Manage Invite Codes
-            </Text>
-          </TouchableOpacity>
-
-          {/* Recent Posts */}
-          <Text className="text-xl font-bold text-slate-100 mb-6">Recent Posts</Text>
-
-          {loading ? (
-            <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
-                Loading posts...
-              </Text>
             </View>
-          ) : posts.length > 0 ? (
-            posts.map((post) => (
-              <View
-                key={post.id}
-                className="mb-8 pb-8 border-b border-slate-700"
-              >
-                {/* Post header */}
-                <View className="flex-row items-center justify-between mb-3">
-                  <View className="flex-row items-center">
-                    <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xs" className="mr-2" />
-                    <View>
-                      <Text className="text-slate-100 font-semibold text-base">{displayName}</Text>
-                      <Text className="text-slate-400 text-sm">{formatTimestamp(post.created_at)}</Text>
-                    </View>
-                  </View>
 
-                  {/* Edit/Delete buttons */}
-                  {editingPostId !== post.id && (
-                    <View className="flex-row gap-2">
-                      <TouchableOpacity
-                        onPress={() => startEditPost(post)}
-                        className="border border-slate-600 px-3 py-1"
-                      >
-                        <Text className="text-slate-200 text-xs">Edit</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => handleDeletePost(post.id, post.image_url)}
-                        className="border border-red-600 px-3 py-1"
-                      >
-                        <Text className="text-red-400 text-xs">Delete</Text>
-                      </TouchableOpacity>
+            {/* ACTION CARDS - Stacked (Right Half) */}
+            <View className="flex-1 gap-4">
+              {/* Friend Requests Card */}
+              <TouchableOpacity
+                onPress={onNavigateToFriendRequests}
+                className="bg-slate-800 border border-slate-700 rounded-lg p-4"
+                style={{ opacity: pendingRequestsCount > 0 ? 1 : 0.7 }}
+              >
+                <View className="flex-row items-center justify-between mb-2">
+                  <Text className="text-slate-200 text-sm font-semibold">Friend Requests</Text>
+                  {pendingRequestsCount > 0 && (
+                    <View className="bg-teal-600 rounded-full w-6 h-6 items-center justify-center">
+                      <Text className="text-white text-xs font-bold">{pendingRequestsCount}</Text>
                     </View>
                   )}
                 </View>
+                <Text className="text-slate-500 text-xs">
+                  {pendingRequestsCount > 0 
+                    ? `${pendingRequestsCount} pending ${pendingRequestsCount === 1 ? 'request' : 'requests'}`
+                    : 'No pending requests'}
+                </Text>
+              </TouchableOpacity>
 
-                {/* Post content - editable or display */}
-                {editingPostId === post.id ? (
-                  <View>
-                    <TextInput
-                      className="border border-slate-600 bg-slate-900 px-3 py-2 text-base min-h-[100px] mb-3 text-slate-200"
-                      value={editContent}
-                      onChangeText={setEditContent}
-                      multiline
-                      textAlignVertical="top"
-                      placeholder="Post content..."
-                      placeholderTextColor="#94a3b8"
-                    />
+              {/* Invites Card */}
+              <TouchableOpacity
+                onPress={onNavigateToInvites}
+                className="bg-slate-800 border border-slate-700 rounded-lg p-4"
+              >
+                <Text className="text-slate-200 text-sm font-semibold mb-2">Invite Codes</Text>
+                <Text className="text-slate-500 text-xs">Manage invitations</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
 
-                    {/* Existing images (editable) */}
-                    {editImageUrls.length > 0 && (
-                      <View className="mb-3">
-                        <Text className="text-slate-400 text-sm mb-2">Current Images:</Text>
-                        <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={Platform.OS === 'web'}
-                          className="mb-2"
-                          contentContainerStyle={{ gap: 8 }}
-                          style={Platform.OS === 'web' ? { paddingBottom: 10 } : {}}
-                        >
-                          {editImageUrls.map((url, index) => (
-                            <View
-                              key={`existing-${index}`}
-                              className="relative bg-slate-950 rounded"
-                              style={{ width: 200 }}
-                            >
-                              <LazyImage
-                                source={{ uri: url }}
-                                style={{ width: 200, height: 150, borderRadius: 4 }}
-                                resizeMode="contain"
-                              />
-                              <TouchableOpacity
-                                onPress={() => removeExistingImage(index)}
-                                className="absolute top-2 right-2 bg-red-600 w-6 h-6 items-center justify-center rounded-full"
-                              >
-                                <Text className="text-white text-xs font-bold">✕</Text>
-                              </TouchableOpacity>
-                            </View>
-                          ))}
-                        </ScrollView>
-                      </View>
-                    )}
+          {/* POSTS SECTION - Collapsible */}
+          <View className="bg-slate-800 border border-slate-700 rounded-lg overflow-hidden">
+            <TouchableOpacity
+              onPress={() => setShowPosts(!showPosts)}
+              className="flex-row items-center justify-between p-4 border-b border-slate-700"
+            >
+              <View className="flex-row items-center">
+                <Text className="text-slate-100 text-base font-semibold mr-2">Recent Posts</Text>
+                <Text className="text-slate-500 text-sm">({posts.length})</Text>
+              </View>
+              <Text className="text-teal-400 text-lg">{showPosts ? '▼' : '▶'}</Text>
+            </TouchableOpacity>
 
-                    {/* New images (pending upload) */}
-                    {newImageUris.length > 0 && (
-                      <View className="mb-3">
-                        <Text className="text-slate-400 text-sm mb-2">New Images to Upload:</Text>
-                        <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={Platform.OS === 'web'}
-                          className="mb-2"
-                          contentContainerStyle={{ gap: 8 }}
-                          style={Platform.OS === 'web' ? { paddingBottom: 10 } : {}}
-                        >
-                          {newImageUris.map((uri, index) => (
-                            <View
-                              key={`new-${index}`}
-                              className="relative bg-slate-950 rounded"
-                              style={{ width: 200 }}
-                            >
-                              <LazyImage
-                                source={{ uri }}
-                                style={{ width: 200, height: 150, borderRadius: 4 }}
-                                resizeMode="contain"
-                              />
-                              <TouchableOpacity
-                                onPress={() => removeNewImage(index)}
-                                className="absolute top-2 right-2 bg-red-600 w-6 h-6 items-center justify-center rounded-full"
-                              >
-                                <Text className="text-white text-xs font-bold">✕</Text>
-                              </TouchableOpacity>
-                            </View>
-                          ))}
-                        </ScrollView>
-                      </View>
-                    )}
-
-                    {/* Add images button */}
-                    <TouchableOpacity
-                      onPress={pickImageForEdit}
-                      className="border border-slate-600 px-3 py-2 mb-3"
-                      disabled={editImageUrls.length + newImageUris.length >= MAX_IMAGES}
+            {showPosts && (
+              <View className="p-4">
+                {loading ? (
+                  <View className="py-8">
+                    <Text className="text-slate-400 text-center text-sm">
+                      Loading posts...
+                    </Text>
+                  </View>
+                ) : posts.length > 0 ? (
+                  posts.map((post, index) => (
+                    <View
+                      key={post.id}
+                      className={`pb-6 ${index < posts.length - 1 ? 'mb-6 border-b border-slate-700' : ''}`}
                     >
-                      <Text className={`text-sm ${
-                        editImageUrls.length + newImageUris.length >= MAX_IMAGES
-                          ? 'text-slate-500'
-                          : 'text-slate-200'
-                      }`}>
-                        📷 Add Images ({editImageUrls.length + newImageUris.length}/{MAX_IMAGES})
-                      </Text>
-                    </TouchableOpacity>
+                      {/* Post header */}
+                      <View className="flex-row items-center justify-between mb-3">
+                        <View className="flex-row items-center">
+                          <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xs" className="mr-2" />
+                          <View>
+                            <Text className="text-slate-100 font-semibold text-sm">{displayName}</Text>
+                            <Text className="text-slate-400 text-xs">{formatTimestamp(post.created_at)}</Text>
+                          </View>
+                        </View>
 
-                    {/* Save/Cancel buttons */}
-                    <View className="flex-row gap-2 mb-3">
-                      <TouchableOpacity
-                        onPress={cancelEdit}
-                        className="border border-slate-600 px-3 py-2"
-                      >
-                        <Text className="text-slate-200 text-sm">Cancel</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => handleSaveEdit(post.id)}
-                        className="bg-teal-600 border border-teal-600 px-3 py-2"
-                      >
-                        <Text className="text-white text-sm font-semibold">Save</Text>
-                      </TouchableOpacity>
+                        {/* Edit/Delete buttons */}
+                        {editingPostId !== post.id && (
+                          <View className="flex-row gap-2">
+                            <TouchableOpacity
+                              onPress={() => startEditPost(post)}
+                              className="border border-slate-600 px-2 py-1 rounded"
+                            >
+                              <Text className="text-slate-200 text-xs">Edit</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => handleDeletePost(post.id, post.image_url)}
+                              className="border border-red-600 px-2 py-1 rounded"
+                            >
+                              <Text className="text-red-400 text-xs">Delete</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+                      </View>
+
+                      {/* Post content - editable or display */}
+                      {editingPostId === post.id ? (
+                        <View>
+                          <TextInput
+                            className="border border-slate-600 bg-slate-900 px-3 py-2 text-sm min-h-[100px] mb-3 text-slate-200 rounded"
+                            value={editContent}
+                            onChangeText={setEditContent}
+                            multiline
+                            textAlignVertical="top"
+                            placeholder="Post content..."
+                            placeholderTextColor="#94a3b8"
+                          />
+
+                          {/* Existing images (editable) */}
+                          {editImageUrls.length > 0 && (
+                            <View className="mb-3">
+                              <Text className="text-slate-400 text-xs mb-2">Current Images:</Text>
+                              <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={Platform.OS === 'web'}
+                                className="mb-2"
+                                contentContainerStyle={{ gap: 8 }}
+                                style={Platform.OS === 'web' ? { paddingBottom: 10 } : {}}
+                              >
+                                {editImageUrls.map((url, index) => (
+                                  <View
+                                    key={`existing-${index}`}
+                                    className="relative bg-slate-950 rounded"
+                                    style={{ width: 200 }}
+                                  >
+                                    <LazyImage
+                                      source={{ uri: url }}
+                                      style={{ width: 200, height: 150, borderRadius: 4 }}
+                                      resizeMode="contain"
+                                    />
+                                    <TouchableOpacity
+                                      onPress={() => removeExistingImage(index)}
+                                      className="absolute top-2 right-2 bg-red-600 w-6 h-6 items-center justify-center rounded-full"
+                                    >
+                                      <Text className="text-white text-xs font-bold">✕</Text>
+                                    </TouchableOpacity>
+                                  </View>
+                                ))}
+                              </ScrollView>
+                            </View>
+                          )}
+
+                          {/* New images (pending upload) */}
+                          {newImageUris.length > 0 && (
+                            <View className="mb-3">
+                              <Text className="text-slate-400 text-xs mb-2">New Images to Upload:</Text>
+                              <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={Platform.OS === 'web'}
+                                className="mb-2"
+                                contentContainerStyle={{ gap: 8 }}
+                                style={Platform.OS === 'web' ? { paddingBottom: 10 } : {}}
+                              >
+                                {newImageUris.map((uri, index) => (
+                                  <View
+                                    key={`new-${index}`}
+                                    className="relative bg-slate-950 rounded"
+                                    style={{ width: 200 }}
+                                  >
+                                    <LazyImage
+                                      source={{ uri }}
+                                      style={{ width: 200, height: 150, borderRadius: 4 }}
+                                      resizeMode="contain"
+                                    />
+                                    <TouchableOpacity
+                                      onPress={() => removeNewImage(index)}
+                                      className="absolute top-2 right-2 bg-red-600 w-6 h-6 items-center justify-center rounded-full"
+                                    >
+                                      <Text className="text-white text-xs font-bold">✕</Text>
+                                    </TouchableOpacity>
+                                  </View>
+                                ))}
+                              </ScrollView>
+                            </View>
+                          )}
+
+                          {/* Add images button */}
+                          <TouchableOpacity
+                            onPress={pickImageForEdit}
+                            className="border border-slate-600 px-3 py-2 mb-3 rounded"
+                            disabled={editImageUrls.length + newImageUris.length >= MAX_IMAGES}
+                          >
+                            <Text className={`text-xs ${
+                              editImageUrls.length + newImageUris.length >= MAX_IMAGES
+                                ? 'text-slate-500'
+                                : 'text-slate-200'
+                            }`}>
+                              📷 Add Images ({editImageUrls.length + newImageUris.length}/{MAX_IMAGES})
+                            </Text>
+                          </TouchableOpacity>
+
+                          {/* Save/Cancel buttons */}
+                          <View className="flex-row gap-2 mb-3">
+                            <TouchableOpacity
+                              onPress={cancelEdit}
+                              className="flex-1 border border-slate-600 px-3 py-2 rounded"
+                            >
+                              <Text className="text-slate-200 text-sm text-center">Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => handleSaveEdit(post.id)}
+                              className="flex-1 bg-teal-600 px-3 py-2 rounded"
+                            >
+                              <Text className="text-white text-sm font-semibold text-center">Save</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      ) : (
+                        <View className="mb-3">
+                          <PostContent content={post.content} />
+                        </View>
+                      )}
+
+                      {/* Post images - only show when not editing */}
+                      {!editingPostId && post.image_url && <ImageGallery imageUrls={post.image_url} />}
+
+                      {/* Post reactions - only show when not editing */}
+                      {editingPostId !== post.id && (
+                        <PostReactions
+                          postId={post.id}
+                          reactions={postReactions[post.id] || []}
+                          onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
+                          onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
+                        />
+                      )}
                     </View>
-                  </View>
+                  ))
                 ) : (
-                  <View className="mb-3">
-                    <PostContent content={post.content} />
+                  <View className="py-8">
+                    <Text className="text-slate-400 text-center text-sm">
+                      No posts yet. Share your first thought!
+                    </Text>
                   </View>
-                )}
-
-                {/* Post images - only show when not editing */}
-                {!editingPostId && post.image_url && <ImageGallery imageUrls={post.image_url} />}
-
-                {/* Post reactions - only show when not editing */}
-                {editingPostId !== post.id && (
-                  <PostReactions
-                    postId={post.id}
-                    reactions={postReactions[post.id] || []}
-                    onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
-                    onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
-                  />
                 )}
               </View>
-            ))
-          ) : (
-            <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
-                No posts yet. Share your first thought!
-              </Text>
-            </View>
-          )}
+            )}
+          </View>
         </View>
       </ScrollView>
     </Container>

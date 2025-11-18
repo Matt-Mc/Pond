@@ -55,3 +55,18 @@ export interface Friendship {
   created_at: string;
   updated_at: string;
 }
+
+export interface PostingHistory {
+  id: string;
+  user_id: string;
+  post_date: string; // Date string in format YYYY-MM-DD
+  post_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContributionDay {
+  date: string; // YYYY-MM-DD format
+  count: number;
+  level: 0 | 1; // Binary: 0 = no posts, 1 = posted
+}
