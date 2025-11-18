@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, TextInput } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, TextInput, useWindowDimensions } from 'react-native';
 import Avatar from '../components/Avatar';
 import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -30,6 +30,7 @@ interface ProfileScreenProps {
 export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigateToFriendRequests, onNavigateToFriends, onNavigateToInvites }: ProfileScreenProps) {
   const { user } = useAuth();
   const toast = useToast();
+  const { width } = useWindowDimensions();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -47,6 +48,9 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
   const [showActivity, setShowActivity] = useState(true);
   const MAX_IMAGES = 5;
   const MAX_FRIENDS = 100;
+
+  // Detect if user is on mobile (width < 768px, typical mobile breakpoint)
+  const isMobile = width < 768;
 
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
   const email = user?.email || '';
@@ -525,9 +529,9 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
             </TouchableOpacity>
           </View>
 
-          {/* TWO-COLUMN LAYOUT: Activity Card + Action Cards */}
-          <View className="flex-row gap-4 mb-4">
-            {/* ACTIVITY CARD - Collapsible (Left Half) */}
+          {/* RESPONSIVE LAYOUT: Activity Card + Action Cards */}
+          <View className={isMobile ? "gap-4 mb-4" : "flex-row gap-4 mb-4"}>
+            {/* ACTIVITY CARD - Collapsible */}
             <View className="flex-1 bg-slate-800 border border-slate-700 rounded-lg overflow-hidden">
               <TouchableOpacity
                 onPress={() => setShowActivity(!showActivity)}
@@ -536,7 +540,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                 <Text className="text-slate-100 text-base font-semibold">Activity History</Text>
                 <Text className="text-teal-400 text-lg">{showActivity ? '▼' : '▶'}</Text>
               </TouchableOpacity>
-              
+
               {showActivity && (
                 <View className="p-4">
                   <PostingHistoryChart data={contributionData} />
@@ -544,7 +548,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
               )}
             </View>
 
-            {/* ACTION CARDS - Stacked (Right Half) */}
+            {/* ACTION CARDS - Stacked */}
             <View className="flex-1 gap-4">
               {/* Friend Requests Card */}
               <TouchableOpacity
@@ -561,7 +565,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                   )}
                 </View>
                 <Text className="text-slate-500 text-xs">
-                  {pendingRequestsCount > 0 
+                  {pendingRequestsCount > 0
                     ? `${pendingRequestsCount} pending ${pendingRequestsCount === 1 ? 'request' : 'requests'}`
                     : 'No pending requests'}
                 </Text>
