@@ -1,213 +1,414 @@
-import React, { useState } from 'react';
-import { View, Text, Platform, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useMemo } from 'react';
+import { View, Text, TouchableOpacity, Platform } from 'react-native';
 import { ContributionDay } from '../types/database';
+import * as Clipboard from 'expo-clipboard';
+import { useToast } from '../lib/ToastContext';
 
 interface PostingHistoryChartProps {
   data: ContributionDay[];
 }
 
+interface CalendarDay {
+  date: Date;
+  inCurrentMonth: boolean;
+  count: number;
+  level: 0 | 1;
+}
+
 export default function PostingHistoryChart({ data }: PostingHistoryChartProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  
-  // Show 5 weeks (roughly 30 days) by default, 52 weeks when expanded
-  const weeksToShow = isExpanded ? 52 : 5;
-  // Generate the last N weeks of dates
-  const generateWeeksData = (): ContributionDay[][] => {
-    const weeks: ContributionDay[][] = [];
-    const today = new Date();
-    
-    // Start from the most recent Sunday
-    const startDate = new Date(today);
-    startDate.setDate(today.getDate() - today.getDay());
-    
-    // Go back N weeks
-    for (let weekIndex = weeksToShow - 1; weekIndex >= 0; weekIndex--) {
-      const week: ContributionDay[] = [];
-      
-      for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
-        const date = new Date(startDate);
-        date.setDate(startDate.getDate() - (weekIndex * 7) + dayIndex);
-        
-        // Don't show future dates
-        if (date > today) {
-          week.push({
-            date: '',
-            count: 0,
-            level: 0,
-          });
-          continue;
-        }
-        
-        const dateString = date.toISOString().split('T')[0];
-        
-        // Find matching data
-        const dayData = data.find(d => d.date === dateString);
-        
-        week.push(dayData || {
-          date: dateString,
-          count: 0,
-          level: 0,
-        });
-      }
-      
-      weeks.push(week);
+  const toast = useToast();
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [showMonthlyStats, setShowMonthlyStats] = useState(false);
+
+  // Helper: Generate calendar grid for a specific month
+  const generateMonthGrid = (year: number, month: number): CalendarDay[][] => {
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startingDayOfWeek = firstDay.getDay(); // 0 = Sunday
+    const daysInMonth = lastDay.getDate();
+
+    // Calculate days from previous month to show
+    const prevMonthLastDay = new Date(year, month, 0);
+    const daysFromPrevMonth = startingDayOfWeek;
+
+    // Calculate total cells needed (always show 6 weeks for consistency)
+    const totalCells = 42; // 6 weeks × 7 days
+    const daysFromNextMonth = totalCells - daysInMonth - daysFromPrevMonth;
+
+    const weeks: CalendarDay[][] = [];
+    let currentWeek: CalendarDay[] = [];
+    let dayCounter = 0;
+
+    // Add days from previous month
+    for (let i = daysFromPrevMonth - 1; i >= 0; i--) {
+      const date = new Date(year, month - 1, prevMonthLastDay.getDate() - i);
+      currentWeek.push(createCalendarDay(date, false));
+      dayCounter++;
     }
-    
+
+    // Add days from current month
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = new Date(year, month, day);
+      currentWeek.push(createCalendarDay(date, true));
+      dayCounter++;
+
+      if (dayCounter % 7 === 0) {
+        weeks.push(currentWeek);
+        currentWeek = [];
+      }
+    }
+
+    // Add days from next month
+    for (let day = 1; day <= daysFromNextMonth; day++) {
+      const date = new Date(year, month + 1, day);
+      currentWeek.push(createCalendarDay(date, false));
+      dayCounter++;
+
+      if (dayCounter % 7 === 0) {
+        weeks.push(currentWeek);
+        currentWeek = [];
+      }
+    }
+
     return weeks;
   };
 
-  const weeks = generateWeeksData();
-  
-  // Calculate stats
-  const totalPosts = data.reduce((sum, day) => sum + day.count, 0);
-  const daysWithPosts = data.filter(day => day.count > 0).length;
-  const currentStreak = calculateCurrentStreak(data);
-  const longestStreak = calculateLongestStreak(data);
+  // Helper: Create a CalendarDay object with data
+  const createCalendarDay = (date: Date, inCurrentMonth: boolean): CalendarDay => {
+    const dateString = date.toISOString().split('T')[0];
+    const dayData = data.find(d => d.date === dateString);
 
-  // Binary color mapping
+    return {
+      date,
+      inCurrentMonth,
+      count: dayData?.count || 0,
+      level: dayData?.level || 0,
+    };
+  };
+
+  // Helper: Check if a date is today
+  const isToday = (date: Date): boolean => {
+    const today = new Date();
+    return (
+      date.getDate() === today.getDate() &&
+      date.getMonth() === today.getMonth() &&
+      date.getFullYear() === today.getFullYear()
+    );
+  };
+
+  // Helper: Check if a date is in the future
+  const isFuture = (date: Date): boolean => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const compareDate = new Date(date);
+    compareDate.setHours(0, 0, 0, 0);
+    return compareDate > today;
+  };
+
+  // Helper: Check if currently viewing current month
+  const isCurrentMonth = (date: Date): boolean => {
+    const today = new Date();
+    return (
+      date.getMonth() === today.getMonth() &&
+      date.getFullYear() === today.getFullYear()
+    );
+  };
+
+  // Navigation functions
+  const goToPreviousMonth = () => {
+    setCurrentMonth(prev => {
+      const newDate = new Date(prev);
+      newDate.setMonth(prev.getMonth() - 1);
+      return newDate;
+    });
+  };
+
+  const goToNextMonth = () => {
+    setCurrentMonth(prev => {
+      const newDate = new Date(prev);
+      newDate.setMonth(prev.getMonth() + 1);
+      return newDate;
+    });
+  };
+
+  const goToToday = () => {
+    setCurrentMonth(new Date());
+  };
+
+  // Color mapping
   const getColorForLevel = (level: number): string => {
     if (level === 0) return '#1e293b'; // slate-800 (no posts)
     return '#14b8a6'; // teal-500 (posted)
   };
 
+  const getCellColor = (day: CalendarDay): string => {
+    if (!day.inCurrentMonth) return '#0f172a'; // slate-900 for days outside month
+    if (isFuture(day.date)) return '#0f172a'; // slate-900 for future dates
+    return getColorForLevel(day.level);
+  };
+
+  // Generate calendar grid for current month
+  const monthGrid = useMemo(
+    () => generateMonthGrid(currentMonth.getFullYear(), currentMonth.getMonth()),
+    [currentMonth, data]
+  );
+
+  // Calculate stats based on view mode
+  const stats = useMemo(() => {
+    let relevantData = data;
+
+    if (showMonthlyStats) {
+      // Filter data for current month only
+      const year = currentMonth.getFullYear();
+      const month = currentMonth.getMonth();
+      relevantData = data.filter(d => {
+        const date = new Date(d.date);
+        return date.getFullYear() === year && date.getMonth() === month;
+      });
+    }
+
+    const totalPosts = relevantData.reduce((sum, day) => sum + day.count, 0);
+    const daysWithPosts = relevantData.filter(day => day.count > 0).length;
+    const currentStreak = calculateCurrentStreak(data); // Always use all data for streaks
+    const longestStreak = calculateLongestStreak(data);
+
+    return { totalPosts, daysWithPosts, currentStreak, longestStreak };
+  }, [data, showMonthlyStats, currentMonth]);
+
   const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  // Larger cells and spacing for month view, compact for year view
-  const cellSize = isExpanded ? 12 : 20;
-  const cellGap = isExpanded ? 3 : 4;
+
+  // Generate humble brag message based on streak
+  const getStreakMessage = (streak: number): string => {
+    if (streak >= 30) return "🔥 You're on fire! 30+ day streak!";
+    if (streak >= 14) return "💪 Two weeks strong!";
+    if (streak >= 7) return "⭐ A full week of posting!";
+    if (streak >= 3) return "🌟 Keep it going!";
+    return "";
+  };
+
+  // Generate emoji calendar for current month
+  const generateEmojiCalendar = (): string => {
+    const monthName = currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const streak = stats.currentStreak;
+    const streakMsg = getStreakMessage(streak);
+    
+    let calendar = `📅 ${monthName}\n`;
+    if (streakMsg) {
+      calendar += `${streakMsg}\n`;
+    }
+    calendar += `\n`;
+    
+    // Day headers
+    calendar += 'Su Mo Tu We Th Fr Sa\n';
+    
+    // Calendar grid
+    monthGrid.forEach((week) => {
+      week.forEach((day) => {
+        if (!day.inCurrentMonth) {
+          calendar += '   '; // Empty for days outside month
+        } else if (day.level > 0) {
+          calendar += '✅ '; // Posted
+        } else {
+          calendar += '⬜ '; // No post
+        }
+      });
+      calendar += '\n';
+    });
+    
+    calendar += `\n📊 Stats: ${stats.totalPosts} posts | ${stats.daysWithPosts} active days`;
+    if (streak > 0) {
+      calendar += ` | ${streak} day streak 🔥`;
+    }
+    calendar += '\n\nShared from Pond 🐸';
+    
+    return calendar;
+  };
+
+  // Handle export to clipboard
+  const handleExport = async () => {
+    try {
+      const emojiCalendar = generateEmojiCalendar();
+      
+      if (Platform.OS === 'web') {
+        // Web clipboard API
+        await navigator.clipboard.writeText(emojiCalendar);
+      } else {
+        // Native clipboard
+        await Clipboard.setStringAsync(emojiCalendar);
+      }
+      
+      toast.showSuccess('Calendar copied to clipboard! 📋');
+    } catch (err) {
+      console.error('Failed to copy:', err);
+      toast.showError('Failed to copy calendar');
+    }
+  };
 
   return (
-    <View className="bg-slate-800 p-4 rounded border border-slate-700 mb-6">
-      <Text className="text-slate-100 text-lg font-semibold mb-4">
-        Posting History {data.length > 0 && `(${data.length} days tracked)`}
-      </Text>
-      
-      {/* Stats */}
-      <View className="flex-row flex-wrap gap-4 mb-4">
+    <View>
+      {/* Stats Toggle */}
+      <View className="flex-row items-center justify-between mb-2">
+        <Text className="text-slate-400 text-xs">
+          {showMonthlyStats ? 'This Month Stats' : 'All Time Stats'}
+        </Text>
+        <TouchableOpacity onPress={() => setShowMonthlyStats(!showMonthlyStats)}>
+          <Text className="text-teal-400 text-xs underline">Toggle</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Stats Display */}
+      <View className="flex-row flex-wrap gap-4 mb-4 pb-4 border-b border-slate-700">
         <View>
           <Text className="text-slate-400 text-xs">Total Posts</Text>
-          <Text className="text-teal-400 text-xl font-bold">{totalPosts}</Text>
+          <Text className="text-teal-400 text-xl font-bold">{stats.totalPosts}</Text>
         </View>
         <View>
           <Text className="text-slate-400 text-xs">Active Days</Text>
-          <Text className="text-teal-400 text-xl font-bold">{daysWithPosts}</Text>
+          <Text className="text-teal-400 text-xl font-bold">{stats.daysWithPosts}</Text>
         </View>
         <View>
           <Text className="text-slate-400 text-xs">Current Streak</Text>
-          <Text className="text-teal-400 text-xl font-bold">{currentStreak} {currentStreak === 1 ? 'day' : 'days'}</Text>
+          <Text className="text-teal-400 text-xl font-bold">
+            {stats.currentStreak} {stats.currentStreak === 1 ? 'day' : 'days'}
+          </Text>
         </View>
         <View>
           <Text className="text-slate-400 text-xs">Longest Streak</Text>
-          <Text className="text-teal-400 text-xl font-bold">{longestStreak} {longestStreak === 1 ? 'day' : 'days'}</Text>
+          <Text className="text-teal-400 text-xl font-bold">
+            {stats.longestStreak} {stats.longestStreak === 1 ? 'day' : 'days'}
+          </Text>
         </View>
       </View>
 
-      {/* Expand/Collapse Button */}
-      <TouchableOpacity
-        onPress={() => setIsExpanded(!isExpanded)}
-        className="border border-teal-600 px-3 py-2 mb-4 self-start"
-      >
-        <Text className="text-teal-400 text-sm">
-          {isExpanded ? '← Show Last Month' : 'Show Full Year →'}
-        </Text>
-      </TouchableOpacity>
+      {/* Header with Month Navigation */}
+      <View className="flex-row items-center justify-between mb-3">
+        <TouchableOpacity onPress={goToPreviousMonth} className="p-2">
+          <Text className="text-teal-400 text-2xl font-bold">←</Text>
+        </TouchableOpacity>
 
-      {/* Chart */}
-      <ScrollView 
-        horizontal 
-        showsHorizontalScrollIndicator={Platform.OS === 'web'}
-        style={Platform.OS === 'web' ? { paddingBottom: 10 } : {}}
-      >
-        <View>
-          {/* Month labels */}
-          <View className="flex-row mb-2" style={{ marginLeft: 20 }}>
-            {getMonthLabels(weeks).map((month, index) => (
-              <Text
-                key={`month-${index}`}
-                className="text-slate-400 text-xs"
+        <View className="items-center">
+          <Text className="text-slate-100 text-lg font-semibold">
+            {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+          </Text>
+          {!isCurrentMonth(currentMonth) && (
+            <TouchableOpacity onPress={goToToday} className="mt-1">
+              <Text className="text-teal-400 text-xs">Jump to Today</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <TouchableOpacity 
+          onPress={goToNextMonth} 
+          className="p-2"
+          disabled={isCurrentMonth(currentMonth)}
+        >
+          <Text 
+            className="text-2xl font-bold"
+            style={{ color: isCurrentMonth(currentMonth) ? '#475569' : '#14b8a6' }}
+          >
+            →
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Calendar Grid - Centered */}
+      <View className="mb-3 items-center">
+        <View style={{ width: (36 * 7) + (2 * 6) }}>
+          {/* Day of Week Headers */}
+          <View className="flex-row mb-1" style={{ gap: 2 }}>
+            {dayLabels.map((day) => (
+              <View
+                key={day}
                 style={{
-                  position: 'absolute',
-                  left: month.offset * (cellSize + cellGap),
-                  width: month.width * (cellSize + cellGap),
+                  width: 36,
+                  alignItems: 'center',
                 }}
               >
-                {month.label}
-              </Text>
+                <Text className="text-slate-400 text-xs font-semibold">{day}</Text>
+              </View>
             ))}
           </View>
 
-          <View className="flex-row" style={{ marginTop: 16 }}>
-            {/* Day labels */}
-            <View className="mr-2">
-              {dayLabels.map((day, index) => {
-                // Show all labels in month view, only Mon/Wed/Fri in year view
-                const showLabel = isExpanded ? index % 2 === 1 : true;
-                return showLabel ? (
-                  <Text
-                    key={`day-${index}`}
-                    className="text-slate-400 text-xs"
+          {/* Calendar Weeks */}
+          {monthGrid.map((week, weekIndex) => (
+            <View key={weekIndex} className="flex-row" style={{ marginBottom: 2, gap: 2 }}>
+              {week.map((day, dayIndex) => {
+                const cellColor = getCellColor(day);
+                const today = isToday(day.date);
+                const opacity = day.inCurrentMonth ? 1 : 0.3;
+
+                return (
+                  <View
+                    key={dayIndex}
                     style={{
-                      height: cellSize,
-                      marginBottom: cellGap,
-                      lineHeight: cellSize,
+                      width: 36,
+                      height: 36,
+                      borderRadius: 4,
+                      backgroundColor: cellColor,
+                      borderWidth: today ? 2 : 0,
+                      borderColor: today ? '#14b8a6' : 'transparent',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      opacity: opacity,
                     }}
                   >
-                    {day}
-                  </Text>
-                ) : (
-                  <View key={`day-${index}`} style={{ height: cellSize, marginBottom: cellGap }} />
+                    <Text
+                      className="text-xs"
+                      style={{
+                        color: day.level > 0 && day.inCurrentMonth ? '#ffffff' : '#94a3b8',
+                        fontWeight: today ? 'bold' : 'normal',
+                      }}
+                    >
+                      {day.date.getDate()}
+                    </Text>
+                  </View>
                 );
               })}
             </View>
-
-            {/* Contribution grid */}
-            <View className="flex-row">
-              {weeks.map((week, weekIndex) => (
-                <View key={`week-${weekIndex}`} className="mr-1">
-                  {week.map((day, dayIndex) => (
-                    <View
-                      key={`day-${weekIndex}-${dayIndex}`}
-                      style={{
-                        width: cellSize,
-                        height: cellSize,
-                        backgroundColor: day.date ? getColorForLevel(day.level) : 'transparent',
-                        marginBottom: cellGap,
-                        borderRadius: isExpanded ? 2 : 3,
-                      }}
-                      className={day.date ? 'border border-slate-900' : ''}
-                    />
-                  ))}
-                </View>
-              ))}
-            </View>
-          </View>
-
-          {/* Legend - Binary (2 boxes) */}
-          <View className="flex-row items-center mt-4">
-            <Text className="text-slate-400 text-xs mr-2">No posts</Text>
-            <View
-              style={{
-                width: cellSize,
-                height: cellSize,
-                backgroundColor: getColorForLevel(0),
-                marginRight: cellGap * 2,
-                borderRadius: 2,
-              }}
-              className="border border-slate-900"
-            />
-            <View
-              style={{
-                width: cellSize,
-                height: cellSize,
-                backgroundColor: getColorForLevel(1),
-                marginRight: cellGap,
-                borderRadius: 2,
-              }}
-              className="border border-slate-900"
-            />
-            <Text className="text-slate-400 text-xs ml-1">Posted</Text>
-          </View>
+          ))}
         </View>
-      </ScrollView>
+      </View>
+
+      {/* Legend */}
+      <View className="flex-row items-center justify-center pt-3 pb-3 border-t border-slate-700">
+        <View className="flex-row items-center mr-4">
+          <View
+            style={{
+              width: 16,
+              height: 16,
+              backgroundColor: getColorForLevel(0),
+              borderRadius: 2,
+            }}
+          />
+          <Text className="text-slate-400 text-xs ml-2">No posts</Text>
+        </View>
+        <View className="flex-row items-center">
+          <View
+            style={{
+              width: 16,
+              height: 16,
+              backgroundColor: getColorForLevel(1),
+              borderRadius: 2,
+            }}
+          />
+          <Text className="text-slate-400 text-xs ml-2">Posted</Text>
+        </View>
+      </View>
+
+      {/* Export Button */}
+      <View className="border-t border-slate-700 pt-3">
+        <TouchableOpacity
+          onPress={handleExport}
+          className="bg-teal-600 py-2 px-4 rounded items-center"
+        >
+          <Text className="text-white text-sm font-semibold">📤 Share Calendar</Text>
+        </TouchableOpacity>
+        {stats.currentStreak >= 3 && (
+          <Text className="text-teal-400 text-xs text-center mt-2">
+            {getStreakMessage(stats.currentStreak)}
+          </Text>
+        )}
+      </View>
     </View>
   );
 }
@@ -215,35 +416,35 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
 // Helper function to calculate current streak
 function calculateCurrentStreak(data: ContributionDay[]): number {
   if (data.length === 0) return 0;
-  
+
   // Sort by date descending
   const sortedData = [...data].sort((a, b) => b.date.localeCompare(a.date));
-  
+
   const today = new Date().toISOString().split('T')[0];
   let currentDate = new Date(today);
   let streak = 0;
-  
+
   // Check if user posted today or yesterday (to allow for ongoing streaks)
   const hasPostedToday = sortedData.some(d => d.date === today && d.count > 0);
   const yesterday = new Date(currentDate);
   yesterday.setDate(yesterday.getDate() - 1);
   const yesterdayStr = yesterday.toISOString().split('T')[0];
   const hasPostedYesterday = sortedData.some(d => d.date === yesterdayStr && d.count > 0);
-  
+
   if (!hasPostedToday && !hasPostedYesterday) {
     return 0;
   }
-  
+
   // Start from today or yesterday
   if (!hasPostedToday) {
     currentDate = yesterday;
   }
-  
+
   // Count consecutive days
   while (true) {
     const dateStr = currentDate.toISOString().split('T')[0];
     const dayData = sortedData.find(d => d.date === dateStr);
-    
+
     if (dayData && dayData.count > 0) {
       streak++;
       currentDate.setDate(currentDate.getDate() - 1);
@@ -251,33 +452,33 @@ function calculateCurrentStreak(data: ContributionDay[]): number {
       break;
     }
   }
-  
+
   return streak;
 }
 
 // Helper function to calculate longest streak
 function calculateLongestStreak(data: ContributionDay[]): number {
   if (data.length === 0) return 0;
-  
+
   // Get all dates with posts
   const datesWithPosts = data
     .filter(d => d.count > 0)
     .map(d => new Date(d.date))
     .sort((a, b) => a.getTime() - b.getTime());
-  
+
   if (datesWithPosts.length === 0) return 0;
-  
+
   let longestStreak = 1;
   let currentStreak = 1;
-  
+
   for (let i = 1; i < datesWithPosts.length; i++) {
     const prevDate = datesWithPosts[i - 1];
     const currDate = datesWithPosts[i];
-    
+
     // Calculate difference in days
     const diffTime = currDate.getTime() - prevDate.getTime();
     const diffDays = diffTime / (1000 * 60 * 60 * 24);
-    
+
     if (diffDays === 1) {
       currentStreak++;
       longestStreak = Math.max(longestStreak, currentStreak);
@@ -285,45 +486,6 @@ function calculateLongestStreak(data: ContributionDay[]): number {
       currentStreak = 1;
     }
   }
-  
-  return longestStreak;
-}
 
-// Helper function to generate month labels
-function getMonthLabels(weeks: ContributionDay[][]): Array<{ label: string; offset: number; width: number }> {
-  const months: Array<{ label: string; offset: number; width: number }> = [];
-  let currentMonth = '';
-  let monthStartWeek = 0;
-  
-  weeks.forEach((week, weekIndex) => {
-    // Get the first day of the week that has a date
-    const firstDay = week.find(day => day.date);
-    if (!firstDay || !firstDay.date) return;
-    
-    const date = new Date(firstDay.date);
-    const monthName = date.toLocaleDateString('en-US', { month: 'short' });
-    
-    if (monthName !== currentMonth) {
-      if (currentMonth && weekIndex > monthStartWeek) {
-        months.push({
-          label: currentMonth,
-          offset: monthStartWeek,
-          width: weekIndex - monthStartWeek,
-        });
-      }
-      currentMonth = monthName;
-      monthStartWeek = weekIndex;
-    }
-  });
-  
-  // Add the last month
-  if (currentMonth) {
-    months.push({
-      label: currentMonth,
-      offset: monthStartWeek,
-      width: weeks.length - monthStartWeek,
-    });
-  }
-  
-  return months;
+  return longestStreak;
 }
