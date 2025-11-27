@@ -81,27 +81,27 @@ export default function SearchResultsScreen({ searchQuery, onBack, onNavigateToU
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
-    <Container className="flex-1 bg-slate-900">
+    <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
-      <View className="bg-slate-800 border-b border-slate-700 py-3 px-4">
+      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
-          <Text className="text-teal-400 text-lg mr-2">←</Text>
-          <Text className="text-teal-400 text-base">Back to Feed</Text>
+          <Text className="text-pond-accent text-lg mr-2">←</Text>
+          <Text className="text-pond-accent text-base">Back to Feed</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
-          <Text className="text-2xl font-bold text-slate-100 mb-2">
+          <Text className="text-2xl font-serif font-bold text-pond-text mb-2">
             Search Results
           </Text>
-          <Text className="text-slate-400 text-base mb-6">
+          <Text className="text-pond-subtext text-base mb-6">
             Searching for "{searchQuery}"
           </Text>
 
           {loading ? (
             <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
+              <Text className="text-pond-subtext text-center text-base">
                 Searching...
               </Text>
             </View>
@@ -113,29 +113,29 @@ export default function SearchResultsScreen({ searchQuery, onBack, onNavigateToU
                 <Pressable
                   key={result.id}
                   onPress={() => handleUserPress(result.id)}
-                  className="mb-4 pb-4 border-b border-slate-700"
+                  className="mb-4 p-4 bg-pond-surface border border-pond-sand/50 rounded-3xl shadow-sm"
                 >
-                  {({ pressed, hovered }) => (
+                  {({ pressed, hovered }: any) => (
                     <View className="flex-row items-center">
                       <Avatar
                         avatarUrl={result.avatar_url}
                         displayName={displayName}
                         size="md"
                         className="mr-3"
-                        style={{ transform: [{ scale: pressed || hovered ? 1.1 : 1 }] }}
+                        style={{ transform: [{ scale: pressed || hovered ? 1.05 : 1 }] }}
                       />
                       <View className="flex-1">
                         <Text
-                          className="font-semibold text-base"
+                          className="font-serif font-semibold text-base"
                           style={{
-                            color: pressed || hovered ? '#5eead4' : '#f1f5f9',
+                            color: pressed || hovered ? '#3A6B58' : '#2C3E50',
                             textDecorationLine: pressed || hovered ? 'underline' : 'none',
                           }}
                         >
                           {displayName}
                         </Text>
                         {result.bio && (
-                          <Text className="text-slate-400 text-sm" numberOfLines={2}>
+                          <Text className="text-pond-subtext text-sm" numberOfLines={2}>
                             {result.bio}
                           </Text>
                         )}
@@ -147,7 +147,7 @@ export default function SearchResultsScreen({ searchQuery, onBack, onNavigateToU
             })
           ) : (
             <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
+              <Text className="text-pond-subtext text-center text-base">
                 No users found matching "{searchQuery}"
               </Text>
             </View>

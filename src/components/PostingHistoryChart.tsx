@@ -137,13 +137,13 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
 
   // Color mapping
   const getColorForLevel = (level: number): string => {
-    if (level === 0) return '#1e293b'; // slate-800 (no posts)
-    return '#14b8a6'; // teal-500 (posted)
+    if (level === 0) return '#E8E6E1'; // pond-sand (no posts)
+    return '#3A6B58'; // pond-accent (posted)
   };
 
   const getCellColor = (day: CalendarDay): string => {
-    if (!day.inCurrentMonth) return '#0f172a'; // slate-900 for days outside month
-    if (isFuture(day.date)) return '#0f172a'; // slate-900 for future dates
+    if (!day.inCurrentMonth) return 'transparent'; // transparent for days outside month
+    if (isFuture(day.date)) return 'transparent'; // transparent for future dates
     return getColorForLevel(day.level);
   };
 
@@ -191,36 +191,45 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
     const monthName = currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
     const streak = stats.currentStreak;
     const streakMsg = getStreakMessage(streak);
-    
+
     let calendar = `📅 ${monthName}\n`;
     if (streakMsg) {
       calendar += `${streakMsg}\n`;
     }
     calendar += `\n`;
-    
-    // Day headers
+
+    // Day headers - using wider spacing to accommodate emoji width
     calendar += 'Su Mo Tu We Th Fr Sa\n';
-    
+
     // Calendar grid
+    let dayCount = 0;
     monthGrid.forEach((week) => {
-      week.forEach((day) => {
+      week.forEach((day, dayIndex) => {
+        const isSaturday = dayIndex === 6;
+
         if (!day.inCurrentMonth) {
-          calendar += '   '; // Empty for days outside month
+          // Empty space for days outside month
+          // Use 3 spaces for Sun-Fri to match "Mo " width, 2 for Saturday to match "Sa"
+          calendar += isSaturday ? '  ' : '   ';
         } else if (day.level > 0) {
-          calendar += '✅ '; // Posted
+          // Posted - emoji is typically double-width, so emoji alone = ~2 chars
+          // Add 1 space after for Sun-Fri (total ~3 chars), none for Sat
+          calendar += isSaturday ? '✅' : '✅ ';
         } else {
-          calendar += '⬜ '; // No post
+          // No post - same spacing as posted
+          calendar += isSaturday ? '⬜' : '⬜ ';
         }
+        dayCount++;
       });
       calendar += '\n';
     });
-    
+
     calendar += `\n📊 Stats: ${stats.totalPosts} posts | ${stats.daysWithPosts} active days`;
     if (streak > 0) {
       calendar += ` | ${streak} day streak 🔥`;
     }
     calendar += '\n\nShared from Pond 🐸';
-    
+
     return calendar;
   };
 
@@ -228,7 +237,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
   const handleExport = async () => {
     try {
       const emojiCalendar = generateEmojiCalendar();
-      
+
       if (Platform.OS === 'web') {
         // Web clipboard API
         await navigator.clipboard.writeText(emojiCalendar);
@@ -236,7 +245,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
         // Native clipboard
         await Clipboard.setStringAsync(emojiCalendar);
       }
-      
+
       toast.showSuccess('Calendar copied to clipboard! 📋');
     } catch (err) {
       console.error('Failed to copy:', err);
@@ -248,33 +257,33 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
     <View>
       {/* Stats Toggle */}
       <View className="flex-row items-center justify-between mb-2">
-        <Text className="text-slate-400 text-xs">
+        <Text className="text-pond-subtext text-xs">
           {showMonthlyStats ? 'This Month Stats' : 'All Time Stats'}
         </Text>
         <TouchableOpacity onPress={() => setShowMonthlyStats(!showMonthlyStats)}>
-          <Text className="text-teal-400 text-xs underline">Toggle</Text>
+          <Text className="text-pond-accent text-xs underline">Toggle</Text>
         </TouchableOpacity>
       </View>
 
       {/* Stats Display */}
-      <View className="flex-row flex-wrap gap-4 mb-4 pb-4 border-b border-slate-700">
+      <View className="flex-row flex-wrap gap-4 mb-4 pb-4 border-b border-pond-sand/30">
         <View>
-          <Text className="text-slate-400 text-xs">Total Posts</Text>
-          <Text className="text-teal-400 text-xl font-bold">{stats.totalPosts}</Text>
+          <Text className="text-pond-subtext text-xs">Total Posts</Text>
+          <Text className="text-pond-accent text-xl font-bold">{stats.totalPosts}</Text>
         </View>
         <View>
-          <Text className="text-slate-400 text-xs">Active Days</Text>
-          <Text className="text-teal-400 text-xl font-bold">{stats.daysWithPosts}</Text>
+          <Text className="text-pond-subtext text-xs">Active Days</Text>
+          <Text className="text-pond-accent text-xl font-bold">{stats.daysWithPosts}</Text>
         </View>
         <View>
-          <Text className="text-slate-400 text-xs">Current Streak</Text>
-          <Text className="text-teal-400 text-xl font-bold">
+          <Text className="text-pond-subtext text-xs">Current Streak</Text>
+          <Text className="text-pond-accent text-xl font-bold">
             {stats.currentStreak} {stats.currentStreak === 1 ? 'day' : 'days'}
           </Text>
         </View>
         <View>
-          <Text className="text-slate-400 text-xs">Longest Streak</Text>
-          <Text className="text-teal-400 text-xl font-bold">
+          <Text className="text-pond-subtext text-xs">Longest Streak</Text>
+          <Text className="text-pond-accent text-xl font-bold">
             {stats.longestStreak} {stats.longestStreak === 1 ? 'day' : 'days'}
           </Text>
         </View>
@@ -283,28 +292,28 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
       {/* Header with Month Navigation */}
       <View className="flex-row items-center justify-between mb-3">
         <TouchableOpacity onPress={goToPreviousMonth} className="p-2">
-          <Text className="text-teal-400 text-2xl font-bold">←</Text>
+          <Text className="text-pond-accent text-2xl font-bold">←</Text>
         </TouchableOpacity>
 
         <View className="items-center">
-          <Text className="text-slate-100 text-lg font-semibold">
+          <Text className="text-pond-text text-lg font-semibold">
             {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </Text>
           {!isCurrentMonth(currentMonth) && (
             <TouchableOpacity onPress={goToToday} className="mt-1">
-              <Text className="text-teal-400 text-xs">Jump to Today</Text>
+              <Text className="text-pond-accent text-xs">Jump to Today</Text>
             </TouchableOpacity>
           )}
         </View>
 
-        <TouchableOpacity 
-          onPress={goToNextMonth} 
+        <TouchableOpacity
+          onPress={goToNextMonth}
           className="p-2"
           disabled={isCurrentMonth(currentMonth)}
         >
-          <Text 
+          <Text
             className="text-2xl font-bold"
-            style={{ color: isCurrentMonth(currentMonth) ? '#475569' : '#14b8a6' }}
+            style={{ color: isCurrentMonth(currentMonth) ? '#8B9D96' : '#3A6B58' }}
           >
             →
           </Text>
@@ -324,7 +333,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
                   alignItems: 'center',
                 }}
               >
-                <Text className="text-slate-400 text-xs font-semibold">{day}</Text>
+                <Text className="text-pond-subtext text-xs font-semibold">{day}</Text>
               </View>
             ))}
           </View>
@@ -335,7 +344,8 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
               {week.map((day, dayIndex) => {
                 const cellColor = getCellColor(day);
                 const today = isToday(day.date);
-                const opacity = day.inCurrentMonth ? 1 : 0.3;
+                // For days not in current month, we want them invisible or very faint
+                const opacity = day.inCurrentMonth ? 1 : 0;
 
                 return (
                   <View
@@ -346,7 +356,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
                       borderRadius: 4,
                       backgroundColor: cellColor,
                       borderWidth: today ? 2 : 0,
-                      borderColor: today ? '#14b8a6' : 'transparent',
+                      borderColor: today ? '#3A6B58' : 'transparent',
                       justifyContent: 'center',
                       alignItems: 'center',
                       opacity: opacity,
@@ -355,8 +365,9 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
                     <Text
                       className="text-xs"
                       style={{
-                        color: day.level > 0 && day.inCurrentMonth ? '#ffffff' : '#94a3b8',
+                        color: day.level > 0 ? '#ffffff' : '#8B9D96',
                         fontWeight: today ? 'bold' : 'normal',
+                        display: day.inCurrentMonth ? 'flex' : 'none'
                       }}
                     >
                       {day.date.getDate()}
@@ -370,7 +381,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
       </View>
 
       {/* Legend */}
-      <View className="flex-row items-center justify-center pt-3 pb-3 border-t border-slate-700">
+      <View className="flex-row items-center justify-center pt-3 pb-3 border-t border-pond-sand/30">
         <View className="flex-row items-center mr-4">
           <View
             style={{
@@ -380,7 +391,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
               borderRadius: 2,
             }}
           />
-          <Text className="text-slate-400 text-xs ml-2">No posts</Text>
+          <Text className="text-pond-subtext text-xs ml-2">No posts</Text>
         </View>
         <View className="flex-row items-center">
           <View
@@ -391,20 +402,20 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
               borderRadius: 2,
             }}
           />
-          <Text className="text-slate-400 text-xs ml-2">Posted</Text>
+          <Text className="text-pond-subtext text-xs ml-2">Posted</Text>
         </View>
       </View>
 
       {/* Export Button */}
-      <View className="border-t border-slate-700 pt-3">
+      <View className="border-t border-pond-sand/30 pt-3">
         <TouchableOpacity
           onPress={handleExport}
-          className="bg-teal-600 py-2 px-4 rounded items-center"
+          className="bg-pond-accent py-2 px-4 rounded items-center"
         >
           <Text className="text-white text-sm font-semibold">📤 Share Calendar</Text>
         </TouchableOpacity>
         {stats.currentStreak >= 3 && (
-          <Text className="text-teal-400 text-xs text-center mt-2">
+          <Text className="text-pond-accent text-xs text-center mt-2">
             {getStreakMessage(stats.currentStreak)}
           </Text>
         )}

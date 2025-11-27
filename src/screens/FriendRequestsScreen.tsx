@@ -173,22 +173,22 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
-    <Container className="flex-1 bg-slate-900">
+    <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
-      <View className="bg-slate-800 border-b border-slate-700 py-3 px-4">
+      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
-          <Text className="text-teal-400 text-lg mr-2">←</Text>
-          <Text className="text-teal-400 text-base">Back to Profile</Text>
+          <Text className="text-pond-accent text-lg mr-2">←</Text>
+          <Text className="text-pond-accent text-base">Back to Profile</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
-          <Text className="text-2xl font-bold text-slate-100 mb-6">Friend Requests</Text>
+          <Text className="text-2xl font-serif font-bold text-pond-text mb-6">Friend Requests</Text>
 
           {loading ? (
             <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
+              <Text className="text-pond-subtext text-center text-base">
                 Loading requests...
               </Text>
             </View>
@@ -199,15 +199,15 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
               return (
                 <View
                   key={request.id}
-                  className="mb-4 pb-4 border-b border-slate-700 flex-row items-center justify-between"
+                  className="mb-4 p-4 bg-pond-surface border border-pond-sand/50 rounded-3xl shadow-sm flex-row items-center justify-between"
                 >
                   <View className="flex-row items-center flex-1">
                     <Avatar avatarUrl={request.profile?.avatar_url} displayName={displayName} size="md" className="mr-3" />
                     <View className="flex-1">
-                      <Text className="text-slate-100 font-semibold text-base">
+                      <Text className="text-pond-text font-serif font-semibold text-base">
                         {displayName}
                       </Text>
-                      <Text className="text-slate-400 text-sm">
+                      <Text className="text-pond-subtext text-sm">
                         {formatTimestamp(request.created_at)}
                       </Text>
                     </View>
@@ -216,13 +216,13 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
                   <View className="flex-row gap-2">
                     <TouchableOpacity
                       onPress={() => handleDeny(request.id)}
-                      className="border border-slate-600 px-3 py-2"
+                      className="border border-pond-sand px-3 py-2 rounded-full"
                     >
-                      <Text className="text-slate-200 text-sm">Deny</Text>
+                      <Text className="text-pond-text text-sm">Deny</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => handleAccept(request.id, request.user_id_1, request.user_id_2)}
-                      className="bg-teal-600 border border-teal-600 px-3 py-2"
+                      className="bg-pond-accent border border-pond-accent px-3 py-2 rounded-full"
                     >
                       <Text className="text-white text-sm font-semibold">Accept</Text>
                     </TouchableOpacity>
@@ -232,7 +232,7 @@ export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenPro
             })
           ) : (
             <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
+              <Text className="text-pond-subtext text-center text-base">
                 No pending friend requests
               </Text>
             </View>

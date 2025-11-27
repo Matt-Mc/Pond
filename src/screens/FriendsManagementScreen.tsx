@@ -277,29 +277,29 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
   };
 
   return (
-    <>
+    <View className="flex-1 bg-pond-page">
       {/* Tab Navigation */}
-      <View className="bg-slate-800 border-b border-slate-700">
+      <View className="bg-pond-surface border-b border-pond-sand/30">
         <View className="flex-row">
           <TouchableOpacity
             onPress={() => setActiveTab('friends')}
-            className={`flex-1 py-3 ${activeTab === 'friends' ? 'border-b-2 border-teal-400' : ''}`}
+            className={`flex-1 py-3 ${activeTab === 'friends' ? 'border-b-2 border-pond-accent' : ''}`}
           >
-            <Text className={`text-center text-base font-semibold ${activeTab === 'friends' ? 'text-teal-400' : 'text-slate-400'}`}>
+            <Text className={`text-center text-base font-serif font-semibold ${activeTab === 'friends' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
               Friends {friends.length > 0 && `(${friends.length})`}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => setActiveTab('requests')}
-            className={`flex-1 py-3 ${activeTab === 'requests' ? 'border-b-2 border-teal-400' : ''}`}
+            className={`flex-1 py-3 ${activeTab === 'requests' ? 'border-b-2 border-pond-accent' : ''}`}
           >
             <View className="flex-row items-center justify-center">
-              <Text className={`text-center text-base font-semibold ${activeTab === 'requests' ? 'text-teal-400' : 'text-slate-400'}`}>
+              <Text className={`text-center text-base font-serif font-semibold ${activeTab === 'requests' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
                 Requests
               </Text>
               {requests.length > 0 && (
-                <View className="ml-2 bg-red-500 rounded-full min-w-[20px] h-5 px-1.5 items-center justify-center">
+                <View className="ml-2 bg-pond-accent rounded-full min-w-[20px] h-5 px-1.5 items-center justify-center">
                   <Text className="text-white text-xs font-bold">{requests.length}</Text>
                 </View>
               )}
@@ -314,20 +314,20 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
           {activeTab === 'friends' && (
             <>
               <View className="mb-6">
-                <Text className="text-2xl font-bold text-slate-100">
+                <Text className="text-2xl font-serif font-bold text-pond-text">
                   Friends{' '}
-                  <Text className="text-teal-400">
+                  <Text className="text-pond-accent">
                     {myFriendsCount}
                   </Text>
-                  <Text className="text-slate-500">/{MAX_FRIENDS}</Text>
+                  <Text className="text-pond-subtext">/{MAX_FRIENDS}</Text>
                 </Text>
                 {myFriendsCount < MAX_FRIENDS && (
-                  <Text className="text-slate-400 text-sm mt-1">
+                  <Text className="text-pond-subtext text-sm mt-1">
                     {MAX_FRIENDS - myFriendsCount} slots remaining
                   </Text>
                 )}
                 {myFriendsCount >= MAX_FRIENDS && (
-                  <Text className="text-yellow-500 text-sm mt-1">
+                  <Text className="text-orange-400 text-sm mt-1">
                     Friend limit reached
                   </Text>
                 )}
@@ -335,7 +335,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
 
               {loading ? (
                 <View className="py-8">
-                  <Text className="text-slate-400 text-center text-base">
+                  <Text className="text-pond-subtext text-center text-base">
                     Loading friends...
                   </Text>
                 </View>
@@ -347,14 +347,14 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                   return (
                     <View
                       key={friend.id}
-                      className="mb-4 pb-4 border-b border-slate-700"
+                      className="mb-4 p-4 bg-pond-surface border border-pond-accent/10 rounded-3xl shadow-md"
                     >
                       <View className="flex-row items-center justify-between">
                         <Pressable
                           onPress={() => onNavigateToUserProfile(friend.user_id)}
                           className="flex-row items-center flex-1"
                         >
-                          {({ pressed, hovered }) => (
+                          {({ pressed, hovered }: any) => (
                             <>
                               <Avatar
                                 avatarUrl={avatarUrl}
@@ -365,15 +365,14 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                               />
                               <View className="flex-1">
                                 <Text
-                                  className="font-semibold text-base"
+                                  className="font-serif font-semibold text-base text-pond-text"
                                   style={{
-                                    color: pressed || hovered ? '#5eead4' : '#f1f5f9',
                                     textDecorationLine: pressed || hovered ? 'underline' : 'none',
                                   }}
                                 >
                                   {displayName}
                                 </Text>
-                                <Text className="text-slate-400 text-sm">
+                                <Text className="text-pond-subtext text-sm">
                                   Friends since {formatFriendsSince(friend.accepted_at)}
                                 </Text>
                               </View>
@@ -383,9 +382,9 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
 
                         <TouchableOpacity
                           onPress={() => handleRemoveFriend(friend.id, displayName)}
-                          className="border border-red-600 px-3 py-2"
+                          className="border border-pond-sand px-3 py-2 rounded-full"
                         >
-                          <Text className="text-red-400 text-sm">Remove</Text>
+                          <Text className="text-pond-subtext text-sm">Remove</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -393,7 +392,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                 })
               ) : (
                 <View className="py-8">
-                  <Text className="text-slate-400 text-center text-base">
+                  <Text className="text-pond-subtext text-center text-base">
                     No friends yet
                   </Text>
                 </View>
@@ -404,11 +403,11 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
           {/* Requests Tab */}
           {activeTab === 'requests' && (
             <>
-              <Text className="text-2xl font-bold text-slate-100 mb-6">Friend Requests</Text>
+              <Text className="text-2xl font-serif font-bold text-pond-text mb-6">Friend Requests</Text>
 
               {loading ? (
                 <View className="py-8">
-                  <Text className="text-slate-400 text-center text-base">
+                  <Text className="text-pond-subtext text-center text-base">
                     Loading requests...
                   </Text>
                 </View>
@@ -419,15 +418,15 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                   return (
                     <View
                       key={request.id}
-                      className="mb-4 pb-4 border-b border-slate-700 flex-row items-center justify-between"
+                      className="mb-4 p-4 bg-pond-surface border border-pond-accent/10 rounded-3xl shadow-md flex-row items-center justify-between"
                     >
                       <View className="flex-row items-center flex-1">
                         <Avatar avatarUrl={request.profile?.avatar_url} displayName={displayName} size="md" className="mr-3" />
                         <View className="flex-1">
-                          <Text className="text-slate-100 font-semibold text-base">
+                          <Text className="text-pond-text font-serif font-semibold text-base">
                             {displayName}
                           </Text>
-                          <Text className="text-slate-400 text-sm">
+                          <Text className="text-pond-subtext text-sm">
                             {formatTimestamp(request.created_at)}
                           </Text>
                         </View>
@@ -436,13 +435,13 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                       <View className="flex-row gap-2">
                         <TouchableOpacity
                           onPress={() => handleDeny(request.id)}
-                          className="border border-slate-600 px-3 py-2"
+                          className="border border-pond-sand px-3 py-2 rounded-full"
                         >
-                          <Text className="text-slate-200 text-sm">Deny</Text>
+                          <Text className="text-pond-text text-sm">Deny</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => handleAccept(request.id, request.user_id_1, request.user_id_2)}
-                          className="bg-teal-600 border border-teal-600 px-3 py-2"
+                          className="bg-pond-accent border border-pond-accent px-3 py-2 rounded-full"
                         >
                           <Text className="text-white text-sm font-semibold">Accept</Text>
                         </TouchableOpacity>
@@ -452,7 +451,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                 })
               ) : (
                 <View className="py-8">
-                  <Text className="text-slate-400 text-center text-base">
+                  <Text className="text-pond-subtext text-center text-base">
                     No pending friend requests
                   </Text>
                 </View>
@@ -461,6 +460,6 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
           )}
         </View>
       </ScrollView>
-    </>
+    </View>
   );
 }

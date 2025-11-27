@@ -41,32 +41,16 @@ function getErrorMessage(error: any): string {
 
 const LOGO_SVG = `
 <svg width="120" height="120" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="100" cy="110" r="65" fill="#4A9FCC" opacity="0.3"/>
-  <ellipse cx="100" cy="110" rx="60" ry="40" fill="#5DADE2"/>
-  <ellipse cx="100" cy="110" rx="45" ry="30" fill="#85C1E9" opacity="0.5"/>
-  <ellipse cx="100" cy="110" rx="30" ry="20" fill="#AED6F1" opacity="0.5"/>
-  <line x1="40" y1="150" x2="40" y2="80" stroke="#2E7D32" stroke-width="3" stroke-linecap="round"/>
-  <ellipse cx="40" cy="70" rx="4" ry="12" fill="#6D4C41"/>
-  <line x1="160" y1="150" x2="160" y2="85" stroke="#2E7D32" stroke-width="3" stroke-linecap="round"/>
-  <ellipse cx="160" cy="75" rx="4" ry="12" fill="#6D4C41"/>
-  <ellipse cx="75" cy="105" rx="15" ry="12" fill="#43A047"/>
-  <path d="M 75 105 L 80 105 L 80 110" fill="none" stroke="#2E7D32" stroke-width="1.5"/>
-  <ellipse cx="125" cy="115" rx="14" ry="11" fill="#43A047"/>
-  <path d="M 125 115 L 130 115 L 130 120" fill="none" stroke="#2E7D32" stroke-width="1.5"/>
-  <circle cx="125" cy="112" r="3" fill="#FFE082"/>
-  <circle cx="122" cy="110" r="2.5" fill="#FFF9C4"/>
-  <circle cx="128" cy="110" r="2.5" fill="#FFF9C4"/>
-  <circle cx="125" cy="108" r="2.5" fill="#FFF9C4"/>
-  <path d="M 25 150 Q 20 120 18 100" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 28 150 Q 25 125 25 105" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 32 150 Q 30 130 28 110" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 175 150 Q 180 120 182 100" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 172 150 Q 175 125 175 105" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 168 150 Q 170 130 172 110" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 85 155 Q 87 145 88 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
-  <path d="M 90 155 Q 92 145 93 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
-  <path d="M 110 155 Q 108 145 107 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
-  <path d="M 115 155 Q 113 145 112 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="100" cy="110" r="65" fill="#3A6B58" opacity="0.1"/>
+  <ellipse cx="100" cy="110" rx="60" ry="40" fill="#3A6B58" opacity="0.2"/>
+  <ellipse cx="100" cy="110" rx="45" ry="30" fill="#3A6B58" opacity="0.3"/>
+  <line x1="40" y1="150" x2="40" y2="80" stroke="#2C5243" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="40" cy="70" rx="4" ry="12" fill="#D48C70"/>
+  <line x1="160" y1="150" x2="160" y2="85" stroke="#2C5243" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="160" cy="75" rx="4" ry="12" fill="#D48C70"/>
+  <ellipse cx="75" cy="105" rx="15" ry="12" fill="#3A6B58"/>
+  <path d="M 25 150 Q 20 120 18 100" fill="none" stroke="#3A6B58" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+  <path d="M 175 150 Q 180 120 182 100" fill="none" stroke="#3A6B58" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
 </svg>
 `;
 
@@ -370,39 +354,39 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      className="flex-1 bg-slate-900"
+      className="flex-1 bg-pond-page"
     >
       {/* Back button */}
       {onNavigateToLanding && (
-        <View className="bg-slate-800 border-b border-slate-700 py-3 px-4">
+        <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
           <TouchableOpacity onPress={onNavigateToLanding} className="flex-row items-center">
-            <Text className="text-teal-400 text-lg mr-2">←</Text>
-            <Text className="text-teal-400 text-base">Back to Home</Text>
+            <Text className="text-pond-accent text-lg mr-2">←</Text>
+            <Text className="text-pond-accent text-base">Back to Home</Text>
           </TouchableOpacity>
         </View>
       )}
 
       <View className="flex-1 items-center justify-center p-6">
-        <View className="border border-slate-600 bg-slate-800 p-8 w-full max-w-md">
+        <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full max-w-md rounded-3xl shadow-sm">
           <View className="mb-8 items-center">
             <SvgXml xml={LOGO_SVG} width={120} height={120} />
-            <Text className="text-3xl font-bold text-slate-100 mb-2 text-center mt-4">
+            <Text className="text-3xl font-serif font-bold text-pond-text mb-2 text-center mt-4">
               Welcome to pond.
             </Text>
-            <Text className="text-slate-300 text-center text-base">
+            <Text className="text-pond-subtext text-center text-base font-sans">
               {requires2FA ? 'Two-Factor Authentication' : isForgotPassword ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to continue'}
             </Text>
           </View>
 
           {error ? (
-            <View className="mb-4 border border-red-500 bg-red-950 p-3">
-              <Text className="text-red-300 text-sm text-center">{error}</Text>
+            <View className="mb-4 border border-red-200 bg-red-50 p-4 rounded-xl">
+              <Text className="text-red-600 text-sm text-center">{error}</Text>
               {showForgotPasswordPrompt && (
                 <TouchableOpacity
                   onPress={handleNavigateToResetPassword}
-                  className="mt-3 border-t border-red-800 pt-3"
+                  className="mt-3 border-t border-red-100 pt-3"
                 >
-                  <Text className="text-teal-400 text-center text-sm font-semibold">
+                  <Text className="text-pond-accent text-center text-sm font-semibold">
                     Forgot your password? Reset it here →
                   </Text>
                 </TouchableOpacity>
@@ -411,29 +395,29 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
           ) : null}
 
           {success ? (
-            <View className="mb-4 border border-green-500 bg-green-950 p-3">
-              <Text className="text-green-300 text-sm text-center">{success}</Text>
+            <View className="mb-4 border border-green-200 bg-green-50 p-4 rounded-xl">
+              <Text className="text-green-700 text-sm text-center">{success}</Text>
             </View>
           ) : null}
 
           {requires2FA ? (
             // 2FA Verification Form
             <>
-              <View className="mb-4 bg-slate-900 border border-slate-600 p-4 rounded">
-                <Text className="text-slate-200 text-sm text-center mb-2">
+              <View className="mb-4 bg-pond-sand/20 border border-pond-sand/50 p-4 rounded-xl">
+                <Text className="text-pond-text text-sm text-center mb-2">
                   Enter the 6-digit code from your authenticator app
                 </Text>
-                <Text className="text-slate-400 text-xs text-center">
+                <Text className="text-pond-subtext text-xs text-center">
                   (Google Authenticator, Authy, 1Password, etc.)
                 </Text>
               </View>
 
               <View className="mb-6">
-                <Text className="text-slate-200 font-medium mb-2">Authentication Code</Text>
+                <Text className="text-pond-text font-medium mb-2">Authentication Code</Text>
                 <TextInput
-                  className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 text-center font-mono"
+                  className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text text-center font-mono rounded-xl"
                   placeholder="000000"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor="#9CA3AF"
                   value={mfaCode}
                   onChangeText={setMfaCode}
                   keyboardType="number-pad"
@@ -444,11 +428,10 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
               </View>
 
               <TouchableOpacity
-                className={`py-3 mb-4 ${
-                  isVerifying2FA || mfaCode.length !== 6
-                    ? 'bg-slate-700 border border-slate-600'
-                    : 'bg-teal-600 border border-teal-600'
-                }`}
+                className={`py-3 mb-4 rounded-full shadow-sm ${isVerifying2FA || mfaCode.length !== 6
+                    ? 'bg-pond-sand/50 border border-pond-sand'
+                    : 'bg-pond-accent border border-pond-accent'
+                  }`}
                 onPress={handleVerify2FA}
                 disabled={isVerifying2FA || mfaCode.length !== 6}
               >
@@ -470,24 +453,24 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
             // Forgot Password Form
             <>
               <View className="mb-6">
-                <Text className="text-slate-200 font-medium mb-2">Email</Text>
+                <Text className="text-pond-text font-medium mb-2">Email</Text>
                 <TextInput
-                  className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
+                  className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text rounded-xl"
                   placeholder="your@email.com"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor="#9CA3AF"
                   value={email}
                   onChangeText={setEmail}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   editable={!loading}
                 />
-                <Text className="text-slate-400 text-xs mt-2">
+                <Text className="text-pond-subtext text-xs mt-2">
                   Enter your email address and we'll send you a link to reset your password.
                 </Text>
               </View>
 
               <TouchableOpacity
-                className={`py-3 mb-4 ${loading ? 'bg-slate-700 border border-slate-600' : 'bg-teal-600 border border-teal-600'}`}
+                className={`py-3 mb-4 rounded-full shadow-sm ${loading ? 'bg-pond-sand/50 border border-pond-sand' : 'bg-pond-accent border border-pond-accent'}`}
                 onPress={handleForgotPassword}
                 disabled={loading}
               >
@@ -500,7 +483,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                 onPress={() => switchMode('signin')}
                 disabled={loading}
               >
-                <Text className="text-teal-400 text-center text-sm underline">
+                <Text className="text-pond-accent text-center text-sm underline">
                   Back to Sign In
                 </Text>
               </TouchableOpacity>
@@ -510,11 +493,11 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
             <>
               {isSignUp && (
                 <View className="mb-4">
-                  <Text className="text-slate-200 font-medium mb-2">Display Name</Text>
+                  <Text className="text-pond-text font-medium mb-2">Display Name</Text>
                   <TextInput
-                    className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
+                    className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text rounded-xl"
                     placeholder="Your Name"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor="#9CA3AF"
                     value={displayName}
                     onChangeText={setDisplayName}
                     editable={!loading}
@@ -523,11 +506,11 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
               )}
 
               <View className="mb-4">
-                <Text className="text-slate-200 font-medium mb-2">Email</Text>
+                <Text className="text-pond-text font-medium mb-2">Email</Text>
                 <TextInput
-                  className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
+                  className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text rounded-xl"
                   placeholder="your@email.com"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor="#9CA3AF"
                   value={email}
                   onChangeText={setEmail}
                   autoCapitalize="none"
@@ -537,11 +520,11 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
               </View>
 
               <View className="mb-2">
-                <Text className="text-slate-200 font-medium mb-2">Password</Text>
+                <Text className="text-pond-text font-medium mb-2">Password</Text>
                 <TextInput
-                  className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
+                  className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text rounded-xl"
                   placeholder="••••••••"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor="#9CA3AF"
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry
@@ -555,7 +538,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                   disabled={loading}
                   className="mb-6"
                 >
-                  <Text className="text-teal-400 text-right text-sm">
+                  <Text className="text-pond-accent text-right text-sm">
                     Forgot Password?
                   </Text>
                 </TouchableOpacity>
@@ -563,11 +546,11 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
 
               {isSignUp && (
                 <View className="mb-6 mt-4">
-                  <Text className="text-slate-200 font-medium mb-2">Confirm Password</Text>
+                  <Text className="text-pond-text font-medium mb-2">Confirm Password</Text>
                   <TextInput
-                    className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
+                    className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text rounded-xl"
                     placeholder="••••••••"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor="#9CA3AF"
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     secureTextEntry
@@ -579,17 +562,16 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
               {isSignUp && (
                 <View className="mb-6">
                   <View className="flex-row items-center justify-between mb-2">
-                    <Text className="text-slate-200 font-medium">Invite Code (Optional)</Text>
+                    <Text className="text-pond-text font-medium">Invite Code (Optional)</Text>
                     {validatedInviteCode && (
-                      <Text className="text-green-400 text-xs">✓ Valid</Text>
+                      <Text className="text-green-500 text-xs">✓ Valid</Text>
                     )}
                   </View>
                   <TextInput
-                    className={`border px-3 py-2 text-base text-slate-200 ${
-                      inviteCodeError ? 'border-red-500 bg-red-900/20' : 'border-slate-600 bg-slate-900'
-                    }`}
+                    className={`border px-4 py-3 text-base text-pond-text rounded-xl ${inviteCodeError ? 'border-red-500 bg-red-50' : 'border-pond-sand bg-pond-page'
+                      }`}
                     placeholder="ABCD1234"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor="#9CA3AF"
                     value={inviteCodeInput}
                     onChangeText={(text) => {
                       setInviteCodeInput(text.toUpperCase());
@@ -606,14 +588,14 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                   {inviteCodeError && (
                     <Text className="text-red-400 text-sm mt-1">{inviteCodeError}</Text>
                   )}
-                  <Text className="text-slate-500 text-xs mt-1">
+                  <Text className="text-pond-subtext text-xs mt-1">
                     Have an invite code? Enter it to join and be tracked by your inviter!
                   </Text>
                 </View>
               )}
 
               <TouchableOpacity
-                className={`py-3 mb-4 ${loading ? 'bg-slate-700 border border-slate-600' : 'bg-teal-600 border border-teal-600'}`}
+                className={`py-3 mb-4 rounded-full shadow-sm ${loading ? 'bg-pond-sand/50 border border-pond-sand' : 'bg-pond-accent border border-pond-accent'}`}
                 onPress={handleAuth}
                 disabled={loading}
               >
@@ -626,7 +608,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                 onPress={() => switchMode(isSignUp ? 'signin' : 'signup')}
                 disabled={loading}
               >
-                <Text className="text-teal-400 text-center text-sm underline">
+                <Text className="text-pond-accent text-center text-sm underline">
                   {isSignUp ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
                 </Text>
               </TouchableOpacity>

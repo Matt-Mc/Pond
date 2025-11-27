@@ -142,7 +142,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
   return (
-    <View className="bg-slate-800 border-b border-slate-700 py-3" style={{ zIndex: 100 }}>
+    <View className="bg-pond-surface/95 border-b border-pond-sand py-2 backdrop-blur-md" style={{ zIndex: 100 }}>
       <View className="flex-row items-center justify-between px-4" style={{ zIndex: 100 }}>
         {/* Profile picture - click to go to profile */}
         <TouchableOpacity
@@ -152,15 +152,15 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           <Avatar avatarUrl={avatarUrl} displayName={displayName} size="sm" />
           {/* Red dot indicator for pending friend requests */}
           {hasPendingRequests && (
-            <View className="absolute top-0 right-0 w-3 h-3 rounded-full bg-red-500 border-2 border-slate-800" />
+            <View className="absolute top-0 right-0 w-3 h-3 rounded-full bg-pond-warm border-2 border-pond-page" />
           )}
         </TouchableOpacity>
 
         {/* Search bar */}
         <View className="flex-1 mx-4" style={{ zIndex: 100 }}>
-          <View className="flex-row items-center border border-slate-600 bg-slate-900 rounded">
+          <View className="flex-row items-center border border-pond-sand bg-pond-sand/30 rounded-full px-4">
             <TextInput
-              className="flex-1 text-base px-3 py-2 text-slate-200"
+              className="flex-1 text-base py-2 text-pond-text"
               placeholder="Search users..."
               placeholderTextColor="#94a3b8"
               value={searchQuery}
@@ -169,7 +169,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
               returnKeyType="search"
             />
             {isSearching && (
-              <Text className="text-slate-400 text-sm px-3">...</Text>
+              <Text className="text-pond-subtext text-sm px-2">...</Text>
             )}
             {searchQuery.length > 0 && !isSearching && (
               <TouchableOpacity
@@ -178,9 +178,9 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
                   setSearchResults([]);
                   setShowResults(false);
                 }}
-                className="px-3"
+                className="px-2"
               >
-                <Text className="text-slate-400 text-sm">✕</Text>
+                <Text className="text-pond-subtext text-sm">✕</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -188,15 +188,10 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           {/* Search results dropdown */}
           {showResults && searchQuery.length > 0 && (
             <View
-              className="absolute top-full left-0 right-0 mt-1 bg-slate-800 border border-slate-600 rounded"
+              className="absolute top-full left-0 right-0 mt-2 bg-pond-surface border border-pond-sand rounded-2xl shadow-lg overflow-hidden"
               style={{
                 zIndex: 1000,
                 maxHeight: 320,
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.3,
-                shadowRadius: 8,
-                elevation: 8,
               }}
             >
               {searchResults.length > 0 ? (
@@ -210,18 +205,18 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
                       <TouchableOpacity
                         key={result.id}
                         onPress={() => handleSelectUser(result.id)}
-                        className="flex-row items-center px-3 py-3 border-b border-slate-700"
+                        className="flex-row items-center px-4 py-3 border-b border-pond-sand last:border-0 hover:bg-pond-sand/20"
                         activeOpacity={0.7}
                       >
                         <Avatar avatarUrl={result.avatar_url} displayName={result.display_name || 'U'} size="xs" className="mr-3" />
-                        <Text className="text-slate-100 text-base">{result.display_name}</Text>
+                        <Text className="text-pond-text text-base font-medium">{result.display_name}</Text>
                       </TouchableOpacity>
                     );
                   })}
                 </ScrollView>
               ) : (
-                <View className="px-3 py-4">
-                  <Text className="text-slate-400 text-center text-sm">
+                <View className="px-4 py-4">
+                  <Text className="text-pond-subtext text-center text-sm">
                     No users found
                   </Text>
                 </View>
@@ -230,12 +225,12 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           )}
         </View>
 
-        {/* Logout button */}
+        {/* Logout button - Minimalist icon or text */}
         <TouchableOpacity
           onPress={handleSignOut}
-          className="border border-teal-600 px-3 py-1"
+          className="px-3 py-1"
         >
-          <Text className="text-teal-400 text-sm">Logout</Text>
+          <Text className="text-pond-subtext text-sm font-medium hover:text-pond-text">Logout</Text>
         </TouchableOpacity>
       </View>
     </View>

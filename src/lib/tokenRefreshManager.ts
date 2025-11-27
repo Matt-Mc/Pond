@@ -14,6 +14,7 @@ class TokenRefreshManager {
   private sessionExpiryCheckInterval: NodeJS.Timeout | null = null;
   private refreshCallbacks: TokenRefreshCallback[] = [];
   private isRefreshing: boolean = false;
+  private readonly EXPIRY_WARNING_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
 
   /**
    * Start monitoring session expiry

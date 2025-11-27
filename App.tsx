@@ -1,8 +1,10 @@
 import './src/lib/selectionPolyfill';
 import "./global.css";
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, View, Text } from 'react-native';
 import { useState, useEffect } from 'react';
+import { SvgXml } from 'react-native-svg';
+import { LOGO_SVG } from './src/constants/assets';
 import { AuthProvider, useAuth } from './src/lib/AuthContext';
 import { ToastProvider } from './src/lib/ToastContext';
 import LandingScreen from './src/screens/LandingScreen';
@@ -21,6 +23,8 @@ import TermsOfUseScreen from './src/screens/TermsOfUseScreen';
 import InvitesScreen from './src/screens/InvitesScreen';
 import CommunityButton from './src/components/CommunityButton';
 import InstallPWA from './src/components/InstallPWA';
+import { useFonts, Merriweather_400Regular, Merriweather_700Bold } from '@expo-google-fonts/merriweather';
+import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 
 type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse' | 'invites';
 
@@ -32,6 +36,14 @@ function AppContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [authTimeout, setAuthTimeout] = useState(false);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
+
+  const [fontsLoaded] = useFonts({
+    Merriweather_400Regular,
+    Merriweather_700Bold,
+    Inter_400Regular,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
 
   // Set initial screen to feed when user is logged in
   // Must be before any conditional returns to follow Rules of Hooks
@@ -92,10 +104,18 @@ function AppContent() {
     }
   }, [user]);
 
+  if (!fontsLoaded) {
+    return null;
+  }
+
   if (loading && !authTimeout) {
     return (
-      <View className="flex-1 bg-slate-900 items-center justify-center">
-        <ActivityIndicator size="large" color="#14b8a6" />
+      <View className="flex-1 bg-pond-page items-center justify-center">
+        <SvgXml xml={LOGO_SVG} width={80} height={80} />
+        <Text className="text-3xl font-serif font-bold text-pond-accent mt-4">
+          pond.
+        </Text>
+        <ActivityIndicator size="large" color="#3A6B58" className="mt-8" />
       </View>
     );
   }

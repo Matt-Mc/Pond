@@ -14,7 +14,7 @@ interface AuthContextType {
   networkStatus: NetworkStatus;
   lastSignOutWasTimeout: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, displayName: string) => Promise<void>;
+  signUp: (email: string, password: string, displayName: string) => Promise<any>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         // Other errors - log and throw
-        console.error('AAL check API error:', error.message);
+        console.error('AAL check API error:', (error as Error).message);
         throw new Error('Authentication verification failed. Please try again.');
       }
 
@@ -110,7 +110,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Set flag for timeout-based sign out (no toast shown per user preference)
           setLastSignOutWasTimeout(true);
         } else {
-          console.error('Token refresh failed after all retries:', error?.message);
+          console.error('Token refresh failed after all retries:', (error as any)?.message);
           toast.showError(
             'Your session has expired. Please sign in again.',
             8000
