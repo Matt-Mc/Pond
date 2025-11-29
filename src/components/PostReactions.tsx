@@ -54,17 +54,15 @@ export default function PostReactions({
               // @ts-ignore - web-only hover events
               onMouseEnter={() => setHoveredReaction(reaction.emoji)}
               onMouseLeave={() => setHoveredReaction(null)}
-              className={`flex-row items-center px-3 py-1.5 rounded-full ${
-                reaction.userHasReacted
-                  ? 'bg-blue-500/20 border border-blue-500'
-                  : 'bg-slate-700 border border-slate-600'
-              }`}
-            >
-              <Text className="text-base">{reaction.emoji}</Text>
-              <Text
-                className={`ml-1.5 text-sm font-medium ${
-                  reaction.userHasReacted ? 'text-blue-400' : 'text-slate-300'
+              className={`flex-row items-center px-4 py-2 rounded-full transition-colors ${reaction.userHasReacted
+                ? 'bg-pond-accent/10 border border-pond-accent/30'
+                : 'bg-pond-sand/30 border border-pond-sand/50 hover:bg-pond-sand/50'
                 }`}
+            >
+              <Text className="text-xl">{reaction.emoji}</Text>
+              <Text
+                className={`ml-2 text-base font-medium ${reaction.userHasReacted ? 'text-pond-accent' : 'text-pond-subtext'
+                  }`}
               >
                 {reaction.count}
               </Text>
@@ -80,9 +78,9 @@ export default function PostReactions({
 
         <TouchableOpacity
           onPress={() => setShowEmojiPicker(true)}
-          className="w-8 h-8 items-center justify-center rounded-full bg-slate-700 border border-slate-600"
+          className="w-10 h-10 items-center justify-center rounded-full bg-pond-sand/30 border border-pond-sand/50 hover:bg-pond-sand/50"
         >
-          <Text className="text-lg">+</Text>
+          <Text className="text-xl text-pond-subtext">+</Text>
         </TouchableOpacity>
       </View>
 
@@ -95,18 +93,18 @@ export default function PostReactions({
         <TouchableOpacity
           activeOpacity={1}
           onPress={() => setShowEmojiPicker(false)}
-          className="flex-1 bg-black/50 items-center justify-center"
+          className="flex-1 bg-black/20 backdrop-blur-sm items-center justify-center"
         >
-          <View className="bg-slate-800 rounded-2xl p-4 m-4 border border-slate-700">
-            <Text className="text-white text-lg font-semibold mb-3">
-              Choose a reaction
+          <View className="bg-pond-surface rounded-3xl p-6 m-4 border border-pond-sand shadow-xl max-w-sm w-full">
+            <Text className="text-pond-text text-xl font-serif font-semibold mb-4 text-center">
+              React to this post
             </Text>
-            <View className="flex-row flex-wrap gap-3">
+            <View className="flex-row flex-wrap gap-4 justify-center">
               {AVAILABLE_EMOJIS.map((emoji) => (
                 <TouchableOpacity
                   key={emoji}
                   onPress={() => handlePickerEmojiPress(emoji)}
-                  className="w-12 h-12 items-center justify-center rounded-full bg-slate-700"
+                  className="w-12 h-12 items-center justify-center rounded-full bg-pond-sand/30 hover:bg-pond-sand/50"
                 >
                   <Text className="text-2xl">{emoji}</Text>
                 </TouchableOpacity>

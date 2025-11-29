@@ -107,56 +107,56 @@ export default function InvitesScreen({ onBack, onNavigateToUserProfile }: Invit
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
-    <Container className="flex-1 bg-slate-900">
+    <Container className="flex-1 bg-pond-page">
       {/* Header */}
-      <View className="bg-slate-800 border-b border-slate-700 py-3 px-4">
+      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
-          <Text className="text-teal-400 text-lg mr-2">←</Text>
-          <Text className="text-teal-400 text-base">Back to Profile</Text>
+          <Text className="text-pond-accent text-lg mr-2">←</Text>
+          <Text className="text-pond-accent text-base">Back to Profile</Text>
         </TouchableOpacity>
       </View>
 
       {/* Stats Bar */}
       {stats && !loading && (
-        <View className="bg-slate-800 border-b border-slate-600 px-4 py-4">
+        <View className="bg-pond-surface border-b border-pond-sand/30 px-4 py-4">
           <View className="flex-row justify-around">
             <View className="items-center">
-              <Text className="text-2xl font-bold text-teal-400">{stats.successful_signups}</Text>
-              <Text className="text-slate-400 text-xs mt-1">Successful Referrals</Text>
+              <Text className="text-2xl font-serif font-bold text-pond-accent">{stats.successful_signups}</Text>
+              <Text className="text-pond-subtext text-xs mt-1">Successful Referrals</Text>
             </View>
             <View className="items-center">
-              <Text className="text-2xl font-bold text-white">
+              <Text className="text-2xl font-serif font-bold text-pond-text">
                 {stats.invite_rank > 0 ? `#${stats.invite_rank}` : '—'}
               </Text>
-              <Text className="text-slate-400 text-xs mt-1">Rank</Text>
+              <Text className="text-pond-subtext text-xs mt-1">Rank</Text>
             </View>
           </View>
         </View>
       )}
 
       {/* Tabs */}
-      <View className="flex-row bg-slate-800 border-b border-slate-700">
+      <View className="flex-row bg-pond-surface border-b border-pond-sand/30">
         <TouchableOpacity
           onPress={() => setActiveTab('share')}
-          className={`flex-1 py-3 ${activeTab === 'share' ? 'border-b-2 border-teal-400' : ''}`}
+          className={`flex-1 py-3 ${activeTab === 'share' ? 'border-b-2 border-pond-accent' : ''}`}
         >
-          <Text className={`text-center font-semibold ${activeTab === 'share' ? 'text-teal-400' : 'text-slate-400'}`}>
+          <Text className={`text-center font-serif font-semibold ${activeTab === 'share' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
             Share
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setActiveTab('referrals')}
-          className={`flex-1 py-3 ${activeTab === 'referrals' ? 'border-b-2 border-teal-400' : ''}`}
+          className={`flex-1 py-3 ${activeTab === 'referrals' ? 'border-b-2 border-pond-accent' : ''}`}
         >
-          <Text className={`text-center font-semibold ${activeTab === 'referrals' ? 'text-teal-400' : 'text-slate-400'}`}>
+          <Text className={`text-center font-serif font-semibold ${activeTab === 'referrals' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
             My Invites ({referrals.length})
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => setActiveTab('leaderboard')}
-          className={`flex-1 py-3 ${activeTab === 'leaderboard' ? 'border-b-2 border-teal-400' : ''}`}
+          className={`flex-1 py-3 ${activeTab === 'leaderboard' ? 'border-b-2 border-pond-accent' : ''}`}
         >
-          <Text className={`text-center font-semibold ${activeTab === 'leaderboard' ? 'text-teal-400' : 'text-slate-400'}`}>
+          <Text className={`text-center font-serif font-semibold ${activeTab === 'leaderboard' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
             Leaderboard
           </Text>
         </TouchableOpacity>
@@ -165,8 +165,8 @@ export default function InvitesScreen({ onBack, onNavigateToUserProfile }: Invit
       {/* Content */}
       {loading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#2dd4bf" />
-          <Text className="text-slate-400 mt-4">Loading invite data...</Text>
+          <ActivityIndicator size="large" color="#3A6B58" />
+          <Text className="text-pond-subtext mt-4">Loading invite data...</Text>
         </View>
       ) : (
         <ScrollView className="flex-1">
@@ -217,17 +217,17 @@ interface ShareTabProps {
 function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: ShareTabProps) {
   return (
     <View>
-      <Text className="text-xl font-bold text-white mb-2">Your Invite Link</Text>
-      <Text className="text-slate-400 text-sm mb-6">
+      <Text className="text-xl font-serif font-bold text-pond-text mb-2">Your Invite Link</Text>
+      <Text className="text-pond-subtext text-sm mb-6">
         Share this link with friends to invite them to Pond. Track who joins and climb the leaderboard!
       </Text>
 
       {inviteCode && (
-        <View className="bg-slate-800 border border-slate-600 rounded-lg p-6 mb-4">
+        <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 mb-4 shadow-sm">
           {/* Invite Code Display */}
-          <Text className="text-slate-400 text-sm mb-2">Your Invite Code:</Text>
-          <View className="bg-slate-900 rounded-lg p-4 mb-4 items-center">
-            <Text className="text-3xl font-mono font-bold text-teal-400 tracking-wider">
+          <Text className="text-pond-subtext text-sm mb-2">Your Invite Code:</Text>
+          <View className="bg-pond-page border border-pond-sand/30 rounded-xl p-4 mb-4 items-center">
+            <Text className="text-3xl font-mono font-bold text-pond-accent tracking-wider">
               {formatInviteCode(inviteCode.code)}
             </Text>
           </View>
@@ -235,15 +235,15 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: Sh
           {/* Copy Code Button */}
           <TouchableOpacity
             onPress={onCopyCode}
-            className="bg-teal-600 py-3 rounded-lg mb-3"
+            className="bg-pond-accent border border-pond-accent py-3 rounded-full mb-3"
           >
             <Text className="text-white text-center font-semibold">Copy Code</Text>
           </TouchableOpacity>
 
           {/* Invite URL Display */}
-          <Text className="text-slate-400 text-sm mb-2 mt-4">Or share this link:</Text>
-          <View className="bg-slate-900 rounded-lg p-3 mb-4">
-            <Text className="text-slate-300 text-xs font-mono" numberOfLines={2}>
+          <Text className="text-pond-subtext text-sm mb-2 mt-4">Or share this link:</Text>
+          <View className="bg-pond-page border border-pond-sand/30 rounded-xl p-3 mb-4">
+            <Text className="text-pond-text text-xs font-mono" numberOfLines={2}>
               {inviteUrl}
             </Text>
           </View>
@@ -252,31 +252,31 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: Sh
           <View className="flex-row gap-3">
             <TouchableOpacity
               onPress={onCopyLink}
-              className="flex-1 bg-blue-600 py-3 rounded-lg"
+              className="flex-1 bg-blue-600/90 py-3 rounded-full"
             >
               <Text className="text-white text-center font-semibold">Copy Link</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={onShare}
-              className="flex-1 bg-green-600 py-3 rounded-lg"
+              className="flex-1 bg-green-600/90 py-3 rounded-full"
             >
               <Text className="text-white text-center font-semibold">Share</Text>
             </TouchableOpacity>
           </View>
 
           {/* Stats */}
-          <View className="mt-6 pt-4 border-t border-slate-700">
+          <View className="mt-6 pt-4 border-t border-pond-sand/30">
             <View className="flex-row justify-between">
-              <Text className="text-slate-400 text-sm">Times used:</Text>
-              <Text className="text-white font-semibold">
+              <Text className="text-pond-subtext text-sm">Times used:</Text>
+              <Text className="text-pond-text font-semibold">
                 {inviteCode.uses_count}
                 {inviteCode.max_uses ? ` / ${inviteCode.max_uses}` : ' (unlimited)'}
               </Text>
             </View>
             {inviteCode.expires_at && (
               <View className="flex-row justify-between mt-2">
-                <Text className="text-slate-400 text-sm">Expires:</Text>
-                <Text className="text-white font-semibold">
+                <Text className="text-pond-subtext text-sm">Expires:</Text>
+                <Text className="text-pond-text font-semibold">
                   {new Date(inviteCode.expires_at).toLocaleDateString()}
                 </Text>
               </View>
@@ -286,9 +286,9 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: Sh
       )}
 
       {/* Info Box */}
-      <View className="bg-blue-900/20 border border-blue-700/50 rounded-lg p-4">
-        <Text className="text-blue-300 text-sm font-semibold mb-2">💡 How it works</Text>
-        <Text className="text-blue-200 text-sm leading-5">
+      <View className="bg-blue-50 border border-blue-100 rounded-3xl p-4">
+        <Text className="text-blue-800 text-sm font-semibold mb-2">💡 How it works</Text>
+        <Text className="text-blue-700 text-sm leading-5">
           When someone signs up using your invite code, they'll be added to your referral list.
           The more people you invite, the higher you'll rank on the leaderboard!
         </Text>
@@ -305,10 +305,10 @@ interface ReferralsTabProps {
 function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps) {
   return (
     <View>
-      <Text className="text-xl font-bold text-white mb-2">
+      <Text className="text-xl font-serif font-bold text-pond-text mb-2">
         People You Invited ({referrals.length})
       </Text>
-      <Text className="text-slate-400 text-sm mb-6">
+      <Text className="text-pond-subtext text-sm mb-6">
         Users who signed up with your invite code
       </Text>
 
@@ -317,7 +317,7 @@ function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps)
           <TouchableOpacity
             key={referral.id}
             onPress={() => onNavigateToUserProfile(referral.invitee_id)}
-            className="bg-slate-800 border border-slate-600 rounded-lg p-4 mb-3"
+            className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-4 mb-3 shadow-sm"
           >
             <View className="flex-row items-center">
               <Avatar
@@ -327,10 +327,10 @@ function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps)
                 className="mr-3"
               />
               <View className="flex-1">
-                <Text className="text-white font-semibold text-base">
+                <Text className="text-pond-text font-serif font-semibold text-base">
                   {referral.invitee_profile?.display_name || 'User'}
                 </Text>
-                <Text className="text-slate-400 text-sm">
+                <Text className="text-pond-subtext text-sm">
                   Joined {new Date(referral.signup_completed_at!).toLocaleDateString()}
                 </Text>
               </View>
@@ -338,11 +338,11 @@ function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps)
           </TouchableOpacity>
         ))
       ) : (
-        <View className="bg-slate-800 border border-slate-600 rounded-lg p-8 items-center">
-          <Text className="text-slate-400 text-center text-base">
+        <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-8 items-center">
+          <Text className="text-pond-subtext text-center text-base">
             No invites sent yet
           </Text>
-          <Text className="text-slate-500 text-center text-sm mt-2">
+          <Text className="text-pond-subtext text-center text-sm mt-2">
             Share your invite code to start building your community!
           </Text>
         </View>
@@ -360,24 +360,23 @@ interface LeaderboardTabProps {
 function LeaderboardTab({ topInviters, currentUserId, onNavigateToUserProfile }: LeaderboardTabProps) {
   return (
     <View>
-      <Text className="text-xl font-bold text-white mb-2">Top Inviters</Text>
-      <Text className="text-slate-400 text-sm mb-6">
+      <Text className="text-xl font-serif font-bold text-pond-text mb-2">Top Inviters</Text>
+      <Text className="text-pond-subtext text-sm mb-6">
         Users with the most successful invites
       </Text>
 
       {topInviters.length > 0 ? (
         topInviters.map((inviter, index) => {
           const isCurrentUser = inviter.user_id === currentUserId;
-          const rankColors = ['text-yellow-400', 'text-slate-300', 'text-orange-600'];
-          const rankColor = index < 3 ? rankColors[index] : 'text-slate-400';
+          const rankColors = ['text-yellow-500', 'text-gray-400', 'text-orange-600'];
+          const rankColor = index < 3 ? rankColors[index] : 'text-pond-subtext';
 
           return (
             <TouchableOpacity
               key={inviter.user_id}
               onPress={() => onNavigateToUserProfile(inviter.user_id)}
-              className={`bg-slate-800 border rounded-lg p-4 mb-3 ${
-                isCurrentUser ? 'border-teal-500' : 'border-slate-600'
-              }`}
+              className={`bg-pond-surface border rounded-3xl p-4 mb-3 shadow-sm ${isCurrentUser ? 'border-pond-accent' : 'border-pond-sand/50'
+                }`}
             >
               <View className="flex-row items-center">
                 {/* Rank */}
@@ -398,16 +397,16 @@ function LeaderboardTab({ topInviters, currentUserId, onNavigateToUserProfile }:
                 {/* User Info */}
                 <View className="flex-1">
                   <View className="flex-row items-center">
-                    <Text className="text-white font-semibold text-base">
+                    <Text className="text-pond-text font-serif font-semibold text-base">
                       {inviter.display_name}
                     </Text>
                     {isCurrentUser && (
-                      <View className="bg-teal-900/50 rounded-full px-2 py-0.5 ml-2">
-                        <Text className="text-teal-400 text-xs font-semibold">You</Text>
+                      <View className="bg-pond-accent/10 rounded-full px-2 py-0.5 ml-2">
+                        <Text className="text-pond-accent text-xs font-semibold">You</Text>
                       </View>
                     )}
                   </View>
-                  <Text className="text-slate-400 text-sm">
+                  <Text className="text-pond-subtext text-sm">
                     {inviter.successful_signups} successful invite{inviter.successful_signups !== 1 ? 's' : ''}
                   </Text>
                 </View>
@@ -423,11 +422,11 @@ function LeaderboardTab({ topInviters, currentUserId, onNavigateToUserProfile }:
           );
         })
       ) : (
-        <View className="bg-slate-800 border border-slate-600 rounded-lg p-8 items-center">
-          <Text className="text-slate-400 text-center text-base">
+        <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-8 items-center">
+          <Text className="text-pond-subtext text-center text-base">
             No inviters yet
           </Text>
-          <Text className="text-slate-500 text-center text-sm mt-2">
+          <Text className="text-pond-subtext text-center text-sm mt-2">
             Be the first to invite friends to Pond!
           </Text>
         </View>

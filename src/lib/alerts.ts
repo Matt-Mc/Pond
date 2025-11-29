@@ -23,3 +23,16 @@ export function showConfirm(title: string, message?: string): Promise<boolean> {
     });
   }
 }
+
+/**
+ * Show an alert dialog that works across all platforms
+ * @param title - Alert title
+ * @param message - Alert message
+ */
+export function showAlert(title: string, message: string): void {
+  if (Platform.OS === 'web') {
+    window.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}

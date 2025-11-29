@@ -22,16 +22,16 @@ function sanitizeUrl(url: string): string | null {
 
   // Block javascript: and data: URLs
   if (trimmed.startsWith('javascript:') ||
-      trimmed.startsWith('data:') ||
-      trimmed.startsWith('vbscript:') ||
-      trimmed.startsWith('file:')) {
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('vbscript:') ||
+    trimmed.startsWith('file:')) {
     return null;
   }
 
   // Only allow http, https, and mailto
   if (!trimmed.startsWith('http://') &&
-      !trimmed.startsWith('https://') &&
-      !trimmed.startsWith('mailto:')) {
+    !trimmed.startsWith('https://') &&
+    !trimmed.startsWith('mailto:')) {
     // If no protocol, assume https
     return `https://${url.trim()}`;
   }
@@ -43,102 +43,109 @@ export default function PostContent({ content }: PostContentProps) {
   // Custom styles for markdown rendering to match the app theme
   const markdownStyles = {
     body: {
-      color: '#e2e8f0', // slate-200
+      color: '#2C3E50', // pond-text
       fontSize: 16,
-      lineHeight: 24,
+      lineHeight: 26,
+      fontFamily: Platform.OS === 'web' ? 'system-ui, sans-serif' : undefined,
     },
     heading1: {
-      color: '#e2e8f0',
-      fontSize: 24,
+      color: '#2C3E50',
+      fontSize: 28,
       fontWeight: 'bold',
-      marginTop: 8,
-      marginBottom: 8,
+      marginTop: 16,
+      marginBottom: 12,
+      fontFamily: Platform.OS === 'web' ? 'Georgia, serif' : undefined,
     },
     heading2: {
-      color: '#e2e8f0',
+      color: '#2C3E50',
+      fontSize: 24,
+      fontWeight: 'bold',
+      marginTop: 12,
+      marginBottom: 10,
+      fontFamily: Platform.OS === 'web' ? 'Georgia, serif' : undefined,
+    },
+    heading3: {
+      color: '#2C3E50',
       fontSize: 20,
       fontWeight: 'bold',
       marginTop: 8,
       marginBottom: 8,
-    },
-    heading3: {
-      color: '#e2e8f0',
-      fontSize: 18,
-      fontWeight: 'bold',
-      marginTop: 4,
-      marginBottom: 4,
+      fontFamily: Platform.OS === 'web' ? 'Georgia, serif' : undefined,
     },
     paragraph: {
       marginTop: 0,
-      marginBottom: 8,
-      color: '#e2e8f0',
+      marginBottom: 12,
+      color: '#2C3E50',
       fontSize: 16,
-      lineHeight: 24,
+      lineHeight: 26,
     },
     strong: {
       fontWeight: 'bold',
-      color: '#f1f5f9', // slate-100
+      color: '#1a202c', // darker text
     },
     em: {
       fontStyle: 'italic',
-      color: '#cbd5e1', // slate-300
+      color: '#5D6D7E', // pond-subtext
     },
     link: {
-      color: '#5eead4', // teal-400
+      color: '#3A6B58', // pond-accent
       textDecorationLine: 'underline',
     },
     blockquote: {
-      backgroundColor: '#1e293b', // slate-800
-      borderLeftColor: '#5eead4', // teal-400
+      backgroundColor: '#FDFCF8', // pond-page
+      borderLeftColor: '#3A6B58', // pond-accent
       borderLeftWidth: 4,
-      paddingLeft: 12,
-      paddingRight: 12,
-      paddingTop: 8,
-      paddingBottom: 8,
-      marginVertical: 8,
+      paddingLeft: 16,
+      paddingRight: 16,
+      paddingTop: 12,
+      paddingBottom: 12,
+      marginVertical: 12,
+      borderRadius: 8,
+      fontStyle: 'italic',
     },
     code_inline: {
-      backgroundColor: '#1e293b', // slate-800
-      color: '#5eead4', // teal-400
-      paddingHorizontal: 4,
-      paddingVertical: 2,
-      borderRadius: 4,
-      fontFamily: 'monospace',
+      backgroundColor: '#E8E6E1', // pond-sand
+      color: '#3A6B58', // pond-accent
+      paddingHorizontal: 6,
+      paddingVertical: 3,
+      borderRadius: 6,
+      fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
       fontSize: 14,
     },
     code_block: {
-      backgroundColor: '#1e293b', // slate-800
-      color: '#cbd5e1', // slate-300
-      padding: 12,
-      borderRadius: 4,
-      marginVertical: 8,
-      fontFamily: 'monospace',
+      backgroundColor: '#F0EFE9', // slightly darker sand
+      color: '#2C3E50', // pond-text
+      padding: 16,
+      borderRadius: 12,
+      marginVertical: 12,
+      fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
       fontSize: 14,
     },
     fence: {
-      backgroundColor: '#1e293b', // slate-800
-      color: '#cbd5e1', // slate-300
-      padding: 12,
-      borderRadius: 4,
-      marginVertical: 8,
-      fontFamily: 'monospace',
+      backgroundColor: '#F0EFE9', // slightly darker sand
+      color: '#2C3E50', // pond-text
+      padding: 16,
+      borderRadius: 12,
+      marginVertical: 12,
+      fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
       fontSize: 14,
     },
     list_item: {
-      color: '#e2e8f0',
+      color: '#2C3E50',
       fontSize: 16,
-      marginVertical: 2,
+      marginVertical: 4,
+      lineHeight: 24,
     },
     bullet_list: {
-      marginVertical: 4,
+      marginVertical: 8,
     },
     ordered_list: {
-      marginVertical: 4,
+      marginVertical: 8,
     },
     hr: {
-      backgroundColor: '#475569', // slate-600
+      backgroundColor: '#E8E6E1', // pond-sand
       height: 1,
-      marginVertical: 12,
+      marginVertical: 16,
     },
   };
 
@@ -192,14 +199,14 @@ export default function PostContent({ content }: PostContentProps) {
     // Simple markdown parser for web
     const parseMarkdown = (text: string) => {
       const lines = text.split('\n');
-      const elements: JSX.Element[] = [];
+      const elements: React.ReactNode[] = [];
       let key = 0;
       let inCodeBlock = false;
       let codeBlockContent: string[] = [];
 
       // Process inline markdown - declared early to avoid temporal dead zone
       const processInlineMarkdown = (text: string) => {
-        const parts: (string | JSX.Element)[] = [];
+        const parts: (string | React.ReactNode)[] = [];
         let remaining = text;
         let partKey = 0;
 
@@ -208,7 +215,7 @@ export default function PostContent({ content }: PostContentProps) {
           const codeMatch = remaining.match(/^`([^`]+)`/);
           if (codeMatch) {
             parts.push(
-              <Text key={partKey++} style={{ backgroundColor: '#1e293b', color: '#5eead4', paddingHorizontal: 4, paddingVertical: 2, fontFamily: 'monospace', fontSize: 14 }}>
+              <Text key={partKey++} style={{ backgroundColor: '#E8E6E1', color: '#3A6B58', paddingHorizontal: 4, paddingVertical: 2, fontFamily: 'monospace', fontSize: 14, borderRadius: 4 }}>
                 {codeMatch[1]}
               </Text>
             );
@@ -220,7 +227,7 @@ export default function PostContent({ content }: PostContentProps) {
           const boldMatch = remaining.match(/^\*\*([^*]+)\*\*/);
           if (boldMatch) {
             parts.push(
-              <Text key={partKey++} style={{ fontWeight: 'bold', color: '#f1f5f9' }}>
+              <Text key={partKey++} style={{ fontWeight: 'bold', color: '#1a202c' }}>
                 {boldMatch[1]}
               </Text>
             );
@@ -232,7 +239,7 @@ export default function PostContent({ content }: PostContentProps) {
           const italicMatch = remaining.match(/^\*([^*]+)\*/);
           if (italicMatch) {
             parts.push(
-              <Text key={partKey++} style={{ fontStyle: 'italic', color: '#cbd5e1' }}>
+              <Text key={partKey++} style={{ fontStyle: 'italic', color: '#5D6D7E' }}>
                 {italicMatch[1]}
               </Text>
             );
@@ -248,7 +255,7 @@ export default function PostContent({ content }: PostContentProps) {
               parts.push(
                 <Text
                   key={partKey++}
-                  style={{ color: '#5eead4', textDecorationLine: 'underline' }}
+                  style={{ color: '#3A6B58', textDecorationLine: 'underline' }}
                   onPress={() => {
                     if (typeof window !== 'undefined' && href) {
                       window.open(href, '_blank');
@@ -281,7 +288,7 @@ export default function PostContent({ content }: PostContentProps) {
           if (inCodeBlock) {
             // End code block
             elements.push(
-              <Text key={key++} style={{ backgroundColor: '#1e293b', color: '#cbd5e1', padding: 12, borderRadius: 4, marginVertical: 8, fontFamily: 'monospace', fontSize: 14 }}>
+              <Text key={key++} style={{ backgroundColor: '#E8E6E1', color: '#2C3E50', padding: 12, borderRadius: 8, marginVertical: 8, fontFamily: 'monospace', fontSize: 14 }}>
                 {codeBlockContent.join('\n')}
               </Text>
             );
@@ -302,7 +309,7 @@ export default function PostContent({ content }: PostContentProps) {
         // Headers (must come before list items to avoid conflict with ###)
         if (line.startsWith('### ')) {
           elements.push(
-            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 18, fontWeight: 'bold', marginTop: 4, marginBottom: 4 }}>
+            <Text key={key++} style={{ color: '#2C3E50', fontSize: 18, fontWeight: 'bold', marginTop: 4, marginBottom: 4 }}>
               {line.substring(4)}
             </Text>
           );
@@ -310,7 +317,7 @@ export default function PostContent({ content }: PostContentProps) {
         }
         if (line.startsWith('## ')) {
           elements.push(
-            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 20, fontWeight: 'bold', marginTop: 8, marginBottom: 8 }}>
+            <Text key={key++} style={{ color: '#2C3E50', fontSize: 20, fontWeight: 'bold', marginTop: 8, marginBottom: 8 }}>
               {line.substring(3)}
             </Text>
           );
@@ -318,7 +325,7 @@ export default function PostContent({ content }: PostContentProps) {
         }
         if (line.startsWith('# ')) {
           elements.push(
-            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 24, fontWeight: 'bold', marginTop: 8, marginBottom: 8 }}>
+            <Text key={key++} style={{ color: '#2C3E50', fontSize: 24, fontWeight: 'bold', marginTop: 8, marginBottom: 8 }}>
               {line.substring(2)}
             </Text>
           );
@@ -328,7 +335,7 @@ export default function PostContent({ content }: PostContentProps) {
         // Blockquote
         if (line.startsWith('> ')) {
           elements.push(
-            <Text key={key++} style={{ backgroundColor: '#1e293b', borderLeftColor: '#5eead4', borderLeftWidth: 4, paddingLeft: 12, paddingRight: 12, paddingVertical: 8, marginVertical: 8, color: '#e2e8f0', fontSize: 16 }}>
+            <Text key={key++} style={{ backgroundColor: '#FDFCF8', borderLeftColor: '#3A6B58', borderLeftWidth: 4, paddingLeft: 12, paddingRight: 12, paddingVertical: 8, marginVertical: 8, color: '#2C3E50', fontSize: 16 }}>
               {line.substring(2)}
             </Text>
           );
@@ -338,7 +345,7 @@ export default function PostContent({ content }: PostContentProps) {
         // Horizontal rule
         if (line.trim() === '---' || line.trim() === '***' || line.trim() === '___') {
           elements.push(
-            <View key={key++} style={{ backgroundColor: '#475569', height: 1, marginVertical: 12 }} />
+            <View key={key++} style={{ backgroundColor: '#E8E6E1', height: 1, marginVertical: 12 }} />
           );
           continue;
         }
@@ -347,7 +354,7 @@ export default function PostContent({ content }: PostContentProps) {
         if (line.match(/^[\-\*\+]\s/)) {
           const processInline = processInlineMarkdown;
           elements.push(
-            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 16, marginVertical: 2, marginLeft: 16 }}>
+            <Text key={key++} style={{ color: '#2C3E50', fontSize: 16, marginVertical: 2, marginLeft: 16 }}>
               • {processInline(line.substring(2))}
             </Text>
           );
@@ -359,7 +366,7 @@ export default function PostContent({ content }: PostContentProps) {
           const processInline = processInlineMarkdown;
           const number = line.match(/^(\d+)\.\s/)?.[1];
           elements.push(
-            <Text key={key++} style={{ color: '#e2e8f0', fontSize: 16, marginVertical: 2, marginLeft: 16 }}>
+            <Text key={key++} style={{ color: '#2C3E50', fontSize: 16, marginVertical: 2, marginLeft: 16 }}>
               {number}. {processInline(line.substring(number!.length + 2))}
             </Text>
           );
@@ -374,7 +381,7 @@ export default function PostContent({ content }: PostContentProps) {
 
         // Regular paragraph with inline processing
         elements.push(
-          <Text key={key++} style={{ color: '#e2e8f0', fontSize: 16, lineHeight: 24, marginBottom: 8 }}>
+          <Text key={key++} style={{ color: '#2C3E50', fontSize: 16, lineHeight: 24, marginBottom: 8 }}>
             {processInlineMarkdown(line)}
           </Text>
         );

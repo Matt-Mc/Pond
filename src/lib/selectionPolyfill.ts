@@ -7,10 +7,10 @@
  * This polyfill patches the getRangeAt method to safely handle the case when rangeCount is 0.
  */
 
-if (typeof window !== 'undefined' && window.getSelection) {
+if (typeof window !== 'undefined') {
   const originalGetRangeAt = Selection.prototype.getRangeAt;
 
-  Selection.prototype.getRangeAt = function(index: number): Range {
+  Selection.prototype.getRangeAt = function (index: number): Range {
     try {
       // Check if the requested index is valid
       if (index < 0 || index >= this.rangeCount) {

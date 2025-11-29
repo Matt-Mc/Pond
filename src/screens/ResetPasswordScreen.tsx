@@ -46,33 +46,33 @@ export default function ResetPasswordScreen({ onBack, initialEmail = '' }: Reset
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      className="flex-1 bg-slate-900"
+      className="flex-1 bg-pond-page"
     >
       <View className="flex-1 items-center justify-center p-6">
-        <View className="border border-slate-600 bg-slate-800 p-8 w-full max-w-md">
+        <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full max-w-md rounded-3xl shadow-sm">
           {!success ? (
             <>
               <View className="mb-8">
-                <Text className="text-3xl font-bold text-slate-100 mb-2 text-center">
+                <Text className="text-3xl font-serif font-bold text-pond-text mb-2 text-center">
                   Reset Password
                 </Text>
-                <Text className="text-slate-300 text-center text-base">
+                <Text className="text-pond-subtext text-center text-base">
                   Enter your email and we'll send you a link to reset your password
                 </Text>
               </View>
 
               {error ? (
-                <View className="mb-4 border border-red-500 bg-red-950 p-3">
-                  <Text className="text-red-300 text-sm text-center">{error}</Text>
+                <View className="mb-4 border border-red-200 bg-red-50 p-3 rounded-xl">
+                  <Text className="text-red-600 text-sm text-center">{error}</Text>
                 </View>
               ) : null}
 
               <View className="mb-6">
-                <Text className="text-slate-200 font-medium mb-2">Email Address</Text>
+                <Text className="text-pond-text font-medium mb-2">Email Address</Text>
                 <TextInput
-                  className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200"
+                  className="border border-pond-sand/30 bg-pond-page px-4 py-3 text-base text-pond-text rounded-xl"
                   placeholder="your@email.com"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor="#9CA3AF"
                   value={email}
                   onChangeText={setEmail}
                   autoCapitalize="none"
@@ -83,7 +83,7 @@ export default function ResetPasswordScreen({ onBack, initialEmail = '' }: Reset
               </View>
 
               <TouchableOpacity
-                className={`py-3 mb-4 ${loading ? 'bg-slate-700 border border-slate-600' : 'bg-teal-600 border border-teal-600'}`}
+                className={`py-3 mb-4 rounded-full ${loading ? 'bg-pond-sand' : 'bg-pond-accent border border-pond-accent'}`}
                 onPress={handleResetPassword}
                 disabled={loading}
               >
@@ -96,7 +96,7 @@ export default function ResetPasswordScreen({ onBack, initialEmail = '' }: Reset
                 onPress={onBack}
                 disabled={loading}
               >
-                <Text className="text-teal-400 text-center text-sm underline">
+                <Text className="text-pond-accent text-center text-sm font-semibold">
                   Back to Sign In
                 </Text>
               </TouchableOpacity>
@@ -104,22 +104,22 @@ export default function ResetPasswordScreen({ onBack, initialEmail = '' }: Reset
           ) : (
             <>
               <View className="mb-8">
-                <Text className="text-3xl font-bold text-teal-400 mb-4 text-center">
+                <Text className="text-3xl font-serif font-bold text-pond-accent mb-4 text-center">
                   ✓ Check Your Email
                 </Text>
-                <Text className="text-slate-300 text-center text-base mb-4">
+                <Text className="text-pond-subtext text-center text-base mb-4">
                   We've sent a password reset link to:
                 </Text>
-                <Text className="text-white text-center text-base font-semibold mb-6">
+                <Text className="text-pond-text text-center text-base font-semibold mb-6">
                   {email}
                 </Text>
-                <Text className="text-slate-400 text-center text-sm">
+                <Text className="text-pond-subtext text-center text-sm">
                   Click the link in the email to reset your password. If you don't see the email, check your spam folder.
                 </Text>
               </View>
 
               <TouchableOpacity
-                className="bg-teal-600 border border-teal-600 py-3 mb-4"
+                className="bg-pond-accent border border-pond-accent py-3 mb-4 rounded-full"
                 onPress={onBack}
               >
                 <Text className="text-white text-center font-bold text-base">
@@ -133,7 +133,7 @@ export default function ResetPasswordScreen({ onBack, initialEmail = '' }: Reset
                   setEmail('');
                 }}
               >
-                <Text className="text-slate-400 text-center text-sm">
+                <Text className="text-pond-subtext text-center text-sm">
                   Didn't receive the email? Try again
                 </Text>
               </TouchableOpacity>

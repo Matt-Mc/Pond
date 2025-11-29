@@ -132,7 +132,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       // Using Promise.allSettled to capture individual failures
 
       // Build array of update promises
-      const updates = [
+      const updates: Promise<any>[] = [
         // Update profile in database (public info)
         supabase
           .from('profiles')
@@ -142,7 +142,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
             avatar_url: avatarUrl,
             updated_at: new Date().toISOString(),
           })
-          .eq('id', user.id),
+          .eq('id', user.id) as any,
         // Update settings in database (private info)
         supabase
           .from('profile_settings')
@@ -151,7 +151,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
             show_email: showEmail,
             updated_at: new Date().toISOString(),
           })
-          .eq('user_id', user.id)
+          .eq('user_id', user.id) as any
       ];
 
       // Only update auth metadata if display name actually changed
@@ -215,11 +215,10 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
           console.error('Metadata update error:', metadataError);
         }
 
-        const errorMessage = `Profile saved with warnings: ${failedUpdates.join(', ')} update failed. ${
-          profileError?.message === 'Request timeout' || settingsError?.message === 'Request timeout' || metadataError?.message === 'Request timeout'
-            ? 'Request timed out - please check your connection and try again.'
-            : 'Some data may be inconsistent.'
-        }`;
+        const errorMessage = `Profile saved with warnings: ${failedUpdates.join(', ')} update failed. ${profileError?.message === 'Request timeout' || settingsError?.message === 'Request timeout' || metadataError?.message === 'Request timeout'
+          ? 'Request timed out - please check your connection and try again.'
+          : 'Some data may be inconsistent.'
+          }`;
 
         toast.showWarning(errorMessage);
         return;
@@ -573,26 +572,26 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
-    <Container className="flex-1 bg-slate-900">
+    <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
-      <View className="bg-slate-800 border-b border-slate-700 py-3 px-4">
+      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
-          <Text className="text-teal-400 text-lg mr-2">←</Text>
-          <Text className="text-teal-400 text-base">Back to Profile</Text>
+          <Text className="text-pond-accent text-lg mr-2">←</Text>
+          <Text className="text-pond-accent text-base">Back to Profile</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
-          <Text className="text-2xl font-bold text-slate-100 mb-8">Account Settings</Text>
+          <Text className="text-2xl font-serif font-bold text-pond-text mb-8">Account Settings</Text>
 
           {/* Profile & Privacy Settings - Combined */}
           <View className="mb-8">
-            <Text className="text-xl font-semibold text-slate-100 mb-4">Profile & Privacy</Text>
+            <Text className="text-xl font-serif font-semibold text-pond-text mb-4">Profile & Privacy</Text>
 
-            <View className="bg-slate-800 border border-slate-600 p-4">
+            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
               {/* Profile Picture */}
-              <Text className="text-slate-200 font-medium mb-3">Profile Picture</Text>
+              <Text className="text-pond-text font-medium mb-3">Profile Picture</Text>
               <View className="flex-row items-center mb-4">
                 {/* Avatar Display */}
                 <Avatar avatarUrl={avatarUrl} displayName={displayName} size="lg" className="mr-4" />
@@ -602,15 +601,15 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                   <TouchableOpacity
                     onPress={pickImage}
                     disabled={isUploading}
-                    className="bg-slate-700 border border-slate-600 px-4 py-2 mb-2"
+                    className="bg-pond-sand/20 border border-pond-sand/50 px-4 py-2 mb-2 rounded-full"
                   >
                     {isUploading ? (
                       <View className="flex-row items-center justify-center">
-                        <ActivityIndicator size="small" color="#14b8a6" />
-                        <Text className="text-slate-200 text-center font-medium text-sm ml-2">Uploading...</Text>
+                        <ActivityIndicator size="small" color="#3A6B58" />
+                        <Text className="text-pond-text text-center font-medium text-sm ml-2">Uploading...</Text>
                       </View>
                     ) : (
-                      <Text className="text-slate-200 text-center font-medium text-sm">
+                      <Text className="text-pond-text text-center font-medium text-sm">
                         {avatarUrl ? 'Change Picture' : 'Upload Picture'}
                       </Text>
                     )}
@@ -619,7 +618,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                   {avatarUrl && !isUploading && (
                     <TouchableOpacity
                       onPress={removeProfilePicture}
-                      className="bg-slate-700 border border-slate-600 px-4 py-2"
+                      className="bg-red-50 border border-red-100 px-4 py-2 rounded-full"
                     >
                       <Text className="text-red-400 text-center font-medium text-sm">Remove Picture</Text>
                     </TouchableOpacity>
@@ -627,31 +626,31 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                 </View>
               </View>
 
-              <Text className="text-slate-200 font-medium mb-2">Display Name</Text>
+              <Text className="text-pond-text font-medium mb-2">Display Name</Text>
               <TextInput
-                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-4"
+                className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text mb-4 rounded-xl"
                 placeholder="Your display name"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor="#8B9D96"
                 value={displayName}
                 onChangeText={setDisplayName}
               />
 
-              <Text className="text-slate-200 font-medium mb-2">Email</Text>
+              <Text className="text-pond-text font-medium mb-2">Email</Text>
               <TextInput
-                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-4"
+                className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text mb-4 rounded-xl"
                 placeholder="your@email.com"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor="#8B9D96"
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
                 keyboardType="email-address"
               />
 
-              <Text className="text-slate-200 font-medium mb-2">Bio</Text>
+              <Text className="text-pond-text font-medium mb-2">Bio</Text>
               <TextInput
-                className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-6"
+                className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text mb-6 rounded-xl"
                 placeholder="Tell us about yourself..."
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor="#8B9D96"
                 value={bio}
                 onChangeText={setBio}
                 multiline
@@ -659,42 +658,42 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                 textAlignVertical="top"
                 maxLength={200}
               />
-              <Text className="text-slate-400 text-xs mb-6 -mt-4">
+              <Text className="text-pond-subtext text-xs mb-6 -mt-4 text-right">
                 {bio.length}/200 characters
               </Text>
 
               {/* Privacy Settings */}
-              <View className="border-t border-slate-700 pt-4 mb-4">
-                <Text className="text-slate-200 font-semibold mb-3 text-base">Privacy Settings</Text>
+              <View className="border-t border-pond-sand/30 pt-4 mb-4">
+                <Text className="text-pond-text font-semibold mb-3 text-base">Privacy Settings</Text>
 
                 <View className="flex-row items-center justify-between mb-4">
                   <View className="flex-1 mr-4">
-                    <Text className="text-slate-200 font-medium mb-1">Show Email on Profile</Text>
-                    <Text className="text-slate-400 text-sm">Display your email address on your profile</Text>
+                    <Text className="text-pond-text font-medium mb-1">Show Email on Profile</Text>
+                    <Text className="text-pond-subtext text-sm">Display your email address on your profile</Text>
                   </View>
                   <Switch
                     value={showEmail}
                     onValueChange={setShowEmail}
-                    trackColor={{ false: '#475569', true: '#14b8a6' }}
-                    thumbColor={showEmail ? '#fff' : '#cbd5e1'}
+                    trackColor={{ false: '#E1E5E2', true: '#3A6B58' }} // pond-sand/50 : pond-accent
+                    thumbColor={'#fff'}
                   />
                 </View>
               </View>
 
               {/* Feed Settings */}
-              <View className="border-t border-slate-700 pt-4 mb-6">
-                <Text className="text-slate-200 font-semibold mb-3 text-base">Feed Settings</Text>
+              <View className="border-t border-pond-sand/30 pt-4 mb-6">
+                <Text className="text-pond-text font-semibold mb-3 text-base">Feed Settings</Text>
 
                 <View className="flex-row items-center justify-between">
                   <View className="flex-1 mr-4">
-                    <Text className="text-slate-200 font-medium mb-1">Show My Posts in Feed</Text>
-                    <Text className="text-slate-400 text-sm">Include your own posts in your feed</Text>
+                    <Text className="text-pond-text font-medium mb-1">Show My Posts in Feed</Text>
+                    <Text className="text-pond-subtext text-sm">Include your own posts in your feed</Text>
                   </View>
                   <Switch
                     value={showOwnPostsInFeed}
                     onValueChange={setShowOwnPostsInFeed}
-                    trackColor={{ false: '#475569', true: '#14b8a6' }}
-                    thumbColor={showOwnPostsInFeed ? '#fff' : '#cbd5e1'}
+                    trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                    thumbColor={'#fff'}
                   />
                 </View>
               </View>
@@ -703,7 +702,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               <TouchableOpacity
                 onPress={handleSaveProfile}
                 disabled={isSaving}
-                className="bg-teal-600 border border-teal-600 px-4 py-3"
+                className="bg-pond-accent border border-pond-accent px-4 py-3 rounded-full shadow-sm"
               >
                 {isSaving ? (
                   <View className="flex-row items-center justify-center">
@@ -719,34 +718,34 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
 
           {/* Security Section */}
           <View className="mb-8">
-            <Text className="text-xl font-semibold text-slate-100 mb-4">Security</Text>
+            <Text className="text-xl font-serif font-semibold text-pond-text mb-4">Security</Text>
 
-            <View className="bg-slate-800 border border-slate-600 p-4">
+            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
               <TouchableOpacity
                 onPress={() => setShowPasswordChange(!showPasswordChange)}
-                className="py-3 border-b border-slate-700"
+                className="py-3 border-b border-pond-sand/30"
               >
-                <Text className="text-slate-200 text-base">Change Password</Text>
+                <Text className="text-pond-text text-base">Change Password</Text>
               </TouchableOpacity>
 
               {showPasswordChange && (
-                <View className="py-4 border-b border-slate-700">
-                  <Text className="text-slate-200 font-medium mb-2">New Password</Text>
+                <View className="py-4 border-b border-pond-sand/30">
+                  <Text className="text-pond-text font-medium mb-2">New Password</Text>
                   <TextInput
-                    className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-4"
+                    className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text mb-4 rounded-xl"
                     placeholder="Enter new password"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor="#8B9D96"
                     value={newPassword}
                     onChangeText={setNewPassword}
                     secureTextEntry
                     editable={!isChangingPassword}
                   />
 
-                  <Text className="text-slate-200 font-medium mb-2">Confirm New Password</Text>
+                  <Text className="text-pond-text font-medium mb-2">Confirm New Password</Text>
                   <TextInput
-                    className="border border-slate-600 bg-slate-900 px-3 py-2 text-base text-slate-200 mb-4"
+                    className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text mb-4 rounded-xl"
                     placeholder="Confirm new password"
-                    placeholderTextColor="#94a3b8"
+                    placeholderTextColor="#8B9D96"
                     value={confirmNewPassword}
                     onChangeText={setConfirmNewPassword}
                     secureTextEntry
@@ -757,7 +756,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                     <TouchableOpacity
                       onPress={handleChangePassword}
                       disabled={isChangingPassword}
-                      className="flex-1 bg-teal-600 border border-teal-600 px-4 py-2"
+                      className="flex-1 bg-pond-accent border border-pond-accent px-4 py-2 rounded-full"
                     >
                       {isChangingPassword ? (
                         <View className="flex-row items-center justify-center">
@@ -776,9 +775,9 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                         setConfirmNewPassword('');
                       }}
                       disabled={isChangingPassword}
-                      className="flex-1 border border-slate-600 px-4 py-2"
+                      className="flex-1 border border-pond-sand px-4 py-2 rounded-full"
                     >
-                      <Text className="text-slate-200 text-center font-medium text-sm">Cancel</Text>
+                      <Text className="text-pond-text text-center font-medium text-sm">Cancel</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -794,114 +793,88 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                   }
                 }}
                 disabled={isEnrolling2FA || isDisabling2FA || isLoading2FA}
-                className="py-3 border-b border-slate-700"
+                className="py-3 border-b border-pond-sand/30"
               >
                 <View className="flex-row items-center justify-between">
                   <View className="flex-1">
-                    <Text className="text-slate-200 text-base font-medium">Two-Factor Authentication</Text>
-                    <Text className="text-slate-400 text-sm mt-1">
+                    <Text className="text-pond-text text-base font-medium">Two-Factor Authentication</Text>
+                    <Text className="text-pond-subtext text-sm mt-1">
                       {isLoading2FA
                         ? 'Checking status...'
                         : has2FA
-                        ? 'Enabled - Tap to disable'
-                        : 'Add an extra layer of security'}
+                          ? 'Enabled'
+                          : 'Add an extra layer of security to your account'}
                     </Text>
                   </View>
-                  {(isEnrolling2FA || isDisabling2FA) && (
-                    <ActivityIndicator size="small" color="#14b8a6" />
-                  )}
-                  {!isEnrolling2FA && !isDisabling2FA && !isLoading2FA && (
-                    <View className={`px-2 py-1 rounded ${has2FA ? 'bg-teal-600' : 'bg-slate-700'}`}>
-                      <Text className={`text-xs font-medium ${has2FA ? 'text-white' : 'text-slate-400'}`}>
-                        {has2FA ? 'ON' : 'OFF'}
-                      </Text>
-                    </View>
-                  )}
+                  <Switch
+                    value={has2FA}
+                    onValueChange={() => {
+                      if (has2FA) {
+                        handleDisable2FA();
+                      } else {
+                        handleStart2FAEnrollment();
+                      }
+                    }}
+                    disabled={isEnrolling2FA || isDisabling2FA || isLoading2FA}
+                    trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                    thumbColor={'#fff'}
+                  />
                 </View>
               </TouchableOpacity>
 
               {/* 2FA Setup Modal/View */}
               {show2FASetup && (
-                <View className="py-4 border-b border-slate-700 bg-slate-900">
-                  <Text className="text-slate-200 font-semibold text-base mb-3">Set Up Two-Factor Authentication</Text>
+                <View className="py-4">
+                  <View className="bg-pond-sand/10 p-4 rounded-xl mb-4 border border-pond-sand/30">
+                    <Text className="text-pond-text font-semibold mb-2">Setup Authenticator App</Text>
 
-                  <Text className="text-slate-300 text-sm mb-3">
-                    1. Scan this QR code with your authenticator app (Google Authenticator, Authy, 1Password, etc.)
-                  </Text>
-
-                  {/* QR Code Display */}
-                  {totpUri && (
-                    <View className="items-center my-4 bg-white p-4 rounded">
-                      <QRCode
-                        value={totpUri}
-                        size={200}
-                        backgroundColor="white"
-                        color="black"
-                      />
+                    <View className="items-center mb-6 bg-white p-4 rounded-xl self-center">
+                      {totpUri && <QRCode value={totpUri} size={200} />}
                     </View>
-                  )}
 
-                  {/* Manual Entry Secret */}
-                  {totpSecret && (
-                    <View className="mb-4">
-                      <Text className="text-slate-300 text-sm mb-2">
-                        Or enter this code manually:
-                      </Text>
-                      <View className="bg-slate-800 border border-slate-600 p-3 rounded">
-                        <Text className="text-teal-400 font-mono text-sm text-center" selectable>
-                          {totpSecret}
-                        </Text>
-                      </View>
+                    <Text className="text-pond-text text-center mb-2">
+                      Scan this QR code with your authenticator app (like Google Authenticator or Authy).
+                    </Text>
+                    <Text className="text-pond-subtext text-center text-xs mb-4 select-all">
+                      Secret: {totpSecret}
+                    </Text>
+
+                    <Text className="text-pond-text font-medium mb-2">Verification Code</Text>
+                    <TextInput
+                      className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text mb-6 rounded-xl text-center tracking-widest font-mono"
+                      placeholder="000000"
+                      placeholderTextColor="#8B9D96"
+                      value={verificationCode}
+                      onChangeText={setVerificationCode}
+                      keyboardType="number-pad"
+                      maxLength={6}
+                    />
+
+                    <View className="flex-row gap-2">
+                      <TouchableOpacity
+                        onPress={handleVerify2FA}
+                        disabled={isVerifying2FA}
+                        className="flex-1 bg-pond-accent border border-pond-accent px-4 py-2 rounded-full"
+                      >
+                        {isVerifying2FA ? (
+                          <View className="flex-row items-center justify-center">
+                            <ActivityIndicator size="small" color="#ffffff" />
+                            <Text className="text-white text-center font-medium text-sm ml-2">Verifying...</Text>
+                          </View>
+                        ) : (
+                          <Text className="text-white text-center font-medium text-sm">Verify & Enable</Text>
+                        )}
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={handleCancel2FASetup}
+                        disabled={isVerifying2FA}
+                        className="flex-1 border border-pond-sand px-4 py-2 rounded-full"
+                      >
+                        <Text className="text-pond-text text-center font-medium text-sm">Cancel</Text>
+                      </TouchableOpacity>
                     </View>
-                  )}
-
-                  <Text className="text-slate-300 text-sm mb-3">
-                    2. Enter the 6-digit code from your authenticator app to verify:
-                  </Text>
-
-                  <TextInput
-                    className="border border-slate-600 bg-slate-800 px-3 py-2 text-base text-slate-200 mb-4 text-center font-mono"
-                    placeholder="000000"
-                    placeholderTextColor="#94a3b8"
-                    value={verificationCode}
-                    onChangeText={setVerificationCode}
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    editable={!isVerifying2FA}
-                  />
-
-                  <View className="flex-row gap-2">
-                    <TouchableOpacity
-                      onPress={handleVerify2FA}
-                      disabled={isVerifying2FA || verificationCode.length !== 6}
-                      className={`flex-1 px-4 py-2 ${
-                        isVerifying2FA || verificationCode.length !== 6
-                          ? 'bg-slate-700 border border-slate-600'
-                          : 'bg-teal-600 border border-teal-600'
-                      }`}
-                    >
-                      {isVerifying2FA ? (
-                        <View className="flex-row items-center justify-center">
-                          <ActivityIndicator size="small" color="#ffffff" />
-                          <Text className="text-white text-center font-medium text-sm ml-2">Verifying...</Text>
-                        </View>
-                      ) : (
-                        <Text className="text-white text-center font-medium text-sm">Verify & Enable</Text>
-                      )}
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      onPress={handleCancel2FASetup}
-                      disabled={isVerifying2FA}
-                      className="flex-1 border border-slate-600 px-4 py-2"
-                    >
-                      <Text className="text-slate-200 text-center font-medium text-sm">Cancel</Text>
-                    </TouchableOpacity>
                   </View>
-
-                  <Text className="text-slate-400 text-xs mt-3">
-                    Tip: Save a backup of your secret code in a secure location. If you lose access to your authenticator app, you'll need this to regain access to your account.
-                  </Text>
                 </View>
               )}
 
@@ -909,59 +882,31 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                 onPress={signOut}
                 className="py-3"
               >
-                <Text className="text-teal-400 text-base">Sign Out</Text>
+                <Text className="text-pond-text text-base">Sign Out</Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Admin Section - Only visible to admins */}
-          {isAdminUser && onNavigateToAdminDashboard && (
-            <View className="mb-8">
-              <Text className="text-xl font-semibold text-teal-400 mb-4">Admin</Text>
-
-              <View className="bg-slate-800 border border-teal-600 p-4">
-                <TouchableOpacity
-                  onPress={onNavigateToAdminDashboard}
-                  className="py-3"
-                >
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-1">
-                      <Text className="text-teal-400 text-base font-medium">Admin Dashboard</Text>
-                      <Text className="text-slate-400 text-sm mt-1">
-                        View platform metrics and statistics
-                      </Text>
-                    </View>
-                    <Text className="text-teal-400 text-lg">→</Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
-
-          {/* Data & Privacy Section */}
+          {/* Data & Storage */}
           <View className="mb-8">
-            <Text className="text-xl font-semibold text-slate-100 mb-4">Data & Privacy</Text>
+            <Text className="text-xl font-serif font-semibold text-pond-text mb-4">Data & Storage</Text>
 
-            <View className="bg-slate-800 border border-slate-600 p-4">
+            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
               <TouchableOpacity
                 onPress={handleDownloadData}
                 disabled={isExportingData}
-                className="py-3"
+                className="py-3 border-b border-pond-sand/30"
               >
                 <View className="flex-row items-center justify-between">
                   <View className="flex-1">
-                    <Text className="text-slate-200 text-base font-medium">Download Your Data</Text>
-                    <Text className="text-slate-400 text-sm mt-1">
-                      Export all your personal data (profile, posts, reactions, friendships)
+                    <Text className="text-pond-text text-base font-medium">Download My Data</Text>
+                    <Text className="text-pond-subtext text-sm mt-1">
+                      {isExportingData ? 'Preparing download...' : 'Get a copy of your posts and profile data'}
                     </Text>
                   </View>
-                  {isExportingData && (
-                    <ActivityIndicator size="small" color="#14b8a6" className="ml-2" />
-                  )}
+                  {isExportingData && <ActivityIndicator size="small" color="#3A6B58" />}
                 </View>
               </TouchableOpacity>
-
-              <View className="border-t border-slate-600 my-2" />
 
               <TouchableOpacity
                 onPress={handleClearCache}
@@ -969,38 +914,47 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               >
                 <View className="flex-row items-center justify-between">
                   <View className="flex-1">
-                    <Text className="text-slate-200 text-base font-medium">Clear Cache & Storage</Text>
-                    <Text className="text-slate-400 text-sm mt-1">
-                      Clear all cached data and reload the app (useful for troubleshooting)
-                    </Text>
+                    <Text className="text-pond-text text-base font-medium">Clear Cache</Text>
+                    <Text className="text-pond-subtext text-sm mt-1">Free up space and fix loading issues</Text>
                   </View>
-                  <Text className="text-slate-400 text-lg">🗑️</Text>
                 </View>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Danger Zone Section */}
-          <View className="mb-8">
-            <Text className="text-xl font-semibold text-red-400 mb-4">Danger Zone</Text>
+          {/* Danger Zone */}
+          <View className="mb-12">
+            <Text className="text-xl font-serif font-semibold text-red-400 mb-4">Danger Zone</Text>
 
-            <View className="bg-slate-800 border border-red-600 p-4">
+            <View className="bg-pond-surface border border-red-100 rounded-3xl p-6 shadow-sm">
               <TouchableOpacity
                 onPress={handleDeleteAccount}
                 className="py-2"
               >
-                <Text className="text-red-400 text-base font-semibold">Delete Account</Text>
-                <Text className="text-slate-400 text-sm mt-1">
-                  Permanently delete your account and all your data
+                <Text className="text-red-500 text-base font-medium mb-1">Delete Account</Text>
+                <Text className="text-pond-subtext text-sm">
+                  Permanently delete your account and all your data. This action cannot be undone.
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* App Info */}
-          <View className="items-center py-6">
-            <Text className="text-slate-500 text-sm mb-1">Pond v1.0.0</Text>
-            <Text className="text-slate-600 text-xs">Slow Social Media</Text>
+          {/* Admin Dashboard Link (if admin) */}
+          {isAdminUser && onNavigateToAdminDashboard && (
+            <View className="mb-8">
+              <TouchableOpacity
+                onPress={onNavigateToAdminDashboard}
+                className="bg-pond-text py-3 rounded-full"
+              >
+                <Text className="text-pond-page text-center font-bold">Admin Dashboard</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <View className="items-center mb-8">
+            <Text className="text-pond-subtext text-xs">
+              Pond v1.0.0 • Built with Expo & Supabase
+            </Text>
           </View>
         </View>
       </ScrollView>

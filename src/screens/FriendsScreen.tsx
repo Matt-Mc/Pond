@@ -123,32 +123,32 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
-    <Container className="flex-1 bg-slate-900">
+    <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
-      <View className="bg-slate-800 border-b border-slate-700 py-3 px-4">
+      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
-          <Text className="text-teal-400 text-lg mr-2">←</Text>
-          <Text className="text-teal-400 text-base">Back to Profile</Text>
+          <Text className="text-pond-accent text-lg mr-2">←</Text>
+          <Text className="text-pond-accent text-base font-medium">Back to Profile</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           <View className="mb-6">
-            <Text className="text-2xl font-bold text-slate-100">
+            <Text className="text-2xl font-serif font-bold text-pond-text">
               Friends{' '}
-              <Text className="text-teal-400">
+              <Text className="text-pond-accent">
                 {friends.length}
               </Text>
-              <Text className="text-slate-500">/{MAX_FRIENDS}</Text>
+              <Text className="text-pond-subtext">/{MAX_FRIENDS}</Text>
             </Text>
             {friends.length < MAX_FRIENDS && (
-              <Text className="text-slate-400 text-sm mt-1">
+              <Text className="text-pond-subtext text-sm mt-1">
                 {MAX_FRIENDS - friends.length} slots remaining
               </Text>
             )}
             {friends.length >= MAX_FRIENDS && (
-              <Text className="text-yellow-500 text-sm mt-1">
+              <Text className="text-orange-400 text-sm mt-1">
                 Friend limit reached
               </Text>
             )}
@@ -156,7 +156,7 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
 
           {loading ? (
             <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
+              <Text className="text-pond-subtext text-center text-base">
                 Loading friends...
               </Text>
             </View>
@@ -168,14 +168,14 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
               return (
                 <View
                   key={friend.id}
-                  className="mb-4 pb-4 border-b border-slate-700"
+                  className="mb-4 p-4 bg-pond-surface border border-pond-accent/10 rounded-3xl shadow-md"
                 >
                   <View className="flex-row items-center justify-between">
                     <Pressable
                       onPress={() => onNavigateToUserProfile(friend.user_id)}
                       className="flex-row items-center flex-1"
                     >
-                      {({ pressed, hovered }) => (
+                      {({ pressed, hovered }: any) => (
                         <>
                           <Avatar
                             avatarUrl={avatarUrl}
@@ -186,15 +186,14 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
                           />
                           <View className="flex-1">
                             <Text
-                              className="font-semibold text-base"
+                              className="font-serif font-semibold text-base text-pond-text"
                               style={{
-                                color: pressed || hovered ? '#5eead4' : '#f1f5f9',
                                 textDecorationLine: pressed || hovered ? 'underline' : 'none',
                               }}
                             >
                               {displayName}
                             </Text>
-                            <Text className="text-slate-400 text-sm">
+                            <Text className="text-pond-subtext text-sm">
                               Friends since {formatFriendsSince(friend.accepted_at)}
                             </Text>
                           </View>
@@ -204,9 +203,9 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
 
                     <TouchableOpacity
                       onPress={() => handleRemoveFriend(friend.id, displayName)}
-                      className="border border-red-600 px-3 py-2"
+                      className="border border-pond-sand px-3 py-2 rounded-full"
                     >
-                      <Text className="text-red-400 text-sm">Remove</Text>
+                      <Text className="text-pond-subtext text-sm">Remove</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -214,7 +213,7 @@ export default function FriendsScreen({ onBack, onNavigateToUserProfile }: Frien
             })
           ) : (
             <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
+              <Text className="text-pond-subtext text-center text-base">
                 No friends yet
               </Text>
             </View>

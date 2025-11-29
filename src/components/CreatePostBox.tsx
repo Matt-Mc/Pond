@@ -6,9 +6,10 @@ import { uploadPostImage } from '../lib/storage';
 import MarkdownToolbar from './MarkdownToolbar';
 import LazyImage from './LazyImage';
 import { useToast } from '../lib/ToastContext';
+import ScalePressable from '../components/ScalePressable';
 
 interface CreatePostBoxProps {
-  onPostCreated: () => void;
+  onPostCreated: (postId?: string) => void;
 }
 
 export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
@@ -17,6 +18,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
@@ -125,7 +127,18 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       let imageUrls: string[] | null = null;
       if (imageUris.length > 0) {
         console.log(`Uploading ${imageUris.length} images...`);
-        const uploadPromises = imageUris.map(uri => uploadPostImage(uri, user.id));
+        setUploadProgress(0);
+
+        let completed = 0;
+        const total = imageUris.length;
+
+        const uploadPromises = imageUris.map(async (uri) => {
+          const url = await uploadPostImage(uri, user.id);
+          completed++;
+          setUploadProgress((completed / total) * 100);
+          return url;
+        });
+
         imageUrls = await Promise.all(uploadPromises);
         console.log('Images uploaded:', imageUrls);
       }
@@ -148,10 +161,11 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       // Reset form
       setContent('');
       setImageUris([]);
+      setUploadProgress(0);
       setIsExpanded(false);
 
       // Notify parent to refresh posts
-      onPostCreated();
+      onPostCreated(data.id);
 
       // Refresh post count
       fetchTodayPostCount();
@@ -350,36 +364,34 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   return (
     <View
       ref={containerRef}
-      className="bg-slate-800 p-4 mb-4"
+      className="bg-pond-surface p-4 mb-4 rounded-3xl shadow-md border border-pond-accent/10"
       style={{
         position: 'relative',
         borderWidth: isDragging ? 2 : 1,
-        borderColor: isDragging ? '#5eead4' : '#475569',
+        borderColor: isDragging ? '#3A6B58' : 'rgba(58, 107, 88, 0.1)',
       }}
     >
       <View className="flex-row justify-between items-center mb-3">
         <View className="flex-row items-center gap-2">
-          <Text className="text-slate-100 font-semibold text-base">
+          <Text className="text-pond-text font-serif font-semibold text-base">
             What's on your mind?
           </Text>
           {todayPostCount !== null && todayPostCount > 0 && (
             <View
-              className={`px-2 py-0.5 rounded ${
-                todayPostCount >= MAX_DAILY_POSTS
-                  ? 'bg-red-900/50 border border-red-700'
-                  : todayPostCount >= 4
-                    ? 'bg-amber-900/50 border border-amber-700'
-                    : 'bg-slate-700/50 border border-slate-600'
-              }`}
+              className={`px-2 py-0.5 rounded-full ${todayPostCount >= MAX_DAILY_POSTS
+                ? 'bg-red-100 border border-red-200'
+                : todayPostCount >= 4
+                  ? 'bg-amber-100 border border-amber-200'
+                  : 'bg-pond-sand/50 border border-pond-sand'
+                }`}
             >
               <Text
-                className={`text-xs font-medium ${
-                  todayPostCount >= MAX_DAILY_POSTS
-                    ? 'text-red-400'
-                    : todayPostCount >= 4
-                      ? 'text-amber-400'
-                      : 'text-slate-400'
-                }`}
+                className={`text-xs font-medium ${todayPostCount >= MAX_DAILY_POSTS
+                  ? 'text-red-700'
+                  : todayPostCount >= 4
+                    ? 'text-amber-700'
+                    : 'text-pond-subtext'
+                  }`}
               >
                 {todayPostCount >= MAX_DAILY_POSTS
                   ? 'Limit reached'
@@ -390,10 +402,9 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         </View>
         <TouchableOpacity
           onPress={() => setShowAdvanced(!showAdvanced)}
-          className={`px-3 py-1 border ${showAdvanced ? 'bg-teal-600 border-teal-600' : 'bg-slate-700 border-slate-600'}`}
-          style={{ borderRadius: 4 }}
+          className={`px-3 py-1 border rounded-full ${showAdvanced ? 'bg-pond-accent border-pond-accent' : 'bg-pond-page border-pond-sand'}`}
         >
-          <Text className={`text-xs font-semibold ${showAdvanced ? 'text-white' : 'text-slate-300'}`}>
+          <Text className={`text-xs font-semibold ${showAdvanced ? 'text-white' : 'text-pond-subtext'}`}>
             Advanced {showAdvanced ? '✓' : ''}
           </Text>
         </TouchableOpacity>
@@ -407,17 +418,17 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(94, 234, 212, 0.15)',
+            backgroundColor: 'rgba(58, 107, 88, 0.1)',
             borderWidth: 2,
-            borderColor: '#5eead4',
-            borderRadius: 4,
+            borderColor: '#3A6B58',
+            borderRadius: 24,
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 1000,
             pointerEvents: 'none',
           }}
         >
-          <View className="bg-teal-500/90 px-6 py-4 rounded-lg">
+          <View className="bg-pond-accent/90 px-6 py-4 rounded-full">
             <Text className="text-white text-xl font-bold">📷 Drop images here</Text>
           </View>
         </View>
@@ -425,7 +436,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
 
       <TextInput
         ref={textInputRef}
-        className="border border-slate-600 bg-slate-900 px-3 py-2 text-base min-h-[100px] mb-3 text-slate-200"
+        className="border border-pond-sand bg-pond-page/50 px-4 py-3 text-base min-h-[100px] mb-3 text-pond-text rounded-xl"
         placeholder="Share your thoughts... (Take your time, this is slow social)"
         placeholderTextColor="#94a3b8"
         value={content}
@@ -452,7 +463,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
             {imageUris.map((uri, index) => (
               <View
                 key={index}
-                className="relative bg-slate-950 rounded"
+                className="relative bg-pond-sand/30 rounded-xl"
                 style={{ width: 300 }}
               >
                 <LazyImage
@@ -460,24 +471,24 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
                   style={{
                     width: 300,
                     height: 200,
-                    borderRadius: 4,
+                    borderRadius: 12,
                   }}
                   resizeMode="contain"
                 />
                 <TouchableOpacity
                   onPress={() => removeImage(index)}
-                  className="absolute top-2 right-2 bg-slate-800 w-7 h-7 items-center justify-center border border-slate-600 rounded-full"
+                  className="absolute top-2 right-2 bg-white/90 w-7 h-7 items-center justify-center border border-pond-sand rounded-full shadow-sm"
                 >
-                  <Text className="text-white text-xs font-bold">✕</Text>
+                  <Text className="text-pond-text text-xs font-bold">✕</Text>
                 </TouchableOpacity>
                 {/* Image indicator */}
-                <View className="absolute bottom-2 right-2 bg-slate-800/80 px-2 py-1 rounded">
+                <View className="absolute bottom-2 right-2 bg-black/50 px-2 py-1 rounded-full">
                   <Text className="text-white text-xs">{index + 1}/{imageUris.length}</Text>
                 </View>
               </View>
             ))}
           </ScrollView>
-          <Text className="text-slate-400 text-xs">
+          <Text className="text-pond-subtext text-xs">
             {imageUris.length}/{MAX_IMAGES} images • Swipe to see all
           </Text>
         </View>
@@ -485,43 +496,84 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
 
       {isExpanded && (
         <View className="flex-row justify-between items-center">
-          <TouchableOpacity
+          <ScalePressable
             onPress={pickImage}
-            className="flex-row items-center border border-slate-600 px-3 py-2"
+            className="flex-row items-center border border-pond-sand px-4 py-2 rounded-full bg-pond-page hover:bg-pond-sand/50"
             disabled={imageUris.length >= MAX_IMAGES}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              borderRadius: 9999,
+              borderWidth: 1,
+              borderColor: '#E8E6E1',
+              backgroundColor: '#FDFCF8' // pond-page
+            }}
           >
-            <Text className={`text-sm ${imageUris.length >= MAX_IMAGES ? 'text-slate-500' : 'text-slate-200'}`}>
+            <Text className={`text-sm font-medium ${imageUris.length >= MAX_IMAGES ? 'text-pond-subtext' : 'text-pond-text'}`}>
               📷 Add Image{imageUris.length > 0 ? 's' : ''} {imageUris.length >= MAX_IMAGES ? '(Max)' : ''}
             </Text>
-          </TouchableOpacity>
+          </ScalePressable>
 
-          <View className="flex-row gap-2">
-            <TouchableOpacity
+          <View className="flex-row gap-2 items-center">
+            {isPosting && imageUris.length > 0 && (
+              <View className="mr-2 flex-row items-center gap-2">
+                <View className="w-24 h-2 bg-pond-sand rounded-full overflow-hidden">
+                  <View
+                    className="h-full bg-pond-accent"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </View>
+                <Text className="text-xs text-pond-subtext font-medium">
+                  {Math.round(uploadProgress)}%
+                </Text>
+              </View>
+            )}
+
+            <ScalePressable
               onPress={() => {
                 setContent('');
                 setImageUris([]);
                 setIsExpanded(false);
               }}
-              className="border border-slate-600 px-3 py-2"
+              className="border border-pond-sand px-4 py-2 rounded-full hover:bg-pond-sand/50"
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 8,
+                borderRadius: 9999,
+                borderWidth: 1,
+                borderColor: '#E8E6E1'
+              }}
             >
-              <Text className="text-slate-200 text-sm">Cancel</Text>
-            </TouchableOpacity>
+              <Text className="text-pond-subtext text-sm font-medium">Cancel</Text>
+            </ScalePressable>
 
-            <TouchableOpacity
+            <ScalePressable
               onPress={handlePost}
               disabled={content.trim().length === 0 && imageUris.length === 0 || isPosting}
-              className={`px-4 py-2 ${
-                content.trim().length === 0 && imageUris.length === 0 || isPosting
-                  ? 'bg-slate-700 border border-slate-600'
-                  : 'bg-teal-600 border border-teal-600'
-              }`}
+              className={`px-6 py-2 rounded-full border ${content.trim().length === 0 && imageUris.length === 0 || isPosting
+                ? 'border-pond-sand shadow-sm'
+                : 'border-pond-accent shadow-md'
+                }`}
+              style={{
+                paddingHorizontal: 24,
+                paddingVertical: 8,
+                borderRadius: 9999,
+                borderWidth: 1,
+                backgroundColor: content.trim().length === 0 && imageUris.length === 0 || isPosting
+                  ? '#E8E6E1' // pond-sand
+                  : '#3A6B58', // pond-accent
+                borderColor: content.trim().length === 0 && imageUris.length === 0 || isPosting
+                  ? '#E8E6E1'
+                  : '#3A6B58'
+              }}
             >
-              <Text className={`text-sm font-semibold ${
-                content.trim().length === 0 && imageUris.length === 0 || isPosting
-                  ? 'text-slate-500'
-                  : 'text-white'
-              }`}>{isPosting ? 'Posting...' : 'Post'}</Text>
-            </TouchableOpacity>
+              <Text className={`text-sm font-bold ${content.trim().length === 0 && imageUris.length === 0 || isPosting
+                ? 'text-pond-subtext'
+                : 'text-white'
+                }`}>{isPosting ? 'Posting...' : 'Post'}</Text>
+            </ScalePressable>
           </View>
         </View>
       )}

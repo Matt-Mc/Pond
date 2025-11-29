@@ -6,8 +6,7 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase, ensureConnection } from '../lib/supabase';
 import { Post, Profile, ReactionGroup } from '../types/database';
 import ImageGallery from '../components/ImageGallery';
-import PostContent from '../components/PostContent';
-import PostReactions from '../components/PostReactions';
+import PostCard from '../components/PostCard';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { getFriendsCount } from '../lib/friendships';
 import { useToast } from '../lib/ToastContext';
@@ -29,7 +28,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const MAX_FRIENDS = 100;
 
-  
+
 
   // Fetch posts only after friendship status is determined
   useEffect(() => {
@@ -370,44 +369,42 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
-    <Container className="flex-1 bg-slate-900">
+    <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
-      <View className="bg-slate-800 border-b border-slate-700 py-3 px-4">
+      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
-          <Text className="text-teal-400 text-lg mr-2">←</Text>
-          <Text className="text-teal-400 text-base">Back to Feed</Text>
+          <Text className="text-pond-accent text-lg mr-2">←</Text>
+          <Text className="text-pond-accent text-base">Back to Feed</Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           {/* Profile Header */}
-          <View className="items-center mb-8">
+          <View className="items-center mb-8 bg-pond-surface p-6 rounded-3xl shadow-sm border border-pond-sand/50">
             <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="xl" className="mb-4" />
-            <Text className="text-2xl font-bold text-slate-100 mb-2">{displayName}</Text>
+            <Text className="text-2xl font-serif font-bold text-pond-text mb-2">{displayName}</Text>
             {profile?.bio && (
-              <Text className="text-slate-400 text-base mb-2 text-center">{profile.bio}</Text>
+              <Text className="text-pond-subtext text-base mb-2 text-center">{profile.bio}</Text>
             )}
-            <Text className="text-slate-500 text-sm mb-4">Joined {joinedDate}</Text>
+            <Text className="text-pond-subtext text-sm mb-4">Joined {joinedDate}</Text>
 
             {/* Friend action button */}
             <TouchableOpacity
               onPress={handleFriendAction}
-              className={`px-6 py-2 ${
-                friendshipStatus === 'accepted'
-                  ? 'border border-slate-600 bg-slate-800'
-                  : friendshipStatus === 'pending_received'
-                  ? 'bg-teal-600 border border-teal-600'
+              className={`px-6 py-2 rounded-full ${friendshipStatus === 'accepted'
+                ? 'border border-pond-sand bg-pond-surface'
+                : friendshipStatus === 'pending_received'
+                  ? 'bg-pond-accent border border-pond-accent'
                   : friendshipStatus === 'pending_sent'
-                  ? 'border border-slate-600 bg-slate-800'
-                  : 'bg-teal-600 border border-teal-600'
-              }`}
+                    ? 'border border-pond-sand bg-pond-surface'
+                    : 'bg-pond-accent border border-pond-accent'
+                }`}
             >
-              <Text className={`text-sm font-semibold ${
-                friendshipStatus === 'accepted' || friendshipStatus === 'pending_sent'
-                  ? 'text-slate-200'
-                  : 'text-white'
-              }`}>
+              <Text className={`text-sm font-semibold ${friendshipStatus === 'accepted' || friendshipStatus === 'pending_sent'
+                ? 'text-pond-text'
+                : 'text-white'
+                }`}>
                 {friendshipStatus === 'none' && 'Add Friend'}
                 {friendshipStatus === 'pending_sent' && 'Request Sent'}
                 {friendshipStatus === 'pending_received' && 'Accept Request'}
@@ -417,64 +414,53 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
           </View>
 
           {/* Stats */}
-          <View className="flex-row justify-center mb-8 pb-8 border-b border-slate-700">
+          <View className="flex-row justify-center mb-8 pb-8 border-b border-pond-sand/30">
             {/* Only show post count if viewing own profile or if friends */}
             {user && (userId === user.id || friendshipStatus === 'accepted') && (
               <View className="items-center mx-8">
-                <Text className="text-2xl font-bold text-teal-400">{posts.length}</Text>
-                <Text className="text-slate-400 text-sm">Posts</Text>
+                <Text className="text-2xl font-serif font-bold text-pond-accent">{posts.length}</Text>
+                <Text className="text-pond-subtext text-sm">Posts</Text>
               </View>
             )}
             <View className="items-center mx-8">
-              <Text className="text-2xl font-bold text-teal-400">{friendsCount}</Text>
-              <Text className="text-slate-400 text-sm">Friends</Text>
+              <Text className="text-2xl font-serif font-bold text-pond-accent">{friendsCount}</Text>
+              <Text className="text-pond-subtext text-sm">Friends</Text>
             </View>
           </View>
 
           {/* Posts */}
-          <Text className="text-xl font-bold text-slate-100 mb-6">Posts</Text>
+          <Text className="text-xl font-serif font-bold text-pond-text mb-6">Posts</Text>
 
           {loading ? (
             <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
+              <Text className="text-pond-subtext text-center text-base">
                 Loading posts...
               </Text>
             </View>
           ) : posts.length > 0 ? (
             posts.map((post) => (
-              <View
+              <PostCard
                 key={post.id}
-                className="mb-8 pb-8 border-b border-slate-700"
-              >
-                {/* Post header */}
-                <View className="flex-row items-center mb-3">
-                  <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="xs" className="mr-2" />
-                  <View>
-                    <Text className="text-slate-100 font-semibold text-base">{displayName}</Text>
-                    <Text className="text-slate-400 text-sm">{formatTimestamp(post.created_at)}</Text>
-                  </View>
-                </View>
-
-                {/* Post content */}
-                <View className="mb-3">
-                  <PostContent content={post.content} />
-                </View>
-
-                {/* Post images */}
-                {post.image_url && <ImageGallery imageUrls={post.image_url} />}
-
-                {/* Post reactions */}
-                <PostReactions
-                  postId={post.id}
-                  reactions={postReactions[post.id] || []}
-                  onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
-                  onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
-                />
-              </View>
+                post={{
+                  ...post,
+                  profiles: {
+                    id: profile?.id || userId,
+                    display_name: displayName,
+                    avatar_url: profile?.avatar_url || undefined,
+                    created_at: profile?.created_at || '',
+                    updated_at: profile?.updated_at || ''
+                  }
+                }}
+                currentUserId={user?.id || ''}
+                onNavigateToProfile={() => { }} // Already on profile
+                reactions={postReactions[post.id] || []}
+                onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
+                onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
+              />
             ))
           ) : (
             <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
+              <Text className="text-pond-subtext text-center text-base">
                 {user && userId !== user.id && friendshipStatus !== 'accepted'
                   ? 'Posts are only visible to friends'
                   : 'No posts yet.'}

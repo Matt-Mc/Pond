@@ -150,9 +150,9 @@ export async function downloadUserDataAsJson(userId: string, displayName: string
       }
 
       // Write file to cache directory
-      const fileUri = `${FileSystem.cacheDirectory}${fileName}`;
-      await FileSystem.writeAsStringAsync(fileUri, jsonString, {
-        encoding: FileSystem.EncodingType.UTF8,
+      const fileUri = `${(FileSystem as any).cacheDirectory}${fileName}`;
+      await (FileSystem as any).writeAsStringAsync(fileUri, jsonString, {
+        encoding: (FileSystem as any).EncodingType.UTF8,
       });
 
       // Share the file

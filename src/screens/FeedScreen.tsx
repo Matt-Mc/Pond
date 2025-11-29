@@ -1,49 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable, LayoutAnimation, UIManager } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Avatar from '../components/Avatar';
+
 import { SvgXml } from 'react-native-svg';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
-import ImageGallery from '../components/ImageGallery';
-import PostReactions from '../components/PostReactions';
-import PostContent from '../components/PostContent';
+
 import { supabase, ensureConnection } from '../lib/supabase';
 import { PostWithProfile, ReactionGroup } from '../types/database';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
 import { networkManager } from '../lib/networkManager';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import ScalePressable from '../components/ScalePressable';
+import PostCard from '../components/PostCard';
 
-const LOGO_SVG = `
-<svg width="50" height="50" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="100" cy="110" r="65" fill="#4A9FCC" opacity="0.3"/>
-  <ellipse cx="100" cy="110" rx="60" ry="40" fill="#5DADE2"/>
-  <ellipse cx="100" cy="110" rx="45" ry="30" fill="#85C1E9" opacity="0.5"/>
-  <ellipse cx="100" cy="110" rx="30" ry="20" fill="#AED6F1" opacity="0.5"/>
-  <line x1="40" y1="150" x2="40" y2="80" stroke="#2E7D32" stroke-width="3" stroke-linecap="round"/>
-  <ellipse cx="40" cy="70" rx="4" ry="12" fill="#6D4C41"/>
-  <line x1="160" y1="150" x2="160" y2="85" stroke="#2E7D32" stroke-width="3" stroke-linecap="round"/>
-  <ellipse cx="160" cy="75" rx="4" ry="12" fill="#6D4C41"/>
-  <ellipse cx="75" cy="105" rx="15" ry="12" fill="#43A047"/>
-  <path d="M 75 105 L 80 105 L 80 110" fill="none" stroke="#2E7D32" stroke-width="1.5"/>
-  <ellipse cx="125" cy="115" rx="14" ry="11" fill="#43A047"/>
-  <path d="M 125 115 L 130 115 L 130 120" fill="none" stroke="#2E7D32" stroke-width="1.5"/>
-  <circle cx="125" cy="112" r="3" fill="#FFE082"/>
-  <circle cx="122" cy="110" r="2.5" fill="#FFF9C4"/>
-  <circle cx="128" cy="110" r="2.5" fill="#FFF9C4"/>
-  <circle cx="125" cy="108" r="2.5" fill="#FFF9C4"/>
-  <path d="M 25 150 Q 20 120 18 100" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 28 150 Q 25 125 25 105" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 32 150 Q 30 130 28 110" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 175 150 Q 180 120 182 100" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 172 150 Q 175 125 175 105" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 168 150 Q 170 130 172 110" fill="none" stroke="#388E3C" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M 85 155 Q 87 145 88 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
-  <path d="M 90 155 Q 92 145 93 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
-  <path d="M 110 155 Q 108 145 107 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
-  <path d="M 115 155 Q 113 145 112 135" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"/>
-</svg>
-`;
+import { LOGO_SVG } from '../constants/assets';
 
 interface FeedScreenProps {
   onNavigateToProfile: () => void;
@@ -54,6 +26,12 @@ interface FeedScreenProps {
 
 type TimeRange = 'today' | 'yesterday' | 'week' | 'month' | 'all';
 
+if (Platform.OS === 'android') {
+  if (UIManager.setLayoutAnimationEnabledExperimental) {
+    UIManager.setLayoutAnimationEnabledExperimental(true);
+  }
+}
+
 export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch }: FeedScreenProps) {
   const { user, networkStatus } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
@@ -61,8 +39,9 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const [loading, setLoading] = useState(true);
   const [timeRange, setTimeRange] = useState<TimeRange>('week');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
+  const [newlyCreatedPostId, setNewlyCreatedPostId] = useState<string | null>(null);
 
-  const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange) => {
+  const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange, shouldAnimate: boolean = false) => {
     try {
       // Check if we're online before attempting to fetch
       if (!networkManager.isOnline()) {
@@ -206,6 +185,11 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         );
       } else {
         finalPosts = newPostsWithProfiles as PostWithProfile[];
+      }
+
+      // Animate layout changes if requested
+      if (shouldAnimate) {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       }
 
       // Update state with merged posts
@@ -363,10 +347,13 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
     setRefreshing(false);
   }, [fetchPosts]);
 
-  const handlePostCreated = () => {
+  const handlePostCreated = (postId?: string) => {
     // Refresh the feed after a new post is created
+    if (postId) {
+      setNewlyCreatedPostId(postId);
+    }
     setTimeRange('today');
-    fetchPosts(true); // Force refresh to show new post
+    fetchPosts(true, 'today', true); // Force refresh to show new post, with animation
   };
 
   const handleLoadMore = async () => {
@@ -406,7 +393,9 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
-    <Container className="flex-1 bg-slate-900">
+    <Container className="flex-1 bg-pond-page">
+
+
       <FeedHeader
         onNavigateToProfile={onNavigateToProfile}
         onNavigateToSettings={onNavigateToSettings}
@@ -418,91 +407,50 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         className="flex-1"
         contentContainerStyle={{ alignItems: 'center' }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
         }
       >
         <View className="w-full max-w-3xl px-4 py-6">
           <View className="flex-row items-center justify-center mb-8">
             <SvgXml xml={LOGO_SVG} width={50} height={50} />
-            <Text className="text-3xl font-bold text-white ml-3">
+            <Text className="text-3xl font-serif font-bold text-pond-accent ml-3">
               pond.
             </Text>
           </View>
 
           <CreatePostBox onPostCreated={handlePostCreated} />
 
-          <View className="border-b border-slate-700 my-8" />
+          <View className="border-b border-pond-accent/20 my-8" />
 
           {/* Show offline message if not connected */}
           {!networkStatus.isConnected || networkStatus.isInternetReachable === false ? (
-            <View className="py-8 px-4 bg-slate-800 rounded-lg border border-slate-700">
-              <Text className="text-slate-300 text-center text-base mb-2">
+            <View className="py-8 px-4 bg-pond-surface rounded-2xl border border-pond-sand shadow-md">
+              <Text className="text-pond-text text-center text-base mb-2 font-medium">
                 You're offline
               </Text>
-              <Text className="text-slate-500 text-center text-sm">
+              <Text className="text-pond-subtext text-center text-sm">
                 Connect to the internet to see your feed
               </Text>
             </View>
           ) : loading ? (
             <View className="py-8">
-              <Text className="text-slate-400 text-center text-base">
+              <Text className="text-pond-subtext text-center text-base">
                 Loading posts...
               </Text>
             </View>
           ) : posts.length > 0 ? (
             <>
-              {getFilteredPosts().map((post) => (
+              {getFilteredPosts().map((post, index) => (
                 <View
                   key={post.id}
-                  className="mb-8 pb-8 border-b border-slate-700"
                 >
-                  {/* Post header */}
-                  <Pressable
-                    className="flex-row items-center mb-3"
-                    onPress={() => onNavigateToUserProfile(post.user_id)}
-                  >
-                    {({ pressed }) => (
-                      <>
-                        <Avatar
-                          avatarUrl={post.profiles?.avatar_url}
-                          displayName={getDisplayName(post)}
-                          size="xs"
-                          className="mr-2"
-                          style={{
-                            opacity: pressed ? 0.8 : 1,
-                          }}
-                        />
-                        <View>
-                          <Text
-                            className="font-semibold text-base"
-                            style={{
-                              color: pressed ? '#5eead4' : '#f1f5f9',
-                            }}
-                          >
-                            {getDisplayName(post)}
-                          </Text>
-                          <Text className="text-slate-400 text-sm">
-                            {formatTimestamp(post.created_at)}
-                          </Text>
-                        </View>
-                      </>
-                    )}
-                  </Pressable>
-
-                  {/* Post content */}
-                  <View className="mb-3">
-                    <PostContent content={post.content} />
-                  </View>
-
-                  {/* Post images */}
-                  {post.image_url && <ImageGallery imageUrls={post.image_url} />}
-
-                  {/* Post reactions */}
-                  <PostReactions
-                    postId={post.id}
+                  <PostCard
+                    post={post}
+                    currentUserId={user?.id}
                     reactions={postReactions[post.id] || []}
                     onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
                     onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
+                    onNavigateToProfile={onNavigateToUserProfile}
                   />
                 </View>
               ))}
@@ -510,25 +458,33 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
               {/* Load More Button */}
               {getNextTimeRange() && (
                 <View className="py-6 items-center">
-                  <TouchableOpacity
+                  <ScalePressable
                     onPress={handleLoadMore}
-                    className="border border-teal-600 px-6 py-3"
+                    className="bg-pond-accent border border-pond-accent px-8 py-3 rounded-full shadow-md hover:bg-pond-accent-hover"
+                    style={{
+                      backgroundColor: '#3A6B58', // Explicit pond-accent
+                      borderColor: '#3A6B58',
+                      borderWidth: 1,
+                      borderRadius: 9999,
+                      paddingHorizontal: 32,
+                      paddingVertical: 12,
+                    }}
                   >
-                    <Text className="text-teal-400 text-base font-semibold">
+                    <Text className="text-white text-base font-bold">
                       {getLoadMoreButtonText()}
                     </Text>
-                  </TouchableOpacity>
+                  </ScalePressable>
                 </View>
               )}
             </>
           ) : null}
 
           {!loading && posts.length === 0 && (
-            <View className="py-8">
-              <Text className="text-slate-400 text-center text-base mb-4">
-                No posts in your feed yet.
+            <View className="py-12 bg-pond-surface rounded-3xl border border-pond-sand/50 p-8 shadow-md">
+              <Text className="text-pond-text text-center text-lg font-serif mb-4">
+                The pond is quiet.
               </Text>
-              <Text className="text-slate-500 text-center text-sm">
+              <Text className="text-pond-subtext text-center text-base">
                 Add friends to see their posts here. Use the search bar to find people!
               </Text>
             </View>
