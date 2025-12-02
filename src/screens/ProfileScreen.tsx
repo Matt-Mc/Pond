@@ -5,6 +5,7 @@ import LazyImage from '../components/LazyImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
+import LoadingFrog from '../components/LoadingFrog';
 import { supabase, ensureConnection } from '../lib/supabase';
 import { Post, ReactionGroup } from '../types/database';
 import { deletePostImage, uploadPostImage } from '../lib/storage';
@@ -593,6 +594,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                             <TouchableOpacity
                               onPress={() => handleSaveEdit(post.id)}
                               className="flex-1 bg-pond-accent px-3 py-2 rounded-full"
+                              style={{ backgroundColor: '#3A6B58' }}
                             >
                               <Text className="text-white text-sm font-semibold text-center">Save Changes</Text>
                             </TouchableOpacity>
@@ -604,7 +606,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
                 ) : (
                   <View className="py-12 bg-pond-surface rounded-3xl border border-pond-sand/30 items-center p-8">
                     <Text className="text-4xl mb-4">📝</Text>
-                    <Text className="text-pond-text text-lg font-serif mb-2">No posts yet</Text>
+                    <LoadingFrog message="No posts yet." showQuote={true} />
                     <Text className="text-pond-subtext text-center">
                       Share your thoughts with the pond! Your posts will appear here.
                     </Text>

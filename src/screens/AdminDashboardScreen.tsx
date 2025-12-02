@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Platform, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { isAdmin, fetchDashboardMetrics, DashboardMetrics } from '../lib/admin';
+import LoadingFrog from '../components/LoadingFrog';
 
 interface AdminDashboardScreenProps {
   onBack: () => void;
@@ -98,7 +99,7 @@ export default function AdminDashboardScreen({ onBack }: AdminDashboardScreenPro
 
           {loading && !metrics ? (
             <View className="items-center justify-center py-20">
-              <ActivityIndicator size="large" color="#14b8a6" />
+              <LoadingFrog message="Loading users..." />
               <Text className="text-slate-400 mt-4">Loading metrics...</Text>
             </View>
           ) : metrics ? (

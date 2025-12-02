@@ -3,6 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native
 import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
+import LoadingFrog from '../components/LoadingFrog';
 import { supabase, ensureConnection } from '../lib/supabase';
 import { Post, Profile, ReactionGroup } from '../types/database';
 import ImageGallery from '../components/ImageGallery';
@@ -463,7 +464,7 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
               <Text className="text-pond-subtext text-center text-base">
                 {user && userId !== user.id && friendshipStatus !== 'accepted'
                   ? 'Posts are only visible to friends'
-                  : 'No posts yet.'}
+                  : <LoadingFrog message="No posts yet." showQuote={true} />}
               </Text>
             </View>
           )}

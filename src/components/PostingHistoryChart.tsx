@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, Platform, Dimensions } from 'react-native';
+import LoadingFrog from './LoadingFrog';
 import { ContributionDay } from '../types/database';
 import * as Clipboard from 'expo-clipboard';
 import { useToast } from '../lib/ToastContext';
@@ -391,7 +392,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
               borderRadius: 2,
             }}
           />
-          <Text className="text-pond-subtext text-xs ml-2">No posts</Text>
+          <LoadingFrog size={40} showQuote={false} message="No posts" />
         </View>
         <View className="flex-row items-center">
           <View

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator, Image } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
-import { SvgXml } from 'react-native-svg';
+import { LOGO_IMAGE, FROG_IMAGE } from '../constants/assets';
 import { withTimeout } from '../lib/sessionTimeout';
 import { validateInviteCode, recordReferral } from '../lib/invites';
+import LoadingFrog from '../components/LoadingFrog';
+import LoadingScreen from '../components/LoadingScreen';
 
 interface SignInScreenProps {
   onNavigateToResetPassword?: (email: string) => void;
@@ -39,20 +41,7 @@ function getErrorMessage(error: any): string {
   return message || 'Authentication failed. Please try again.';
 }
 
-const LOGO_SVG = `
-<svg width="120" height="120" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="100" cy="110" r="65" fill="#3A6B58" opacity="0.1"/>
-  <ellipse cx="100" cy="110" rx="60" ry="40" fill="#3A6B58" opacity="0.2"/>
-  <ellipse cx="100" cy="110" rx="45" ry="30" fill="#3A6B58" opacity="0.3"/>
-  <line x1="40" y1="150" x2="40" y2="80" stroke="#2C5243" stroke-width="3" stroke-linecap="round"/>
-  <ellipse cx="40" cy="70" rx="4" ry="12" fill="#D48C70"/>
-  <line x1="160" y1="150" x2="160" y2="85" stroke="#2C5243" stroke-width="3" stroke-linecap="round"/>
-  <ellipse cx="160" cy="75" rx="4" ry="12" fill="#D48C70"/>
-  <ellipse cx="75" cy="105" rx="15" ry="12" fill="#3A6B58"/>
-  <path d="M 25 150 Q 20 120 18 100" fill="none" stroke="#3A6B58" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
-  <path d="M 175 150 Q 180 120 182 100" fill="none" stroke="#3A6B58" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
-</svg>
-`;
+
 
 export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLanding, inviteCode: initialInviteCode }: SignInScreenProps = {}) {
   const [email, setEmail] = useState('');
@@ -366,10 +355,23 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
         </View>
       )}
 
+      <LoadingScreen visible={loading} message={isSignUp ? "Creating your account..." : "Signing you in..."} />
+
       <View className="flex-1 items-center justify-center p-6">
-        <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full max-w-md rounded-3xl shadow-sm">
+        <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full max-w-md rounded-3xl shadow-sm" style={{ position: 'relative' }}>
+          <Image
+            source={FROG_IMAGE}
+            style={{
+              width: 150,
+              height: 150,
+              position: 'absolute',
+              top: -80,
+              left: -10,
+              zIndex: 10
+            }}
+            resizeMode="contain"
+          />
           <View className="mb-8 items-center">
-            <SvgXml xml={LOGO_SVG} width={120} height={120} />
             <Text className="text-3xl font-serif font-bold text-pond-text mb-2 text-center mt-4">
               Welcome to pond.
             </Text>
@@ -429,11 +431,12 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
 
               <TouchableOpacity
                 className={`py-3 mb-4 rounded-full shadow-sm ${isVerifying2FA || mfaCode.length !== 6
-                    ? 'bg-pond-sand/50 border border-pond-sand'
-                    : 'bg-pond-accent border border-pond-accent'
+                  ? 'bg-pond-sand/50 border border-pond-sand'
+                  : 'bg-pond-accent border border-pond-accent'
                   }`}
                 onPress={handleVerify2FA}
                 disabled={isVerifying2FA || mfaCode.length !== 6}
+                style={!(isVerifying2FA || mfaCode.length !== 6) ? { backgroundColor: '#3A6B58' } : {}}
               >
                 {isVerifying2FA ? (
                   <View className="flex-row items-center justify-center">
@@ -473,6 +476,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                 className={`py-3 mb-4 rounded-full shadow-sm ${loading ? 'bg-pond-sand/50 border border-pond-sand' : 'bg-pond-accent border border-pond-accent'}`}
                 onPress={handleForgotPassword}
                 disabled={loading}
+                style={!loading ? { backgroundColor: '#3A6B58' } : {}}
               >
                 <Text className="text-white text-center font-bold text-base">
                   {loading ? 'Sending...' : 'Send Reset Link'}
@@ -598,9 +602,10 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                 className={`py-3 mb-4 rounded-full shadow-sm ${loading ? 'bg-pond-sand/50 border border-pond-sand' : 'bg-pond-accent border border-pond-accent'}`}
                 onPress={handleAuth}
                 disabled={loading}
+                style={!loading ? { backgroundColor: '#3A6B58' } : {}}
               >
                 <Text className="text-white text-center font-bold text-base">
-                  {loading ? 'Loading...' : isSignUp ? 'Sign Up' : 'Sign In'}
+                  {loading ? 'Please wait...' : isSignUp ? 'Sign Up' : 'Sign In'}
                 </Text>
               </TouchableOpacity>
 
