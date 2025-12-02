@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, Share, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Platform, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '../lib/AuthContext';
+import LoadingFrog from '../components/LoadingFrog';
 import { useToast } from '../lib/ToastContext';
 import {
   getOrCreateInviteCode,
@@ -165,7 +166,7 @@ export default function InvitesScreen({ onBack, onNavigateToUserProfile }: Invit
       {/* Content */}
       {loading ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#3A6B58" />
+          <LoadingFrog message="Loading invites..." />
           <Text className="text-pond-subtext mt-4">Loading invite data...</Text>
         </View>
       ) : (

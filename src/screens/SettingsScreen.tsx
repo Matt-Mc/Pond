@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch } from 'react-native';
 import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
 import { useAuth } from '../lib/AuthContext';
+import LoadingFrog from '../components/LoadingFrog';
 import { uploadProfileImage, deleteProfileImage } from '../lib/storage';
 import { supabase } from '../lib/supabase';
 import { downloadUserDataAsJson } from '../lib/dataExport';
@@ -605,8 +606,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                   >
                     {isUploading ? (
                       <View className="flex-row items-center justify-center">
-                        <ActivityIndicator size="small" color="#3A6B58" />
-                        <Text className="text-pond-text text-center font-medium text-sm ml-2">Uploading...</Text>
+                        <LoadingFrog size={40} showQuote={false} message="Uploading..." />
                       </View>
                     ) : (
                       <Text className="text-pond-text text-center font-medium text-sm">
@@ -703,10 +703,11 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                 onPress={handleSaveProfile}
                 disabled={isSaving}
                 className="bg-pond-accent border border-pond-accent px-4 py-3 rounded-full shadow-sm"
+                style={!isSaving ? { backgroundColor: '#3A6B58' } : {}}
               >
                 {isSaving ? (
                   <View className="flex-row items-center justify-center">
-                    <ActivityIndicator size="small" color="#ffffff" />
+                    <LoadingFrog size={20} showQuote={false} message="" />
                     <Text className="text-white text-center font-semibold text-base ml-2">Saving Changes...</Text>
                   </View>
                 ) : (
@@ -757,10 +758,11 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                       onPress={handleChangePassword}
                       disabled={isChangingPassword}
                       className="flex-1 bg-pond-accent border border-pond-accent px-4 py-2 rounded-full"
+                      style={!isChangingPassword ? { backgroundColor: '#3A6B58' } : {}}
                     >
                       {isChangingPassword ? (
                         <View className="flex-row items-center justify-center">
-                          <ActivityIndicator size="small" color="#ffffff" />
+                          <LoadingFrog size={20} showQuote={false} message="" />
                           <Text className="text-white text-center font-medium text-sm ml-2">Changing...</Text>
                         </View>
                       ) : (
@@ -858,7 +860,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                       >
                         {isVerifying2FA ? (
                           <View className="flex-row items-center justify-center">
-                            <ActivityIndicator size="small" color="#ffffff" />
+                            <LoadingFrog size={20} showQuote={false} message="" />
                             <Text className="text-white text-center font-medium text-sm ml-2">Verifying...</Text>
                           </View>
                         ) : (
@@ -904,7 +906,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                       {isExportingData ? 'Preparing download...' : 'Get a copy of your posts and profile data'}
                     </Text>
                   </View>
-                  {isExportingData && <ActivityIndicator size="small" color="#3A6B58" />}
+                  {isExportingData && <LoadingFrog size={20} showQuote={false} message="" />}
                 </View>
               </TouchableOpacity>
 

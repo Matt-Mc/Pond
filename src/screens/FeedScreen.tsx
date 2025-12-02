@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable, LayoutAnimation, UIManager } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable, LayoutAnimation, UIManager, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SvgXml } from 'react-native-svg';
+
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
 
@@ -15,7 +15,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import ScalePressable from '../components/ScalePressable';
 import PostCard from '../components/PostCard';
 
-import { LOGO_SVG } from '../constants/assets';
+import { LOGO_IMAGE } from '../constants/assets';
 
 interface FeedScreenProps {
   onNavigateToProfile: () => void;
@@ -411,13 +411,6 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         }
       >
         <View className="w-full max-w-3xl px-4 py-6">
-          <View className="flex-row items-center justify-center mb-8">
-            <SvgXml xml={LOGO_SVG} width={50} height={50} />
-            <Text className="text-3xl font-serif font-bold text-pond-accent ml-3">
-              pond.
-            </Text>
-          </View>
-
           <CreatePostBox onPostCreated={handlePostCreated} />
 
           <View className="border-b border-pond-accent/20 my-8" />

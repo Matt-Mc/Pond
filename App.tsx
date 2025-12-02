@@ -1,13 +1,14 @@
 import './src/lib/selectionPolyfill';
 import "./global.css";
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View, Text } from 'react-native';
+import { ActivityIndicator, View, Text, AppState, AppStateStatus } from 'react-native';
 import { useState, useEffect } from 'react';
-import { SvgXml } from 'react-native-svg';
-import { LOGO_SVG } from './src/constants/assets';
+import { Image } from 'react-native';
+import { LOGO_IMAGE } from './src/constants/assets';
 import { AuthProvider, useAuth } from './src/lib/AuthContext';
 import { ToastProvider } from './src/lib/ToastContext';
 import LandingScreen from './src/screens/LandingScreen';
+import LoadingScreen from './src/components/LoadingScreen';
 import SignInScreen from './src/screens/SignInScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import FeedScreen from './src/screens/FeedScreen';
@@ -36,6 +37,7 @@ function AppContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [authTimeout, setAuthTimeout] = useState(false);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [isReturning, setIsReturning] = useState(false);
 
   const [fontsLoaded] = useFonts({
     Merriweather_400Regular,
@@ -104,6 +106,32 @@ function AppContent() {
     }
   }, [user]);
 
+  // Handle AppState changes (background -> active)
+  useEffect(() => {
+    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+      if (nextAppState === 'active' && user) {
+        console.log('App returned to foreground - verifying session');
+        setIsReturning(true);
+
+        // Minimum delay to show the "Welcome back" message
+        const minDelayPromise = new Promise(resolve => setTimeout(resolve, 1500));
+
+        // We can add session verification logic here if needed, 
+        // but AuthContext handles token refreshing automatically.
+        // This is mostly for UX to show the "Slow down" message.
+
+        await minDelayPromise;
+        setIsReturning(false);
+      }
+    };
+
+    const subscription = AppState.addEventListener('change', handleAppStateChange);
+
+    return () => {
+      subscription.remove();
+    };
+  }, [user]);
+
   if (!fontsLoaded) {
     return null;
   }
@@ -111,7 +139,7 @@ function AppContent() {
   if (loading && !authTimeout) {
     return (
       <View className="flex-1 bg-pond-page items-center justify-center">
-        <SvgXml xml={LOGO_SVG} width={80} height={80} />
+        <Image source={LOGO_IMAGE} style={{ width: 80, height: 80 }} resizeMode="contain" />
         <Text className="text-3xl font-serif font-bold text-pond-accent mt-4">
           pond.
         </Text>
@@ -230,6 +258,7 @@ function AppContent() {
         <AdminDashboardScreen onBack={() => setCurrentScreen('settings')} />
       )}
       <CommunityButton />
+      <LoadingScreen visible={isReturning} message="Welcome back..." />
       <InstallPWA />
       <StatusBar style="light" />
     </>

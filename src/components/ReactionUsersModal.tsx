@@ -1,5 +1,7 @@
-import { Modal, View, Text, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { useEffect, useState, useCallback } from 'react';
+import Avatar from './Avatar';
+import LoadingFrog from './LoadingFrog';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types/database';
 
@@ -75,7 +77,7 @@ export default function ReactionUsersModal({
           <ScrollView className="max-h-80">
             {loading ? (
               <View className="p-8 items-center">
-                <ActivityIndicator size="large" color="#14b8a6" />
+                <LoadingFrog message="Loading reactions..." />
               </View>
             ) : (
               <View className="p-2">
