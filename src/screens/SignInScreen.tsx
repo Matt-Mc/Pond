@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator, Image } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -46,6 +46,10 @@ function getErrorMessage(error: any): string {
 export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLanding, inviteCode: initialInviteCode }: SignInScreenProps = {}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  
+  // Refs for text inputs
+  const passwordRef = useRef<TextInput>(null);
+  const confirmPasswordRef = useRef<TextInput>(null);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
@@ -520,12 +524,15 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                   autoCapitalize="none"
                   keyboardType="email-address"
                   editable={!loading}
+                  returnKeyType="next"
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                 />
               </View>
 
               <View className="mb-2">
                 <Text className="text-pond-text font-medium mb-2">Password</Text>
                 <TextInput
+                  ref={passwordRef}
                   className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text rounded-xl"
                   placeholder="••••••••"
                   placeholderTextColor="#9CA3AF"
@@ -533,6 +540,8 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                   onChangeText={setPassword}
                   secureTextEntry
                   editable={!loading}
+                  returnKeyType={isSignUp ? "next" : "go"}
+                  onSubmitEditing={() => isSignUp ? confirmPasswordRef.current?.focus() : handleAuth()}
                 />
               </View>
 
@@ -552,13 +561,16 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
                 <View className="mb-6 mt-4">
                   <Text className="text-pond-text font-medium mb-2">Confirm Password</Text>
                   <TextInput
-                    className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text rounded-xl"
+                    ref={confirmPasswordRef}
+                    className="border px-4 py-3 text-base text-pond-text rounded-xl border-pond-sand bg-pond-page"
                     placeholder="••••••••"
                     placeholderTextColor="#9CA3AF"
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     secureTextEntry
                     editable={!loading}
+                    returnKeyType="go"
+                    onSubmitEditing={handleAuth}
                   />
                 </View>
               )}

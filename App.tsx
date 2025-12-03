@@ -38,6 +38,7 @@ function AppContent() {
   const [authTimeout, setAuthTimeout] = useState(false);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [isReturning, setIsReturning] = useState(false);
+  const [backgroundTime, setBackgroundTime] = useState<number | null>(null);
 
   const [fontsLoaded] = useFonts({
     Merriweather_400Regular,
@@ -109,19 +110,31 @@ function AppContent() {
   // Handle AppState changes (background -> active)
   useEffect(() => {
     const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-      if (nextAppState === 'active' && user) {
-        console.log('App returned to foreground - verifying session');
-        setIsReturning(true);
+      if (nextAppState === 'background' && user) {
+        // Record when app goes to background
+        setBackgroundTime(Date.now());
+        console.log('App went to background');
+      } else if (nextAppState === 'active' && user && backgroundTime) {
+        const timeInBackground = Date.now() - backgroundTime;
+        const fiveMinutes = 5 * 60 * 1000; // 5 minutes in milliseconds
+        
+        console.log(`App returned to foreground after ${Math.round(timeInBackground / 1000)}s`);
+        
+        // Only show loading screen if user was away for more than 5 minutes
+        if (timeInBackground > fiveMinutes) {
+          console.log('Showing welcome back screen (user was away for > 5 minutes)');
+          setIsReturning(true);
 
-        // Minimum delay to show the "Welcome back" message
-        const minDelayPromise = new Promise(resolve => setTimeout(resolve, 1500));
+          // Minimum delay to show the "Welcome back" message
+          const minDelayPromise = new Promise(resolve => setTimeout(resolve, 1500));
 
-        // We can add session verification logic here if needed, 
-        // but AuthContext handles token refreshing automatically.
-        // This is mostly for UX to show the "Slow down" message.
-
-        await minDelayPromise;
-        setIsReturning(false);
+          await minDelayPromise;
+          setIsReturning(false);
+        } else {
+          console.log('No welcome back screen (user was away for < 5 minutes)');
+        }
+        
+        setBackgroundTime(null);
       }
     };
 
@@ -130,7 +143,7 @@ function AppContent() {
     return () => {
       subscription.remove();
     };
-  }, [user]);
+  }, [user, backgroundTime]);
 
   if (!fontsLoaded) {
     return null;

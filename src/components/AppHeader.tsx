@@ -309,9 +309,9 @@ export default function AppHeader({
         {/* Logout button */}
         <TouchableOpacity
           onPress={handleSignOut}
-          className="border border-teal-600 px-3 py-1"
+          className="bg-pond-accent px-4 py-2 rounded-full hover:bg-pond-accent-hover transition-colors shadow-md"
         >
-          <Text className="text-teal-400 text-sm">Logout</Text>
+          <Text className="text-white text-sm font-medium">Logout</Text>
         </TouchableOpacity>
       </View>
     </View>
