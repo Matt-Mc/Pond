@@ -228,9 +228,9 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
         {/* Logout button - Minimalist icon or text */}
         <TouchableOpacity
           onPress={handleSignOut}
-          className="px-3 py-1"
+          className="bg-pond-accent px-4 py-2 rounded-full hover:bg-pond-accent-hover transition-colors shadow-md"
         >
-          <Text className="text-pond-subtext text-sm font-medium hover:text-pond-text">Logout</Text>
+          <Text className="text-white text-sm font-medium">Logout</Text>
         </TouchableOpacity>
       </View>
     </View>

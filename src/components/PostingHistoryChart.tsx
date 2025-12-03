@@ -392,7 +392,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
               borderRadius: 2,
             }}
           />
-          <LoadingFrog size={40} showQuote={false} message="No posts" />
+          <Text className="text-pond-subtext text-xs ml-2">No posts</Text>
         </View>
         <View className="flex-row items-center">
           <View
