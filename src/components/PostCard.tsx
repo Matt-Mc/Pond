@@ -4,6 +4,7 @@ import Avatar from './Avatar';
 import PostContent from './PostContent';
 import ImageGallery from './ImageGallery';
 import PostReactions from './PostReactions';
+import CommentSection from './CommentSection';
 import { PostWithProfile, ReactionGroup } from '../types/database';
 import ScalePressable from './ScalePressable';
 import { showConfirm } from '../lib/alerts';
@@ -126,6 +127,13 @@ export default function PostCard({
                     reactions={reactions}
                     onAddReaction={onAddReaction}
                     onRemoveReaction={onRemoveReaction}
+                />
+
+                {/* Comments */}
+                <CommentSection
+                    postId={post.id}
+                    postOwnerId={post.user_id}
+                    onNavigateToProfile={onNavigateToProfile}
                 />
             </View>
         </View>
