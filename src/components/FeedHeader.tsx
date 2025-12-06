@@ -4,12 +4,14 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import Avatar from './Avatar';
 import { useToast } from '../lib/ToastContext';
+import NotificationBell from './NotificationBell';
 
 interface FeedHeaderProps {
   onNavigateToProfile: () => void;
   onNavigateToSettings: () => void;
   onNavigateToUserProfile: (userId: string) => void;
   onNavigateToSearch: (query: string) => void;
+  onNavigateToNotifications: () => void;
 }
 
 interface SearchResult {
@@ -18,7 +20,7 @@ interface SearchResult {
   avatar_url?: string;
 }
 
-export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch }: FeedHeaderProps) {
+export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch, onNavigateToNotifications }: FeedHeaderProps) {
   const { user, signOut } = useAuth();
   const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
@@ -225,13 +227,18 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           )}
         </View>
 
-        {/* Logout button - Minimalist icon or text */}
-        <TouchableOpacity
-          onPress={handleSignOut}
-          className="bg-pond-accent px-4 py-2 rounded-full hover:bg-pond-accent-hover transition-colors shadow-md"
-        >
-          <Text className="text-white text-sm font-medium">Logout</Text>
-        </TouchableOpacity>
+        {/* Notifications and Logout */}
+        <View className="flex-row items-center">
+          <NotificationBell onPress={onNavigateToNotifications} className="mr-3" />
+
+          {/* Logout button - Minimalist icon or text */}
+          <TouchableOpacity
+            onPress={handleSignOut}
+            className="bg-pond-accent px-4 py-2 rounded-full hover:bg-pond-accent-hover transition-colors shadow-md"
+          >
+            <Text className="text-white text-sm font-medium">Logout</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     </View>
   );

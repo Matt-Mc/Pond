@@ -22,12 +22,13 @@ import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
 import PrivacyPolicyScreen from './src/screens/PrivacyPolicyScreen';
 import TermsOfUseScreen from './src/screens/TermsOfUseScreen';
 import InvitesScreen from './src/screens/InvitesScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
 import CommunityButton from './src/components/CommunityButton';
 import InstallPWA from './src/components/InstallPWA';
 import { useFonts, Merriweather_400Regular, Merriweather_700Bold } from '@expo-google-fonts/merriweather';
 import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 
-type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse' | 'invites';
+type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse' | 'invites' | 'notifications';
 
 function AppContent() {
   const { user, loading, lastSignOutWasTimeout, clearTimeoutFlag } = useAuth();
@@ -49,7 +50,6 @@ function AppContent() {
   });
 
   // Set initial screen to feed when user is logged in
-  // Must be before any conditional returns to follow Rules of Hooks
   useEffect(() => {
     console.log('App.tsx - User state changed:', !!user, 'Current screen:', currentScreen);
 
@@ -69,9 +69,9 @@ function AppContent() {
         setCurrentScreen('landing');
       }
     }
-  }, [user, currentScreen, lastSignOutWasTimeout, clearTimeoutFlag]); // Include currentScreen to ensure it runs when either changes
+  }, [user, currentScreen, lastSignOutWasTimeout, clearTimeoutFlag]);
 
-  // Add timeout for auth loading to prevent infinite spinner
+  // Add timeout for auth loading
   useEffect(() => {
     if (loading) {
       const timeout = setTimeout(() => {
@@ -117,9 +117,9 @@ function AppContent() {
       } else if (nextAppState === 'active' && user && backgroundTime) {
         const timeInBackground = Date.now() - backgroundTime;
         const fiveMinutes = 5 * 60 * 1000; // 5 minutes in milliseconds
-        
+
         console.log(`App returned to foreground after ${Math.round(timeInBackground / 1000)}s`);
-        
+
         // Only show loading screen if user was away for more than 5 minutes
         if (timeInBackground > fiveMinutes) {
           console.log('Showing welcome back screen (user was away for > 5 minutes)');
@@ -133,7 +133,7 @@ function AppContent() {
         } else {
           console.log('No welcome back screen (user was away for < 5 minutes)');
         }
-        
+
         setBackgroundTime(null);
       }
     };
@@ -222,6 +222,7 @@ function AppContent() {
           onNavigateToSettings={() => setCurrentScreen('settings')}
           onNavigateToUserProfile={handleNavigateToUserProfile}
           onNavigateToSearch={handleNavigateToSearch}
+          onNavigateToNotifications={() => setCurrentScreen('notifications')}
         />
       )}
       {currentScreen === 'profile' && (
@@ -269,6 +270,16 @@ function AppContent() {
       )}
       {currentScreen === 'adminDashboard' && (
         <AdminDashboardScreen onBack={() => setCurrentScreen('settings')} />
+      )}
+      {currentScreen === 'notifications' && (
+        <NotificationsScreen
+          onBack={() => setCurrentScreen('feed')}
+          onNavigateToFriendRequests={() => setCurrentScreen('friendRequests')}
+          onNavigateToPost={(postId) => {
+            // Navigate to feed for now
+            setCurrentScreen('feed');
+          }}
+        />
       )}
       <CommunityButton />
       <LoadingScreen visible={isReturning} message="Welcome back..." />
