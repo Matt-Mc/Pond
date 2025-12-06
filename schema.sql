@@ -448,3 +448,49 @@ COMMENT ON TABLE posting_history IS 'Tracks daily posting activity for binary co
 COMMENT ON COLUMN posting_history.post_date IS 'The date (UTC) when the user posted';
 COMMENT ON COLUMN posting_history.post_count IS 'Number of posts made on this date (displayed as binary: 0 or 1+ in UI)';
 
+-- ============================================================================
+-- POST COMMENTS TABLE
+-- ============================================================================
+
+-- Table to store comments on posts (flat, non-threaded)
+CREATE TABLE public.post_comments (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  post_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  content text NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT post_comments_pkey PRIMARY KEY (id),
+  CONSTRAINT post_comments_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.posts(id) ON DELETE CASCADE,
+  CONSTRAINT post_comments_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+);
+
+-- Indexes for efficient querying
+CREATE INDEX idx_post_comments_post_id ON post_comments(post_id);
+CREATE INDEX idx_post_comments_user_id ON post_comments(user_id);
+CREATE INDEX idx_post_comments_created_at ON post_comments(created_at);
+
+-- Enable RLS
+ALTER TABLE post_comments ENABLE ROW LEVEL SECURITY;
+
+-- RLS Policies
+CREATE POLICY "Comments are viewable by authenticated users"
+    ON post_comments FOR SELECT
+    TO authenticated
+    USING (true);
+
+CREATE POLICY "Users can create their own comments"
+    ON post_comments FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete own comments or comments on their posts"
+    ON post_comments FOR DELETE
+    TO authenticated
+    USING (
+        auth.uid() = user_id 
+        OR auth.uid() = (SELECT user_id FROM posts WHERE id = post_id)
+    );
+
+-- Table comment
+COMMENT ON TABLE post_comments IS 'Flat comments on posts (no threading)';
+COMMENT ON COLUMN post_comments.content IS 'Comment text content';

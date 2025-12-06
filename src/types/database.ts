@@ -70,3 +70,13 @@ export interface ContributionDay {
   count: number;
   level: 0 | 1; // Binary: 0 = no posts, 1 = posted
 }
+
+export interface Comment {
+  id: string;
+  post_id: string;
+  user_id: string;
+  user_display_name: string;
+  user_avatar_url?: string;
+  content: string;
+  created_at: string;
+}
