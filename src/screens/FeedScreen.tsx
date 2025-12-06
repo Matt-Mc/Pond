@@ -22,6 +22,7 @@ interface FeedScreenProps {
   onNavigateToSettings: () => void;
   onNavigateToUserProfile: (userId: string) => void;
   onNavigateToSearch: (query: string) => void;
+  onNavigateToNotifications: () => void;
 }
 
 type TimeRange = 'today' | 'yesterday' | 'week' | 'month' | 'all';
@@ -32,7 +33,7 @@ if (Platform.OS === 'android') {
   }
 }
 
-export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch }: FeedScreenProps) {
+export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch, onNavigateToNotifications }: FeedScreenProps) {
   const { user, networkStatus } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
@@ -401,6 +402,7 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
         onNavigateToSettings={onNavigateToSettings}
         onNavigateToUserProfile={onNavigateToUserProfile}
         onNavigateToSearch={onNavigateToSearch}
+        onNavigateToNotifications={onNavigateToNotifications}
       />
 
       <ScrollView

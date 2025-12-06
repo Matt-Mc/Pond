@@ -27,6 +27,9 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
   const [bio, setBio] = useState('');
   const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
   const [showEmail, setShowEmail] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [notifyFriendRequests, setNotifyFriendRequests] = useState(true);
+  const [notifyComments, setNotifyComments] = useState(true);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -104,7 +107,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
       // Load settings data (private info)
       const { data: settingsData, error: settingsError } = await supabase
         .from('profile_settings')
-        .select('show_own_posts_in_feed, show_email')
+        .select('show_own_posts_in_feed, show_email, notifications_enabled, notify_friend_requests, notify_comments')
         .eq('user_id', user?.id)
         .single();
 
@@ -117,6 +120,15 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
         }
         if (settingsData?.show_email !== undefined) {
           setShowEmail(settingsData.show_email);
+        }
+        if (settingsData?.notifications_enabled !== undefined) {
+          setNotificationsEnabled(settingsData.notifications_enabled);
+        }
+        if (settingsData?.notify_friend_requests !== undefined) {
+          setNotifyFriendRequests(settingsData.notify_friend_requests);
+        }
+        if (settingsData?.notify_comments !== undefined) {
+          setNotifyComments(settingsData.notify_comments);
         }
       }
     } catch (error) {
@@ -150,6 +162,9 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
           .update({
             show_own_posts_in_feed: showOwnPostsInFeed,
             show_email: showEmail,
+            notifications_enabled: notificationsEnabled,
+            notify_friend_requests: notifyFriendRequests,
+            notify_comments: notifyComments,
             updated_at: new Date().toISOString(),
           })
           .eq('user_id', user.id) as any
@@ -698,6 +713,55 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
                 </View>
               </View>
 
+              {/* Notification Settings */}
+              <View className="border-t border-pond-sand/30 pt-4 mb-6">
+                <Text className="text-pond-text font-semibold mb-3 text-base">Notification Settings</Text>
+
+                <View className="flex-row items-center justify-between mb-4">
+                  <View className="flex-1 mr-4">
+                    <Text className="text-pond-text font-medium mb-1">Enable Notifications</Text>
+                    <Text className="text-pond-subtext text-sm">Turn on notifications for Pond</Text>
+                  </View>
+                  <Switch
+                    value={notificationsEnabled}
+                    onValueChange={setNotificationsEnabled}
+                    trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                    thumbColor={'#fff'}
+                  />
+                </View>
+
+                {/* Individual Toggles (disabled if global is off) */}
+                <View className={`pl-4 border-l-2 border-pond-sand/30 ${!notificationsEnabled ? 'opacity-50' : ''}`}>
+                  <View className="flex-row items-center justify-between mb-4">
+                    <View className="flex-1 mr-4">
+                      <Text className="text-pond-text font-medium mb-1">Friend Requests</Text>
+                      <Text className="text-pond-subtext text-sm">When someone sends or accepts a friend request</Text>
+                    </View>
+                    <Switch
+                      value={notifyFriendRequests}
+                      onValueChange={setNotifyFriendRequests}
+                      disabled={!notificationsEnabled}
+                      trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                      thumbColor={'#fff'}
+                    />
+                  </View>
+
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-1 mr-4">
+                      <Text className="text-pond-text font-medium mb-1">Comments</Text>
+                      <Text className="text-pond-subtext text-sm">When someone comments on your posts</Text>
+                    </View>
+                    <Switch
+                      value={notifyComments}
+                      onValueChange={setNotifyComments}
+                      disabled={!notificationsEnabled}
+                      trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                      thumbColor={'#fff'}
+                    />
+                  </View>
+                </View>
+              </View>
+
               {/* Save Button at Bottom */}
               <TouchableOpacity
                 onPress={handleSaveProfile}
@@ -716,6 +780,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               </TouchableOpacity>
             </View>
           </View>
+
 
           {/* Security Section */}
           <View className="mb-8">

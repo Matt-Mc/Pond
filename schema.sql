@@ -494,3 +494,181 @@ CREATE POLICY "Users can delete own comments or comments on their posts"
 -- Table comment
 COMMENT ON TABLE post_comments IS 'Flat comments on posts (no threading)';
 COMMENT ON COLUMN post_comments.content IS 'Comment text content';
+
+
+-- ============================================================================
+-- NOTIFICATIONS TABLE
+-- ============================================================================
+
+CREATE TABLE public.notifications (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  type text NOT NULL,  -- 'friend_request_received', 'friend_request_accepted', 'comment'
+  title text NOT NULL,
+  body text,
+  data jsonb,  -- Additional context (post_id, friend_id, etc.)
+  is_read boolean DEFAULT false,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT notifications_pkey PRIMARY KEY (id),
+  CONSTRAINT notifications_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+);
+
+-- Indexes
+CREATE INDEX idx_notifications_user_id ON notifications(user_id);
+CREATE INDEX idx_notifications_created_at ON notifications(created_at DESC);
+CREATE INDEX idx_notifications_unread ON notifications(user_id, is_read) WHERE is_read = false;
+
+-- Enable RLS
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+
+-- RLS Policies
+CREATE POLICY "Users can view own notifications"
+    ON notifications FOR SELECT TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can update own notifications"
+    ON notifications FOR UPDATE TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can delete own notifications"
+    ON notifications FOR DELETE TO authenticated
+    USING (auth.uid() = user_id);
+
+-- Comment
+COMMENT ON TABLE notifications IS 'In-app notifications for friend requests and comments';
+
+-- ============================================================================
+-- NOTIFICATION TRIGGERS
+-- ============================================================================
+
+-- Trigger for friend request received
+CREATE OR REPLACE FUNCTION notify_friend_request_received()
+RETURNS TRIGGER AS $$
+DECLARE
+  requester_name text;
+  recipient_id uuid;
+BEGIN
+  IF NEW.status = 'pending' THEN
+    -- Get requester's display name
+    SELECT display_name INTO requester_name 
+    FROM profiles WHERE id = NEW.requester_id;
+    
+    -- Determine recipient (the non-requester)
+    recipient_id := CASE 
+      WHEN NEW.user_id_1 = NEW.requester_id THEN NEW.user_id_2 
+      ELSE NEW.user_id_1 
+    END;
+    
+    -- Check if user wants notifications
+    IF EXISTS (
+      SELECT 1 FROM profile_settings ps 
+      WHERE ps.user_id = recipient_id
+      AND ps.notifications_enabled = true 
+      AND ps.notify_friend_requests = true
+    ) THEN
+      INSERT INTO notifications (user_id, type, title, body, data)
+      VALUES (
+        recipient_id,
+        'friend_request_received',
+        'New Friend Request',
+        COALESCE(requester_name, 'Someone') || ' sent you a friend request',
+        jsonb_build_object('friendship_id', NEW.id, 'requester_id', NEW.requester_id)
+      );
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER on_friend_request_received
+  AFTER INSERT ON friendships
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_friend_request_received();
+
+-- Trigger for friend request accepted
+CREATE OR REPLACE FUNCTION notify_friend_request_accepted()
+RETURNS TRIGGER AS $$
+DECLARE
+  accepter_name text;
+  accepter_id uuid;
+BEGIN
+  IF OLD.status = 'pending' AND NEW.status = 'accepted' THEN
+    -- Determine who accepted (non-requester)
+    accepter_id := CASE 
+      WHEN NEW.user_id_1 = NEW.requester_id THEN NEW.user_id_2 
+      ELSE NEW.user_id_1 
+    END;
+    
+    SELECT display_name INTO accepter_name 
+    FROM profiles WHERE id = accepter_id;
+    
+    -- Check if requester wants notifications
+    IF EXISTS (
+      SELECT 1 FROM profile_settings ps 
+      WHERE ps.user_id = NEW.requester_id
+      AND ps.notifications_enabled = true 
+      AND ps.notify_friend_requests = true
+    ) THEN
+      INSERT INTO notifications (user_id, type, title, body, data)
+      VALUES (
+        NEW.requester_id,
+        'friend_request_accepted',
+        'Friend Request Accepted',
+        COALESCE(accepter_name, 'Someone') || ' accepted your friend request',
+        jsonb_build_object('friendship_id', NEW.id, 'friend_id', accepter_id)
+      );
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER on_friend_request_accepted
+  AFTER UPDATE ON friendships
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_friend_request_accepted();
+
+-- Trigger for new comments
+CREATE OR REPLACE FUNCTION notify_new_comment()
+RETURNS TRIGGER AS $$
+DECLARE
+  post_owner_id uuid;
+  commenter_name text;
+BEGIN
+  -- Get post owner
+  SELECT user_id INTO post_owner_id FROM posts WHERE id = NEW.post_id;
+  
+  -- Don't notify if commenting on own post
+  IF post_owner_id = NEW.user_id THEN
+    RETURN NEW;
+  END IF;
+  
+  -- Get commenter's name
+  SELECT display_name INTO commenter_name 
+  FROM profiles WHERE id = NEW.user_id;
+  
+  -- Check if post owner wants notifications
+  IF EXISTS (
+    SELECT 1 FROM profile_settings ps 
+    WHERE ps.user_id = post_owner_id
+    AND ps.notifications_enabled = true 
+    AND ps.notify_comments = true
+  ) THEN
+    INSERT INTO notifications (user_id, type, title, body, data)
+    VALUES (
+      post_owner_id,
+      'comment',
+      'New Comment',
+      COALESCE(commenter_name, 'Someone') || ' commented on your post',
+      jsonb_build_object('post_id', NEW.post_id, 'comment_id', NEW.id, 'commenter_id', NEW.user_id)
+    );
+  END IF;
+  
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER on_new_comment
+  AFTER INSERT ON post_comments
+  FOR EACH ROW
+  EXECUTE FUNCTION notify_new_comment();

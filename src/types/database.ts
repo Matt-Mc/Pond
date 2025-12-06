@@ -22,8 +22,34 @@ export interface ProfileSettings {
   user_id: string;
   show_own_posts_in_feed: boolean;
   show_email: boolean;
+  notifications_enabled: boolean;
+  notify_friend_requests: boolean;
+  notify_comments: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export type NotificationType =
+  | 'friend_request_received'
+  | 'friend_request_accepted'
+  | 'comment';
+
+export interface Notification {
+  id: string;
+  user_id: string;
+  type: NotificationType;
+  title: string;
+  body?: string;
+  data?: {
+    friendship_id?: string;
+    requester_id?: string;
+    friend_id?: string;
+    post_id?: string;
+    comment_id?: string;
+    commenter_id?: string;
+  };
+  is_read: boolean;
+  created_at: string;
 }
 
 export interface PostWithProfile extends Post {
