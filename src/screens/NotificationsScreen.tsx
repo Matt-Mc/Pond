@@ -128,19 +128,25 @@ export default function NotificationsScreen({
     return (
         <Container className="flex-1 bg-pond-page">
             {/* Header */}
-            <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row items-center justify-between">
-                <TouchableOpacity onPress={onBack} className="flex-row items-center">
+            <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row items-center">
+                <TouchableOpacity onPress={onBack} className="flex-row items-center flex-1">
                     <Text className="text-pond-accent text-lg mr-2">←</Text>
                     <Text className="text-pond-accent text-base">Back</Text>
                 </TouchableOpacity>
-                <Text className="text-pond-text font-serif font-bold text-lg">Notifications</Text>
-                <TouchableOpacity
-                    onPress={handleMarkAllRead}
-                    disabled={markingRead || notifications.every(n => n.is_read)}
-                    className={`px-2 py-1 rounded ${notifications.some(n => !n.is_read) ? 'bg-pond-sand/20' : 'opacity-50'}`}
-                >
-                    <Text className="text-pond-accent text-xs font-medium">Mark all read</Text>
-                </TouchableOpacity>
+
+                <View className="flex-[2] items-center">
+                    <Text className="text-pond-text font-serif font-bold text-lg">Notifications</Text>
+                </View>
+
+                <View className="flex-1 items-end">
+                    <TouchableOpacity
+                        onPress={handleMarkAllRead}
+                        disabled={markingRead || notifications.every(n => n.is_read)}
+                        className={`px-2 py-1 rounded ${notifications.some(n => !n.is_read) ? 'bg-pond-sand/20' : 'opacity-50'}`}
+                    >
+                        <Text className="text-pond-accent text-xs font-medium">Mark all read</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
 
             {loading ? (
@@ -150,6 +156,7 @@ export default function NotificationsScreen({
             ) : (
                 <ScrollView
                     className="flex-1"
+                    contentContainerStyle={{ alignItems: 'center' }}
                     refreshControl={
                         <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#3A6B58" />
                     }
@@ -165,16 +172,16 @@ export default function NotificationsScreen({
                             </Text>
                         </View>
                     ) : (
-                        <View className="pb-6">
+                        <View className="w-full max-w-2xl pb-6">
                             {notifications.map((notification) => (
                                 <View
                                     key={notification.id}
-                                    className={`border-b border-pond-sand/20 px-4 py-4 flex-row ${notification.is_read ? 'bg-pond-page' : 'bg-pond-surface/50'}`}
+                                    className={`border-b border-pond-sand/10 px-4 py-3 flex-row ${notification.is_read ? 'bg-pond-page' : 'bg-pond-surface/30'}`}
                                 >
                                     {/* Icon */}
                                     <View className="mr-3 pt-1">
-                                        <View className={`w-10 h-10 rounded-full items-center justify-center ${notification.is_read ? 'bg-pond-sand/10' : 'bg-pond-sand/30'}`}>
-                                            <Text className="text-xl">{getIconForType(notification.type)}</Text>
+                                        <View className={`w-8 h-8 rounded-full items-center justify-center ${notification.is_read ? 'bg-pond-sand/10' : 'bg-pond-sand/20'}`}>
+                                            <Text className="text-base">{getIconForType(notification.type)}</Text>
                                         </View>
                                     </View>
 
@@ -183,13 +190,13 @@ export default function NotificationsScreen({
                                         className="flex-1 mr-2"
                                         onPress={() => handleNotificationPress(notification)}
                                     >
-                                        <Text className={`text-base mb-1 text-pond-text ${notification.is_read ? '' : 'font-semibold'}`}>
+                                        <Text className={`text-sm mb-0.5 text-pond-text ${notification.is_read ? '' : 'font-semibold'}`}>
                                             {notification.title}
                                         </Text>
-                                        <Text className="text-pond-subtext text-sm mb-2 leading-tight">
+                                        <Text className="text-pond-subtext text-xs mb-1 leading-tight" numberOfLines={2}>
                                             {notification.body}
                                         </Text>
-                                        <Text className="text-xs text-pond-subtext/70">
+                                        <Text className="text-[10px] text-pond-subtext/70">
                                             {new Date(notification.created_at).toLocaleDateString()} at {new Date(notification.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                         </Text>
                                     </TouchableOpacity>
@@ -197,7 +204,7 @@ export default function NotificationsScreen({
                                     {/* Delete Action */}
                                     <TouchableOpacity
                                         onPress={() => handleDelete(notification.id)}
-                                        className="pt-1 px-1"
+                                        className="pt-1 px-1 opacity-60"
                                     >
                                         <Text className="text-pond-subtext text-xs">✕</Text>
                                     </TouchableOpacity>

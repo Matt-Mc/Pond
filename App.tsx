@@ -23,17 +23,19 @@ import PrivacyPolicyScreen from './src/screens/PrivacyPolicyScreen';
 import TermsOfUseScreen from './src/screens/TermsOfUseScreen';
 import InvitesScreen from './src/screens/InvitesScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
-import CommunityButton from './src/components/CommunityButton';
+import PostScreen from './src/screens/PostScreen';
+
 import InstallPWA from './src/components/InstallPWA';
 import { useFonts, Merriweather_400Regular, Merriweather_700Bold } from '@expo-google-fonts/merriweather';
 import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 
-type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse' | 'invites' | 'notifications';
+type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse' | 'invites' | 'notifications' | 'post';
 
 function AppContent() {
   const { user, loading, lastSignOutWasTimeout, clearTimeoutFlag } = useAuth();
   const [currentScreen, setCurrentScreen] = useState<Screen>('landing');
   const [viewingUserId, setViewingUserId] = useState<string | null>(null);
+  const [viewingPostId, setViewingPostId] = useState<string | null>(null);
   const [resetPasswordEmail, setResetPasswordEmail] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [authTimeout, setAuthTimeout] = useState(false);
@@ -276,12 +278,19 @@ function AppContent() {
           onBack={() => setCurrentScreen('feed')}
           onNavigateToFriendRequests={() => setCurrentScreen('friendRequests')}
           onNavigateToPost={(postId) => {
-            // Navigate to feed for now
-            setCurrentScreen('feed');
+            setViewingPostId(postId);
+            setCurrentScreen('post');
           }}
         />
       )}
-      <CommunityButton />
+      {currentScreen === 'post' && viewingPostId && (
+        <PostScreen
+          postId={viewingPostId}
+          onBack={() => setCurrentScreen('notifications')}
+          onNavigateToProfile={handleNavigateToUserProfile}
+        />
+      )}
+
       <LoadingScreen visible={isReturning} message="Welcome back..." />
       <InstallPWA />
       <StatusBar style="light" />
