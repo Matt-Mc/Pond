@@ -5,6 +5,12 @@ import { supabase } from '../lib/supabase';
 import Avatar from './Avatar';
 import { useToast } from '../lib/ToastContext';
 import NotificationBell from './NotificationBell';
+import { getUnreadCount } from '../lib/notifications';
+
+// Enable LayoutAnimation for Android
+// if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+//   UIManager.setLayoutAnimationEnabledExperimental(true);
+// }
 
 interface FeedHeaderProps {
   onNavigateToProfile: () => void;
@@ -26,6 +32,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   const [searchQuery, setSearchQuery] = useState('');
   const [hasPendingRequests, setHasPendingRequests] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
@@ -145,6 +152,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
 
   return (
     <View className="bg-pond-surface/95 border-b border-pond-sand py-2 backdrop-blur-md" style={{ zIndex: 100 }}>
+      {/* Top Bar content */}
       <View className="flex-row items-center justify-between px-4" style={{ zIndex: 100 }}>
         {/* Profile picture - click to go to profile */}
         <TouchableOpacity
@@ -229,7 +237,10 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
 
         {/* Notifications and Logout */}
         <View className="flex-row items-center">
-          <NotificationBell onPress={onNavigateToNotifications} className="mr-3" />
+          <NotificationBell
+            onPress={onNavigateToNotifications}
+            className="mr-3"
+          />
 
           {/* Logout button - Minimalist icon or text */}
           <TouchableOpacity

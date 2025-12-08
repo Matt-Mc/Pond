@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Platform, Switch } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Switch, TextInput, Alert, Linking, Platform } from 'react-native';
 import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -954,6 +954,26 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
             </View>
           </View>
 
+          {/* Community */}
+          <View className="mb-8">
+            <Text className="text-xl font-serif font-semibold text-pond-text mb-4">Community</Text>
+
+            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
+              <TouchableOpacity
+                onPress={() => Linking.openURL('https://discord.gg/f5D5hhB7tq')}
+                className="py-3"
+              >
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1">
+                    <Text className="text-pond-text text-base font-medium">Join us on Discord</Text>
+                    <Text className="text-pond-subtext text-sm mt-1">Connect with other Pond users, share feedback, and get support.</Text>
+                  </View>
+                  <Text className="text-2xl">💬</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {/* Data & Storage */}
           <View className="mb-8">
             <Text className="text-xl font-serif font-semibold text-pond-text mb-4">Data & Storage</Text>
@@ -988,6 +1008,8 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
               </TouchableOpacity>
             </View>
           </View>
+
+
 
           {/* Danger Zone */}
           <View className="mb-12">

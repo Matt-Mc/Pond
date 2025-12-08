@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { getUnreadCount } from '../lib/notifications';
@@ -47,7 +47,6 @@ export default function NotificationBell({ onPress, className }: NotificationBel
         const count = await getUnreadCount(user.id);
         setUnreadCount(count);
     };
-
     return (
         <TouchableOpacity onPress={onPress} className={`relative p-2 ${className || ''}`}>
             {/* Bell Icon (Text for now, could be SVG) */}
