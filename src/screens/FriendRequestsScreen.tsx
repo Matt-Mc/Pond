@@ -1,244 +1,204 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, FlatList, TouchableOpacity, RefreshControl, Platform, ScrollView } from 'react-native';
 import Avatar from '../components/Avatar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
-import { Profile } from '../types/database';
-import { getFriendsCount } from '../lib/friendships';
+import { acceptFriendRequest, cancelFriendRequest } from '../lib/friendships';
 import { useToast } from '../lib/ToastContext';
+import LoadingFrog from '../components/LoadingFrog';
+import { ScreenProps } from '../navigation/types';
 
-interface FriendRequestsScreenProps {
-  onBack: () => void;
-}
-
-interface FriendRequest {
-  id: string;
-  requester_id: string;
-  user_id_1: string;
-  user_id_2: string;
-  created_at: string;
-  profile?: Profile;
-}
-
-export default function FriendRequestsScreen({ onBack }: FriendRequestsScreenProps) {
+export default function FriendRequestsScreen({ navigation }: ScreenProps<'FriendRequests'>) {
   const { user } = useAuth();
   const toast = useToast();
-  const [requests, setRequests] = useState<FriendRequest[]>([]);
+  const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [myFriendsCount, setMyFriendsCount] = useState(0);
-  const MAX_FRIENDS = 100;
+  const [refreshing, setRefreshing] = useState(false);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
-  const fetchMyFriendsCount = useCallback(async () => {
-    if (!user) return;
+  const onBack = () => navigation.goBack();
 
-    try {
-      const count = await getFriendsCount(user.id);
-      setMyFriendsCount(count);
-    } catch (error: any) {
-      console.error('Error fetching my friends count:', error);
-    }
-  }, [user]);
-
-  const fetchPendingRequests = useCallback(async () => {
-    if (!user) return;
+  const fetchFriendRequests = useCallback(async () => {
+    if (!user?.id) return;
 
     try {
-      // Fetch pending friendships where user is NOT the requester
-      const { data: friendshipsData, error: friendshipsError } = await supabase
+      // Fetch pending requests with requester profiles
+      // We only want requests where current user is user_id_2 (receiver)
+      // user_id_1 is the sender (requester)
+      const { data: requestData, error: requestError } = await supabase
         .from('friendships')
-        .select('*')
+        .select(`
+          id,
+          created_at,
+          requester_id,
+          user_id_1,
+          user_id_2
+        `)
         .eq('status', 'pending')
+        .neq('requester_id', user.id)
         .or(`user_id_1.eq.${user.id},user_id_2.eq.${user.id}`)
-        .neq('requester_id', user.id);
+        .order('created_at', { ascending: false });
 
-      if (friendshipsError) {
-        throw friendshipsError;
-      }
+      if (requestError) throw requestError;
 
-      // Get requester IDs
-      const requesterIds = friendshipsData?.map(f => f.requester_id) || [];
-
-      // Fetch profiles for requesters
-      let profilesData = [];
-      if (requesterIds.length > 0) {
-        const { data, error: profilesError } = await supabase
+      // Now fetch profiles for the requesters
+      if (requestData && requestData.length > 0) {
+        const requesterIds = requestData.map(r => r.requester_id);
+        const { data: profilesData, error: profilesError } = await supabase
           .from('profiles')
-          .select('*')
+          .select('id, display_name, avatar_url')
           .in('id', requesterIds);
 
-        if (profilesError) {
-          throw profilesError;
-        }
+        if (profilesError) throw profilesError;
 
-        profilesData = data || [];
+        // Merge data
+        const mergedData = requestData.map(r => ({
+          ...r,
+          profile: profilesData?.find(p => p.id === r.requester_id)
+        }));
+        setRequests(mergedData);
+      } else {
+        setRequests([]);
       }
 
-      // Map profiles to requests
-      const requestsWithProfiles = friendshipsData?.map(request => ({
-        ...request,
-        profile: profilesData?.find(profile => profile.id === request.requester_id),
-      })) || [];
-
-      setRequests(requestsWithProfiles as FriendRequest[]);
     } catch (error: any) {
       console.error('Error fetching friend requests:', error);
-      toast.showError('Failed to load friend requests: ' + error.message);
+      toast.showError('Failed to load friend requests');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [user, toast]);
+  }, [user?.id, toast]);
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        await Promise.all([
-          fetchPendingRequests(),
-          fetchMyFriendsCount(),
-        ]);
-      } catch (error) {
-        console.error('Error loading friend requests data:', error);
-      }
-    };
+    fetchFriendRequests();
+  }, [fetchFriendRequests]);
 
-    if (user) {
-      loadData();
-    }
-  }, [user, fetchPendingRequests, fetchMyFriendsCount]);
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchFriendRequests();
+  }, [fetchFriendRequests]);
 
-  const handleAccept = async (requestId: string, userId1: string, userId2: string) => {
+  const handleAccept = async (requestId: string) => {
+    setProcessingId(requestId);
     try {
-      // Check if current user is at friend cap before accepting
-      if (myFriendsCount >= MAX_FRIENDS) {
-        toast.showWarning(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
-        return;
+      const success = await acceptFriendRequest(requestId);
+      if (success) {
+        toast.showSuccess('Friend request accepted');
+        setRequests(prev => prev.filter(r => r.id !== requestId));
+      } else {
+        toast.showError('Failed to accept request');
       }
-
-      const { error } = await supabase
-        .from('friendships')
-        .update({ status: 'accepted', updated_at: new Date().toISOString() })
-        .eq('id', requestId);
-
-      if (error) throw error;
-
-      // Remove from local state and update friend count
-      setRequests(prev => prev.filter(req => req.id !== requestId));
-      setMyFriendsCount(prev => prev + 1);
-
-      toast.showSuccess('Friend request accepted!');
-    } catch (error: any) {
-      console.error('Error accepting friend request:', error);
-      toast.showError('Failed to accept friend request: ' + error.message);
+    } catch (error) {
+      console.error('Error accepting request:', error);
+      toast.showError('Failed to accept request');
+    } finally {
+      setProcessingId(null);
     }
   };
 
-  const handleDeny = async (requestId: string) => {
+  const handleDecline = async (requestId: string) => {
+    setProcessingId(requestId);
     try {
-      const { error } = await supabase
-        .from('friendships')
-        .delete()
-        .eq('id', requestId);
-
-      if (error) throw error;
-
-      // Remove from local state
-      setRequests(prev => prev.filter(req => req.id !== requestId));
-    } catch (error: any) {
-      console.error('Error denying friend request:', error);
-      toast.showError('Failed to deny friend request: ' + error.message);
-    }
-  };
-
-  const formatTimestamp = (dateString: string): string => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 1) {
-      return 'Just now';
-    } else if (diffMins < 60) {
-      return `${diffMins}m ago`;
-    } else if (diffHours < 24) {
-      return `${diffHours}h ago`;
-    } else if (diffDays < 7) {
-      return `${diffDays}d ago`;
-    } else {
-      return date.toLocaleDateString();
+      // Declining is effectively cancelling/deleting the request
+      const success = await cancelFriendRequest(requestId);
+      if (success) {
+        toast.showInfo('Request declined');
+        setRequests(prev => prev.filter(r => r.id !== requestId));
+      } else {
+        toast.showError('Failed to decline request');
+      }
+    } catch (error) {
+      console.error('Error declining request:', error);
+      toast.showError('Failed to decline request');
+    } finally {
+      setProcessingId(null);
     }
   };
 
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
+  const renderItem = ({ item }: { item: any }) => (
+    <View className="flex-row items-center justify-between py-4 border-b border-pond-sand/30">
+      <TouchableOpacity
+        className="flex-row items-center flex-1"
+        onPress={() => navigation.navigate('UserProfile', { userId: item.requester_id })}
+      >
+        <Avatar
+          avatarUrl={item.profile?.avatar_url}
+          displayName={item.profile?.display_name}
+          size="md"
+        />
+        <View className="ml-3 flex-1">
+          <Text className="text-pond-text font-semibold text-base" numberOfLines={1}>
+            {item.profile?.display_name || 'Unknown User'}
+          </Text>
+          <Text className="text-pond-subtext text-xs">
+            {new Date(item.created_at).toLocaleDateString()}
+          </Text>
+        </View>
+      </TouchableOpacity>
+
+      <View className="flex-row ">
+        <TouchableOpacity
+          onPress={() => handleDecline(item.id)}
+          disabled={processingId === item.id}
+          className="bg-pond-surface border border-pond-sand px-3 py-2 rounded-full mr-2"
+        >
+          <Text className="text-pond-text font-medium text-xs">Decline</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={() => handleAccept(item.id)}
+          disabled={processingId === item.id}
+          className="bg-pond-accent px-3 py-2 rounded-full"
+        >
+          <Text className="text-pond-page font-medium text-xs">Accept</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
   return (
     <Container className="flex-1 bg-pond-page">
-      {/* Header with back button */}
+      {/* Header */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
-          <Text className="text-pond-accent text-base">Back to Profile</Text>
+          <Text className="text-pond-accent text-base">Friend Requests</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView className="flex-1">
-        <View className="w-full max-w-3xl mx-auto px-4 py-6">
-          <Text className="text-2xl font-serif font-bold text-pond-text mb-6">Friend Requests</Text>
-
-          {loading ? (
-            <View className="py-8">
-              <Text className="text-pond-subtext text-center text-base">
-                Loading requests...
-              </Text>
-            </View>
-          ) : requests.length > 0 ? (
-            requests.map((request) => {
-              const displayName = request.profile?.display_name || 'User';
-
-              return (
-                <View
-                  key={request.id}
-                  className="mb-4 p-4 bg-pond-surface border border-pond-sand/50 rounded-3xl shadow-sm flex-row items-center justify-between"
-                >
-                  <View className="flex-row items-center flex-1">
-                    <Avatar avatarUrl={request.profile?.avatar_url} displayName={displayName} size="md" className="mr-3" />
-                    <View className="flex-1">
-                      <Text className="text-pond-text font-serif font-semibold text-base">
-                        {displayName}
-                      </Text>
-                      <Text className="text-pond-subtext text-sm">
-                        {formatTimestamp(request.created_at)}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View className="flex-row gap-2">
-                    <TouchableOpacity
-                      onPress={() => handleDeny(request.id)}
-                      className="border border-pond-sand px-3 py-2 rounded-full"
-                    >
-                      <Text className="text-pond-text text-sm">Deny</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => handleAccept(request.id, request.user_id_1, request.user_id_2)}
-                      className="bg-pond-accent border border-pond-accent px-3 py-2 rounded-full"
-                    >
-                      <Text className="text-white text-sm font-semibold">Accept</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              );
-            })
-          ) : (
-            <View className="py-8">
-              <Text className="text-pond-subtext text-center text-base">
-                No pending friend requests
-              </Text>
-            </View>
-          )}
+      {loading ? (
+        <View className="flex-1 items-center justify-center">
+          <LoadingFrog message="Checking mailbox..." />
         </View>
-      </ScrollView>
+      ) : requests.length > 0 ? (
+        <FlatList
+          data={requests}
+          renderItem={renderItem}
+          keyExtractor={item => item.id}
+          contentContainerStyle={{ padding: 16 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
+          }
+        />
+      ) : (
+        <ScrollView
+          contentContainerStyle={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
+          }
+        >
+          <Text className="text-4xl mb-4">📭</Text>
+          <Text className="text-pond-text text-lg font-serif font-bold text-center mb-2">
+            No pending requests
+          </Text>
+          <Text className="text-pond-subtext text-center">
+            You don't have any friend requests at the moment.
+          </Text>
+        </ScrollView>
+      )}
     </Container>
   );
 }

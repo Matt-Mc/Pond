@@ -1,19 +1,16 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenProps } from '../navigation/types';
 
-interface TermsOfUseScreenProps {
-  onBack: () => void;
-}
-
-export default function TermsOfUseScreen({ onBack }: TermsOfUseScreenProps) {
+export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse'>) {
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
     <Container className="flex-1 bg-pond-page">
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <View className="flex-row items-center">
-          <TouchableOpacity onPress={onBack} className="mr-3">
+          <TouchableOpacity onPress={() => navigation.goBack()} className="mr-3">
             <Text className="text-pond-accent text-base">← Back</Text>
           </TouchableOpacity>
           <Text className="text-xl font-serif font-bold text-pond-text">Terms of Use</Text>

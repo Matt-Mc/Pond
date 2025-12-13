@@ -233,7 +233,7 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
                             onSubmitEditing={handleSubmitComment}
                             returnKeyType="send"
                         />
-                        {newComment.trim() && (
+                        {newComment.trim().length > 0 && (
                             <ScalePressable
                                 onPress={handleSubmitComment}
                                 disabled={isSubmitting}

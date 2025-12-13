@@ -1,10 +1,7 @@
 import React from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-interface PrivacyPolicyScreenProps {
-  onBack: () => void;
-}
+import { ScreenProps } from '../navigation/types';
 
 const PRIVACY_POLICY = `# Pond Privacy Policy
 
@@ -98,14 +95,14 @@ This is a hobby project run by real people who care about privacy. We're here to
 **Bottom Line:** We collect what we need to run Pond, protect your privacy, and automatically delete your posts after 30 days. No ads, no tracking, no selling data.
 `;
 
-export default function PrivacyPolicyScreen({ onBack }: PrivacyPolicyScreenProps) {
+export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'PrivacyPolicy'>) {
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
     <Container className="flex-1 bg-pond-page">
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <View className="flex-row items-center">
-          <TouchableOpacity onPress={onBack} className="mr-3">
+          <TouchableOpacity onPress={() => navigation.goBack()} className="mr-3">
             <Text className="text-pond-accent text-base">← Back</Text>
           </TouchableOpacity>
           <Text className="text-xl font-serif font-bold text-pond-text">Privacy Policy</Text>

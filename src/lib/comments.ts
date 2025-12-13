@@ -17,7 +17,7 @@ export async function getComments(postId: string): Promise<Comment[]> {
         return [];
     }
 
-    if (!commentsData || commentsData.length === 0) {
+    if (!commentsData || commentsData.length === 0) {   
         return [];
     }
 

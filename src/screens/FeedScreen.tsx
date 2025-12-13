@@ -16,14 +16,7 @@ import ScalePressable from '../components/ScalePressable';
 import PostCard from '../components/PostCard';
 
 import { LOGO_IMAGE } from '../constants/assets';
-
-interface FeedScreenProps {
-  onNavigateToProfile: () => void;
-  onNavigateToSettings: () => void;
-  onNavigateToUserProfile: (userId: string) => void;
-  onNavigateToSearch: (query: string) => void;
-  onNavigateToNotifications: () => void;
-}
+import { ScreenProps } from '../navigation/types';
 
 type TimeRange = 'today' | 'yesterday' | 'week' | 'month' | 'all';
 
@@ -33,7 +26,7 @@ if (Platform.OS === 'android') {
   }
 }
 
-export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch, onNavigateToNotifications }: FeedScreenProps) {
+export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const { user, networkStatus } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
@@ -41,6 +34,12 @@ export default function FeedScreen({ onNavigateToProfile, onNavigateToSettings, 
   const [timeRange, setTimeRange] = useState<TimeRange>('week');
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const [newlyCreatedPostId, setNewlyCreatedPostId] = useState<string | null>(null);
+
+  const onNavigateToProfile = () => navigation.navigate('Profile');
+  const onNavigateToSettings = () => navigation.navigate('Settings');
+  const onNavigateToUserProfile = (userId: string) => navigation.navigate('UserProfile', { userId });
+  const onNavigateToSearch = (query: string) => navigation.navigate('SearchResults', { query });
+  const onNavigateToNotifications = () => navigation.navigate('Notifications');
 
   const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange, shouldAnimate: boolean = false) => {
     try {

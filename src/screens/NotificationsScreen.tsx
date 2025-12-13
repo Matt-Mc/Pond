@@ -7,18 +7,9 @@ import { Notification } from '../types/database';
 import { useToast } from '../lib/ToastContext';
 import Avatar from '../components/Avatar';
 import LoadingFrog from '../components/LoadingFrog';
+import { ScreenProps } from '../navigation/types';
 
-interface NotificationsScreenProps {
-    onBack: () => void;
-    onNavigateToFriendRequests: () => void;
-    onNavigateToPost: (postId: string) => void;
-}
-
-export default function NotificationsScreen({
-    onBack,
-    onNavigateToFriendRequests,
-    onNavigateToPost
-}: NotificationsScreenProps) {
+export default function NotificationsScreen({ navigation }: ScreenProps<'Notifications'>) {
     const { user } = useAuth();
     const toast = useToast();
     const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -82,7 +73,7 @@ export default function NotificationsScreen({
         // Navigate based on type
         switch (notification.type) {
             case 'friend_request_received':
-                onNavigateToFriendRequests();
+                navigation.navigate('FriendRequests');
                 break;
             case 'friend_request_accepted':
                 // Perhaps go to profile of friend? For now, nothing or friend list.
@@ -91,11 +82,11 @@ export default function NotificationsScreen({
                 // Actually, friend requests screen is fine, or maybe we just stay here. 
                 // Let's assume we can navigate to their profile if we had that prop, but we only have post and request nav props.
                 // Let's go to friend requests screen as a catch-all for friend stuff for now.
-                onNavigateToFriendRequests();
+                navigation.navigate('FriendRequests');
                 break;
             case 'comment':
                 if (notification.data?.post_id) {
-                    onNavigateToPost(notification.data.post_id);
+                    navigation.navigate('Post', { postId: notification.data.post_id });
                 }
                 break;
         }
@@ -129,7 +120,7 @@ export default function NotificationsScreen({
         <Container className="flex-1 bg-pond-page">
             {/* Header */}
             <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row items-center">
-                <TouchableOpacity onPress={onBack} className="flex-row items-center flex-1">
+                <TouchableOpacity onPress={() => navigation.goBack()} className="flex-row items-center flex-1">
                     <Text className="text-pond-accent text-lg mr-2">←</Text>
                     <Text className="text-pond-accent text-base">Back</Text>
                 </TouchableOpacity>

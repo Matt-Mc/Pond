@@ -5,14 +5,9 @@ import Footer from '../components/Footer';
 import Animated, { FadeInDown, FadeInUp, useSharedValue, useAnimatedStyle, withRepeat, withSequence, withTiming, Easing } from 'react-native-reanimated';
 import WaveBackground from '../components/WaveBackground';
 import { LOGO_IMAGE } from '../constants/assets';
+import { ScreenProps } from '../navigation/types';
 
-interface LandingScreenProps {
-  onNavigateToSignIn: () => void;
-  onNavigateToPrivacyPolicy: () => void;
-  onNavigateToTermsOfUse: () => void;
-}
-
-export default function LandingScreen({ onNavigateToSignIn, onNavigateToPrivacyPolicy, onNavigateToTermsOfUse }: LandingScreenProps) {
+export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
   const translateY = useSharedValue(0);
 
@@ -42,7 +37,7 @@ export default function LandingScreen({ onNavigateToSignIn, onNavigateToPrivacyP
           <Text className="text-xl font-serif font-bold text-pond-text ml-3">pond.</Text>
         </View>
         <TouchableOpacity
-          onPress={onNavigateToSignIn}
+          onPress={() => navigation.navigate('SignIn', { inviteCode: undefined })}
           className="bg-pond-accent px-6 py-2 rounded-full hover:bg-pond-accent-hover transition-colors shadow-md"
         >
           <Text className="text-white text-sm font-medium">Login</Text>
@@ -84,7 +79,7 @@ export default function LandingScreen({ onNavigateToSignIn, onNavigateToPrivacyP
             {/* CTA Button */}
             <Animated.View entering={FadeInUp.delay(600).springify()} className="z-10">
               <Pressable
-                onPress={onNavigateToSignIn}
+                onPress={() => navigation.navigate('SignIn', { inviteCode: undefined })}
                 style={({ pressed, hovered }: any) => ({
                   backgroundColor: '#3A6B58',
                   borderRadius: 9999,
@@ -123,8 +118,8 @@ export default function LandingScreen({ onNavigateToSignIn, onNavigateToPrivacyP
 
         <View className="pb-8">
           <Footer
-            onNavigateToPrivacyPolicy={onNavigateToPrivacyPolicy}
-            onNavigateToTermsOfUse={onNavigateToTermsOfUse}
+            onNavigateToPrivacyPolicy={() => navigation.navigate('PrivacyPolicy')}
+            onNavigateToTermsOfUse={() => navigation.navigate('TermsOfUse')}
           />
         </View>
       </ScrollView>

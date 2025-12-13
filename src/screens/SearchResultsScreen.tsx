@@ -3,12 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform } from 'r
 import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
-
-interface SearchResultsScreenProps {
-  searchQuery: string;
-  onBack: () => void;
-  onNavigateToUserProfile: (userId: string) => void;
-}
+import { ScreenProps } from '../navigation/types';
 
 interface SearchResult {
   id: string;
@@ -17,12 +12,16 @@ interface SearchResult {
   bio?: string;
 }
 
-export default function SearchResultsScreen({ searchQuery, onBack, onNavigateToUserProfile }: SearchResultsScreenProps) {
+export default function SearchResultsScreen({ navigation, route }: ScreenProps<'SearchResults'>) {
+  const { query: searchQuery } = route.params;
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const onBack = () => navigation.goBack();
+  const onNavigateToUserProfile = (userId: string) => navigation.navigate('UserProfile', { userId });
+
   const performSearch = useCallback(async () => {
-    if (!searchQuery.trim()) {
+    if (!searchQuery?.trim()) {
       setResults([]);
       setLoading(false);
       return;
