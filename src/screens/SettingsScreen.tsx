@@ -12,13 +12,9 @@ import { downloadUserDataAsJson } from '../lib/dataExport';
 import { showConfirm } from '../lib/alerts';
 import { isAdmin } from '../lib/admin';
 import { useToast } from '../lib/ToastContext';
+import { ScreenProps } from '../navigation/types';
 
-interface SettingsScreenProps {
-  onBack: () => void;
-  onNavigateToAdminDashboard?: () => void;
-}
-
-export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: SettingsScreenProps) {
+export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
   const { user, signOut, updatePassword } = useAuth();
   const toast = useToast();
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
@@ -591,7 +587,7 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
     <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
-        <TouchableOpacity onPress={onBack} className="flex-row items-center">
+        <TouchableOpacity onPress={() => navigation.goBack()} className="flex-row items-center">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
           <Text className="text-pond-accent text-base">Back to Profile</Text>
         </TouchableOpacity>
@@ -1029,10 +1025,10 @@ export default function SettingsScreen({ onBack, onNavigateToAdminDashboard }: S
           </View>
 
           {/* Admin Dashboard Link (if admin) */}
-          {isAdminUser && onNavigateToAdminDashboard && (
+          {isAdminUser && (
             <View className="mb-8">
               <TouchableOpacity
-                onPress={onNavigateToAdminDashboard}
+                onPress={() => navigation.navigate('AdminDashboard')}
                 className="bg-pond-text py-3 rounded-full"
               >
                 <Text className="text-pond-page text-center font-bold">Admin Dashboard</Text>

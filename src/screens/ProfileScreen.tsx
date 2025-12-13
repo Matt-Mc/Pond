@@ -20,16 +20,9 @@ import { getFriendsCount } from '../lib/friendships';
 import PostingHistoryChart from '../components/PostingHistoryChart';
 import { getContributionData } from '../lib/postingHistory';
 import { ContributionDay } from '../types/database';
+import { ScreenProps } from '../navigation/types';
 
-interface ProfileScreenProps {
-  onBack: () => void;
-  onNavigateToSettings: () => void;
-  onNavigateToFriendRequests: () => void;
-  onNavigateToFriends: () => void;
-  onNavigateToInvites: () => void;
-}
-
-export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigateToFriendRequests, onNavigateToFriends, onNavigateToInvites }: ProfileScreenProps) {
+export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   const { user } = useAuth();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -50,6 +43,10 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
 
   const MAX_IMAGES = 5;
   const MAX_FRIENDS = 100;
+
+  const onNavigateToFriendRequests = () => navigation.navigate('FriendRequests');
+  const onNavigateToInvites = () => navigation.navigate('Invites');
+  const onNavigateToFriends = () => navigation.navigate('Friends');
 
   // Detect if user is on mobile (width < 768px, typical mobile breakpoint)
   const isMobile = width < 768;
@@ -447,12 +444,12 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
     <Container className="flex-1 bg-pond-page">
       {/* Header with back button and settings */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row justify-between items-center">
-        <TouchableOpacity onPress={onBack} className="flex-row items-center">
+        <TouchableOpacity onPress={() => navigation.goBack()} className="flex-row items-center">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
           <Text className="text-pond-accent text-base">Back to Feed</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={onNavigateToSettings} className="p-2">
+        <TouchableOpacity onPress={() => navigation.navigate('Settings')} className="p-2">
           <Text className="text-2xl">⚙️</Text>
         </TouchableOpacity>
       </View>

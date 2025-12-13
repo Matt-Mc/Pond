@@ -1,287 +1,251 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Platform } from 'react-native';
 import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
-import LoadingFrog from '../components/LoadingFrog';
 import { supabase, ensureConnection } from '../lib/supabase';
-import { Post, Profile, ReactionGroup } from '../types/database';
-import ImageGallery from '../components/ImageGallery';
-import PostCard from '../components/PostCard';
+import { Post, ReactionGroup, ContributionDay } from '../types/database';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
-import { getFriendsCount } from '../lib/friendships';
+import { checkFriendshipStatus, sendFriendRequest, cancelFriendRequest, acceptFriendRequest, removeFriend, FriendshipStatus } from '../lib/friendships';
 import { useToast } from '../lib/ToastContext';
+import PostCard from '../components/PostCard';
+import PostingHistoryChart from '../components/PostingHistoryChart';
+import { getContributionData } from '../lib/postingHistory';
+import { ScreenProps } from '../navigation/types';
+import LoadingFrog from '../components/LoadingFrog';
 
-interface UserProfileScreenProps {
-  userId: string;
-  onBack: () => void;
-}
-
-export default function UserProfileScreen({ userId, onBack }: UserProfileScreenProps) {
+export default function UserProfileScreen({ navigation, route }: ScreenProps<'UserProfile'>) {
+  const { userId } = route.params;
   const { user } = useAuth();
   const toast = useToast();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<any>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
-  const [friendshipStatus, setFriendshipStatus] = useState<'none' | 'pending_sent' | 'pending_received' | 'accepted'>('none');
-  const [friendsCount, setFriendsCount] = useState(0);
-  const [myFriendsCount, setMyFriendsCount] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [friendshipStatus, setFriendshipStatus] = useState<FriendshipStatus>('none');
+  const [requestDirection, setRequestDirection] = useState<'sent' | 'received' | null>(null);
+  const [friendshipId, setFriendshipId] = useState<string | null>(null);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
-  const MAX_FRIENDS = 100;
+  const [contributionData, setContributionData] = useState<ContributionDay[]>([]);
+  const [friendsCount, setFriendsCount] = useState(0);
 
+  const onBack = () => navigation.goBack();
 
-
-  // Fetch posts only after friendship status is determined
-  useEffect(() => {
-    // Only fetch posts if viewing own profile or if friends
-    if (user && (userId === user.id || friendshipStatus === 'accepted')) {
-      fetchUserPosts();
-    } else if (friendshipStatus !== 'none' && friendshipStatus !== 'pending_sent' && friendshipStatus !== 'pending_received') {
-      // Still loading friendship status, don't clear posts yet
-      return;
-    } else {
-      // Not friends and not own profile, clear posts
-      setPosts([]);
-      setLoading(false);
-    }
-  }, [friendshipStatus, userId]);
-
-  const fetchMyFriendsCount = useCallback(async () => {
-    if (!user?.id) return;
+  const loadUserProfile = useCallback(async () => {
+    if (!userId || !user?.id) return;
 
     try {
-      const count = await getFriendsCount(user.id);
-      setMyFriendsCount(count);
-    } catch (error: any) {
-      console.error('Error fetching my friends count:', error);
-    }
-  }, [user?.id]);
-
-  const fetchUserProfile = useCallback(async () => {
-    try {
-      const { data, error } = await supabase
+      // Fetch profile data
+      const { data: profileData, error: profileError } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', userId)
         .single();
 
-      if (error) {
-        throw error;
+      if (profileError) throw profileError;
+      setProfile(profileData);
+
+      // Fetch friends count
+      const { count: fCount, error: fError } = await supabase
+        .from('friendships')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'accepted')
+        .or(`user_id_1.eq.${userId},user_id_2.eq.${userId}`);
+
+      if (!fError) {
+        setFriendsCount(fCount || 0);
       }
 
-      setProfile(data);
+      // Check friendship status
+      const { status, direction, friendshipId: fId } = await checkFriendshipStatus(user.id, userId);
+      setFriendshipStatus(status);
+      setRequestDirection(direction);
+      setFriendshipId(fId);
+
+      // Fetch user's posts ONLY if friends or own profile
+      const isFriend = status === 'accepted';
+      const isSelf = user.id === userId;
+
+      if (isFriend || isSelf) {
+        const { data: postsData, error: postsError } = await supabase
+          .from('posts')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false });
+
+        if (postsError) throw postsError;
+        setPosts(postsData || []);
+
+        // Fetch reactions for posts
+        if (postsData && postsData.length > 0) {
+          const reactionsMap: Record<string, ReactionGroup[]> = {};
+          await Promise.all(
+            postsData.map(async (post) => {
+              const reactions = await getPostReactions(post.id, user.id);
+              reactionsMap[post.id] = reactions;
+            })
+          );
+          setPostReactions(reactionsMap);
+        }
+      } else {
+        setPosts([]);
+      }
+
+      // Fetch contribution history
+      const historyData = await getContributionData(userId);
+      setContributionData(historyData);
+
     } catch (error: any) {
-      console.error('Error fetching user profile:', error);
-      toast.showError('Failed to load profile: ' + error.message);
-    }
-  }, [userId, toast]);
-
-  const fetchUserPosts = useCallback(async () => {
-    if (!user?.id) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('posts')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        throw error;
-      }
-
-      setPosts(data || []);
-
-      // Fetch reactions for all posts
-      if (data && data.length > 0) {
-        const reactionsMap: Record<string, ReactionGroup[]> = {};
-        await Promise.all(
-          data.map(async (post) => {
-            const reactions = await getPostReactions(post.id, user.id);
-            reactionsMap[post.id] = reactions;
-          })
-        );
-        setPostReactions(reactionsMap);
-      }
-    } catch (error: any) {
-      console.error('Error fetching user posts:', error);
-      toast.showError('Failed to load posts: ' + error.message);
+      console.error('Error loading user profile:', error);
+      toast.showError('Failed to load user profile: ' + error.message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [user?.id, userId, toast]);
+  }, [userId, user?.id, toast]);
 
-  const checkFriendshipStatus = useCallback(async () => {
-    if (!user?.id) return;
+  useEffect(() => {
+    loadUserProfile();
+  }, [loadUserProfile]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    loadUserProfile();
+  }, [loadUserProfile]);
+
+  const handleSendRequest = async () => {
+    if (!user?.id || !userId) return;
 
     try {
-      // Order user IDs so smaller ID is always first
-      const [smallerId, largerId] = [user.id, userId].sort();
+      // Optimistic update
+      setFriendshipStatus('pending');
+      setRequestDirection('sent');
 
-      const { data, error } = await supabase
-        .from('friendships')
-        .select('status, requester_id')
-        .eq('user_id_1', smallerId)
-        .eq('user_id_2', largerId)
-        .maybeSingle();
+      const success = await sendFriendRequest(user.id, userId);
 
-      if (error && error.code !== 'PGRST116') {
-        throw error;
-      }
-
-      if (!data) {
-        setFriendshipStatus('none');
-      } else if (data.status === 'accepted') {
-        setFriendshipStatus('accepted');
-      } else if (data.requester_id === user.id) {
-        setFriendshipStatus('pending_sent');
+      if (success) {
+        toast.showSuccess('Friend request sent!');
+        loadUserProfile(); // Reload to get ID
       } else {
-        setFriendshipStatus('pending_received');
-      }
-    } catch (error: any) {
-      console.error('Error checking friendship status:', error);
-    }
-  }, [user?.id, userId]);
-
-  const fetchFriendsCount = useCallback(async () => {
-    try {
-      const count = await getFriendsCount(userId);
-      setFriendsCount(count);
-    } catch (error: any) {
-      console.error('Error fetching friends count:', error);
-    }
-  }, [userId]);
-
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        await Promise.all([
-          fetchUserProfile(),
-          checkFriendshipStatus(),
-          fetchFriendsCount(),
-          fetchMyFriendsCount(),
-        ]);
-      } catch (error: any) {
-        console.error('Error loading user profile data:', error);
-        // AuthContext handles authentication errors automatically
-      }
-    };
-
-    if (userId && user?.id) {
-      loadData();
-    }
-  }, [userId, user?.id]);
-
-  // Add page visibility detection to refresh data when tab becomes visible
-  useEffect(() => {
-    if (Platform.OS === 'web' && userId && user?.id) {
-      const handleVisibilityChange = async () => {
-        if (document.visibilityState === 'visible') {
-          console.log('Tab visible - ensuring connection before refreshing');
-
-          // Ensure Supabase client is connected and session is valid
-          const connected = await ensureConnection();
-
-          if (connected) {
-            console.log('Connection verified - fetching user profile data');
-            // Now safe to fetch data with refreshed token
-            await Promise.all([
-              fetchUserProfile(),
-              checkFriendshipStatus(),
-              fetchFriendsCount(),
-              fetchMyFriendsCount(),
-            ]);
-          } else {
-            console.log('Connection check failed - skipping data fetch');
-          }
-        }
-      };
-
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-      return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }
-  }, [userId, user?.id, fetchUserProfile, checkFriendshipStatus, fetchFriendsCount, fetchMyFriendsCount]);
-
-  const handleFriendAction = async () => {
-    if (!user) return;
-
-    try {
-      // Order user IDs so smaller ID is always first
-      const [smallerId, largerId] = [user.id, userId].sort();
-
-      if (friendshipStatus === 'none') {
-        // Check if current user is at friend cap
-        if (myFriendsCount >= MAX_FRIENDS) {
-          toast.showWarning(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
-          return;
-        }
-
-        // Check if target user is at friend cap
-        if (friendsCount >= MAX_FRIENDS) {
-          toast.showWarning(`${profile?.display_name || 'This user'} has reached their friend limit of ${MAX_FRIENDS}.`);
-          return;
-        }
-
-        // Send friend request
-        const { error } = await supabase
-          .from('friendships')
-          .insert({
-            user_id_1: smallerId,
-            user_id_2: largerId,
-            status: 'pending',
-            requester_id: user.id,
-          });
-
-        if (error) throw error;
-
-        setFriendshipStatus('pending_sent');
-      } else if (friendshipStatus === 'pending_sent') {
-        // Cancel friend request
-        const { error } = await supabase
-          .from('friendships')
-          .delete()
-          .eq('user_id_1', smallerId)
-          .eq('user_id_2', largerId);
-
-        if (error) throw error;
-
+        // Revert
         setFriendshipStatus('none');
-      } else if (friendshipStatus === 'pending_received') {
-        // Check if current user is at friend cap before accepting
-        if (myFriendsCount >= MAX_FRIENDS) {
-          toast.showWarning(`You've reached the friend limit of ${MAX_FRIENDS}. Remove some friends to add new ones.`);
-          return;
-        }
+        setRequestDirection(null);
+        toast.showError('Failed to send friend request');
+      }
+    } catch (error) {
+      console.error('Error sending friend request:', error);
+      setFriendshipStatus('none');
+      setRequestDirection(null);
+      toast.showError('Failed to send friend request');
+    }
+  };
 
-        // Accept friend request
-        const { error } = await supabase
-          .from('friendships')
-          .update({ status: 'accepted', updated_at: new Date().toISOString() })
-          .eq('user_id_1', smallerId)
-          .eq('user_id_2', largerId);
+  const handleCancelRequest = async () => {
+    if (!friendshipId && friendshipStatus === 'pending') {
+      // If we don't have ID yet, try to reload first
+      await loadUserProfile();
+      if (!friendshipId) return;
+    }
 
-        if (error) throw error;
+    if (!friendshipId) return;
 
+    try {
+      // Optimistic update
+      setFriendshipStatus('none');
+      setRequestDirection(null);
+
+      const success = await cancelFriendRequest(friendshipId);
+
+      if (success) {
+        toast.showSuccess('Friend request cancelled');
+        setFriendshipId(null);
+      } else {
+        // Revert
+        setFriendshipStatus('pending');
+        setRequestDirection('sent');
+        toast.showError('Failed to cancel request');
+      }
+    } catch (error) {
+      console.error('Error cancelling request:', error);
+      setFriendshipStatus('pending');
+      setRequestDirection('sent');
+      toast.showError('Failed to cancel request');
+    }
+  };
+
+  const handleAcceptRequest = async () => {
+    if (!friendshipId) return;
+
+    try {
+      // Optimistic update
+      setFriendshipStatus('accepted');
+
+      const success = await acceptFriendRequest(friendshipId);
+
+      if (success) {
+        toast.showSuccess('Friend request accepted!');
+      } else {
+        // Revert
+        setFriendshipStatus('pending');
+        toast.showError('Failed to accept request');
+      }
+    } catch (error) {
+      console.error('Error accepting request:', error);
+      setFriendshipStatus('pending');
+      toast.showError('Failed to accept request');
+    }
+  };
+
+  const handleDeclineRequest = async () => {
+    if (!friendshipId) return;
+
+    // Rejecting is basically deleting the request
+    try {
+      // Optimistic update
+      setFriendshipStatus('none');
+      setRequestDirection(null);
+
+      const success = await cancelFriendRequest(friendshipId);
+
+      if (success) {
+        toast.showInfo('Friend request declined');
+        setFriendshipId(null);
+      } else {
+        // Revert
+        setFriendshipStatus('pending');
+        setRequestDirection('received');
+        toast.showError('Failed to decline request');
+      }
+    } catch (error) {
+      console.error('Error declining request:', error);
+      setFriendshipStatus('pending');
+      setRequestDirection('received');
+      toast.showError('Failed to decline request');
+    }
+  };
+
+  const handleRemoveFriend = async () => {
+    if (!friendshipId) return;
+
+    try {
+      // Optimistic update
+      setFriendshipStatus('none');
+
+      const success = await removeFriend(friendshipId);
+
+      if (success) {
+        toast.showInfo('Friend removed');
+        setFriendshipId(null);
+        setPosts([]); // Clear posts since we are not friends anymore
+      } else {
+        // Revert
         setFriendshipStatus('accepted');
-        setFriendsCount(prev => prev + 1);
-        setMyFriendsCount(prev => prev + 1);
-      } else if (friendshipStatus === 'accepted') {
-        // Unfriend
-        const { error } = await supabase
-          .from('friendships')
-          .delete()
-          .eq('user_id_1', smallerId)
-          .eq('user_id_2', largerId);
-
-        if (error) throw error;
-
-        setFriendshipStatus('none');
-        setFriendsCount(prev => prev - 1);
-        setMyFriendsCount(prev => prev - 1);
+        toast.showError('Failed to remove friend');
       }
-    } catch (error: any) {
-      console.error('Error handling friend action:', error);
-      toast.showError('Failed to update friendship: ' + error.message);
+    } catch (error) {
+      console.error('Error removing friend:', error);
+      setFriendshipStatus('accepted');
+      toast.showError('Failed to remove friend');
     }
   };
 
@@ -341,33 +305,41 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
     }
   };
 
-  const formatTimestamp = (dateString: string): string => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
+  const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
-    if (diffMins < 1) {
-      return 'Just now';
-    } else if (diffMins < 60) {
-      return `${diffMins}m ago`;
-    } else if (diffHours < 24) {
-      return `${diffHours}h ago`;
-    } else if (diffDays < 7) {
-      return `${diffDays}d ago`;
-    } else {
-      return date.toLocaleDateString();
-    }
-  };
+  if (loading) {
+    return (
+      <View className="flex-1 bg-pond-page items-center justify-center">
+        <LoadingFrog message="Visiting pond..." />
+      </View>
+    );
+  }
+
+  if (!profile && !loading) {
+    return (
+      <Container className="flex-1 bg-pond-page">
+        <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
+          <TouchableOpacity onPress={onBack} className="flex-row items-center">
+            <Text className="text-pond-accent text-lg mr-2">←</Text>
+            <Text className="text-pond-accent text-base">Back</Text>
+          </TouchableOpacity>
+        </View>
+        <View className="flex-1 items-center justify-center p-8">
+          <Text className="text-pond-text text-lg text-center mb-4">User not found</Text>
+          <TouchableOpacity onPress={onBack} className="bg-pond-accent px-6 py-3 rounded-full">
+            <Text className="text-pond-page font-bold">Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </Container>
+    );
+  }
 
   const displayName = profile?.display_name || 'User';
   const joinedDate = profile?.created_at
     ? new Date(profile.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : 'Recently';
 
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const isOwnProfile = user?.id === userId;
 
   return (
     <Container className="flex-1 bg-pond-page">
@@ -379,7 +351,12 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
         </TouchableOpacity>
       </View>
 
-      <ScrollView className="flex-1">
+      <ScrollView
+        className="flex-1"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
+        }
+      >
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           {/* Profile Header */}
           <View className="items-center mb-8 bg-pond-surface p-6 rounded-3xl shadow-sm border border-pond-sand/50">
@@ -390,34 +367,50 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
             )}
             <Text className="text-pond-subtext text-sm mb-4">Joined {joinedDate}</Text>
 
-            {/* Friend action button */}
-            <TouchableOpacity
-              onPress={handleFriendAction}
-              className={`px-6 py-2 rounded-full ${friendshipStatus === 'accepted'
-                ? 'border border-pond-sand bg-pond-surface'
-                : friendshipStatus === 'pending_received'
-                  ? 'bg-pond-accent border border-pond-accent'
-                  : friendshipStatus === 'pending_sent'
-                    ? 'border border-pond-sand bg-pond-surface'
+            {/* Friend action button - only show if not own profile */}
+            {!isOwnProfile && (
+              <TouchableOpacity
+                onPress={() => {
+                  if (friendshipStatus === 'none') handleSendRequest();
+                  else if (friendshipStatus === 'pending') {
+                    if (requestDirection === 'sent') handleCancelRequest();
+                    else handleAcceptRequest();
+                  }
+                  else if (friendshipStatus === 'accepted') handleRemoveFriend();
+                }}
+                className={`px-6 py-2 rounded-full ${friendshipStatus === 'accepted'
+                  ? 'border border-pond-sand bg-pond-surface'
+                  : friendshipStatus === 'pending' && requestDirection === 'received'
+                    ? 'bg-pond-accent border border-pond-accent'
                     : 'bg-pond-accent border border-pond-accent'
-                }`}
-            >
-              <Text className={`text-sm font-semibold ${friendshipStatus === 'accepted' || friendshipStatus === 'pending_sent'
-                ? 'text-pond-text'
-                : 'text-white'
-                }`}>
-                {friendshipStatus === 'none' && 'Add Friend'}
-                {friendshipStatus === 'pending_sent' && 'Request Sent'}
-                {friendshipStatus === 'pending_received' && 'Accept Request'}
-                {friendshipStatus === 'accepted' && 'Friends ✓'}
-              </Text>
-            </TouchableOpacity>
+                  }`}
+              >
+                <Text className={`text-sm font-semibold ${friendshipStatus === 'accepted' || (friendshipStatus === 'pending' && requestDirection === 'sent')
+                  ? 'text-pond-text'
+                  : 'text-white'
+                  }`}>
+                  {friendshipStatus === 'none' && 'Add Friend'}
+                  {friendshipStatus === 'pending' && requestDirection === 'sent' && 'Request Sent'}
+                  {friendshipStatus === 'pending' && requestDirection === 'received' && 'Accept Request'}
+                  {friendshipStatus === 'accepted' && 'Friends ✓'}
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {!isOwnProfile && friendshipStatus === 'pending' && requestDirection === 'received' && (
+              <TouchableOpacity
+                onPress={handleDeclineRequest}
+                className="mt-2"
+              >
+                <Text className="text-red-500 text-sm">Decline Request</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
           {/* Stats */}
           <View className="flex-row justify-center mb-8 pb-8 border-b border-pond-sand/30">
             {/* Only show post count if viewing own profile or if friends */}
-            {user && (userId === user.id || friendshipStatus === 'accepted') && (
+            {(isOwnProfile || friendshipStatus === 'accepted') && (
               <View className="items-center mx-8">
                 <Text className="text-2xl font-serif font-bold text-pond-accent">{posts.length}</Text>
                 <Text className="text-pond-subtext text-sm">Posts</Text>
@@ -428,6 +421,14 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
               <Text className="text-pond-subtext text-sm">Friends</Text>
             </View>
           </View>
+
+          {/* Contribution Chart */}
+          {contributionData.length > 0 && (
+            <View className="mb-8">
+              <Text className="text-xl font-serif font-bold text-pond-text mb-4">Activity</Text>
+              <PostingHistoryChart data={contributionData} />
+            </View>
+          )}
 
           {/* Posts */}
           <Text className="text-xl font-serif font-bold text-pond-text mb-6">Posts</Text>
@@ -445,11 +446,11 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
                 post={{
                   ...post,
                   profiles: {
-                    id: profile?.id || userId,
+                    id: profile.id,
                     display_name: displayName,
-                    avatar_url: profile?.avatar_url || undefined,
-                    created_at: profile?.created_at || '',
-                    updated_at: profile?.updated_at || ''
+                    avatar_url: profile.avatar_url,
+                    created_at: profile.created_at,
+                    updated_at: profile.updated_at
                   }
                 }}
                 currentUserId={user?.id || ''}
@@ -462,9 +463,9 @@ export default function UserProfileScreen({ userId, onBack }: UserProfileScreenP
           ) : (
             <View className="py-8">
               <Text className="text-pond-subtext text-center text-base">
-                {user && userId !== user.id && friendshipStatus !== 'accepted'
+                {!isOwnProfile && friendshipStatus !== 'accepted'
                   ? 'Posts are only visible to friends'
-                  : <LoadingFrog message="No posts yet." showQuote={true} />}
+                  : 'No posts yet.'}
               </Text>
             </View>
           )}

@@ -1,13 +1,10 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
+import { ScreenProps } from '../navigation/types';
 
-interface ResetPasswordScreenProps {
-  onBack: () => void;
-  initialEmail?: string;
-}
-
-export default function ResetPasswordScreen({ onBack, initialEmail = '' }: ResetPasswordScreenProps) {
+export default function ResetPasswordScreen({ navigation, route }: ScreenProps<'ResetPassword'>) {
+  const initialEmail = route.params?.email ?? '';
   const [email, setEmail] = useState(initialEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -93,7 +90,7 @@ export default function ResetPasswordScreen({ onBack, initialEmail = '' }: Reset
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={onBack}
+                onPress={() => navigation.goBack()}
                 disabled={loading}
               >
                 <Text className="text-pond-accent text-center text-sm font-semibold">
@@ -120,7 +117,7 @@ export default function ResetPasswordScreen({ onBack, initialEmail = '' }: Reset
 
               <TouchableOpacity
                 className="bg-pond-accent border border-pond-accent py-3 mb-4 rounded-full"
-                onPress={onBack}
+                onPress={() => navigation.goBack()}
               >
                 <Text className="text-white text-center font-bold text-base">
                   Back to Sign In

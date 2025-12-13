@@ -7,6 +7,10 @@ import { Image } from 'react-native';
 import { LOGO_IMAGE } from './src/constants/assets';
 import { AuthProvider, useAuth } from './src/lib/AuthContext';
 import { ToastProvider } from './src/lib/ToastContext';
+import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { RootStackParamList } from './src/navigation/types';
+
 import LandingScreen from './src/screens/LandingScreen';
 import LoadingScreen from './src/components/LoadingScreen';
 import SignInScreen from './src/screens/SignInScreen';
@@ -28,20 +32,18 @@ import PostScreen from './src/screens/PostScreen';
 import InstallPWA from './src/components/InstallPWA';
 import { useFonts, Merriweather_400Regular, Merriweather_700Bold } from '@expo-google-fonts/merriweather';
 import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { useRef } from 'react';
 
-type Screen = 'landing' | 'signIn' | 'resetPassword' | 'feed' | 'profile' | 'settings' | 'userProfile' | 'friendRequests' | 'friends' | 'searchResults' | 'adminDashboard' | 'privacyPolicy' | 'termsOfUse' | 'invites' | 'notifications' | 'post';
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AppContent() {
   const { user, loading, lastSignOutWasTimeout, clearTimeoutFlag } = useAuth();
-  const [currentScreen, setCurrentScreen] = useState<Screen>('landing');
-  const [viewingUserId, setViewingUserId] = useState<string | null>(null);
-  const [viewingPostId, setViewingPostId] = useState<string | null>(null);
-  const [resetPasswordEmail, setResetPasswordEmail] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
   const [authTimeout, setAuthTimeout] = useState(false);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [isReturning, setIsReturning] = useState(false);
   const [backgroundTime, setBackgroundTime] = useState<number | null>(null);
+
+  const navigationRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
 
   const [fontsLoaded] = useFonts({
     Merriweather_400Regular,
@@ -51,27 +53,14 @@ function AppContent() {
     Inter_700Bold,
   });
 
-  // Set initial screen to feed when user is logged in
+  // Handle timeout logout redirection (handled by conditional rendering of stacks now mainly)
   useEffect(() => {
-    console.log('App.tsx - User state changed:', !!user, 'Current screen:', currentScreen);
-
-    if (user && (currentScreen === 'landing' || currentScreen === 'signIn' || currentScreen === 'resetPassword')) {
-      console.log('Redirecting to feed screen');
-      setCurrentScreen('feed');
+    if (lastSignOutWasTimeout && !user) {
+      console.log('User logged out due to session timeout');
+      clearTimeoutFlag();
+      // Navigation will automatically switch to Auth stack
     }
-    // Reset to landing or sign-in page when user logs out
-    if (!user && currentScreen !== 'landing' && currentScreen !== 'signIn' && currentScreen !== 'resetPassword' && currentScreen !== 'privacyPolicy' && currentScreen !== 'termsOfUse') {
-      // If sign-out was due to timeout, go directly to sign-in screen
-      if (lastSignOutWasTimeout) {
-        console.log('User logged out due to session timeout, redirecting to sign-in');
-        setCurrentScreen('signIn');
-        clearTimeoutFlag();
-      } else {
-        console.log('User logged out, redirecting to landing');
-        setCurrentScreen('landing');
-      }
-    }
-  }, [user, currentScreen, lastSignOutWasTimeout, clearTimeoutFlag]);
+  }, [lastSignOutWasTimeout, user, clearTimeoutFlag]);
 
   // Add timeout for auth loading
   useEffect(() => {
@@ -97,11 +86,6 @@ function AppContent() {
         const code = inviteMatch[1].toUpperCase();
         console.log('Detected invite code from URL:', code);
         setInviteCode(code);
-
-        // Navigate to sign-in screen if not logged in
-        if (!user) {
-          setCurrentScreen('signIn');
-        }
 
         // Clear the invite URL from history (but keep the code in state)
         window.history.replaceState({}, '', '/');
@@ -163,133 +147,37 @@ function AppContent() {
     );
   }
 
-  if (!user) {
-    return (
-      <>
-        {currentScreen === 'landing' && (
-          <LandingScreen
-            onNavigateToSignIn={() => setCurrentScreen('signIn')}
-            onNavigateToPrivacyPolicy={() => setCurrentScreen('privacyPolicy')}
-            onNavigateToTermsOfUse={() => setCurrentScreen('termsOfUse')}
-          />
-        )}
-        {currentScreen === 'signIn' && (
-          <SignInScreen
-            onNavigateToResetPassword={(email) => {
-              setResetPasswordEmail(email);
-              setCurrentScreen('resetPassword');
-            }}
-            onNavigateToLanding={() => setCurrentScreen('landing')}
-            inviteCode={inviteCode || undefined}
-          />
-        )}
-        {currentScreen === 'resetPassword' && (
-          <ResetPasswordScreen
-            onBack={() => setCurrentScreen('signIn')}
-            initialEmail={resetPasswordEmail}
-          />
-        )}
-        {currentScreen === 'privacyPolicy' && (
-          <PrivacyPolicyScreen onBack={() => setCurrentScreen('landing')} />
-        )}
-        {currentScreen === 'termsOfUse' && (
-          <TermsOfUseScreen onBack={() => setCurrentScreen('landing')} />
-        )}
-        <InstallPWA />
-        <StatusBar style="light" />
-      </>
-    );
-  }
-
-  const handleNavigateToUserProfile = (userId: string) => {
-    // If viewing own profile, navigate to profile screen instead
-    if (user && userId === user.id) {
-      setCurrentScreen('profile');
-    } else {
-      setViewingUserId(userId);
-      setCurrentScreen('userProfile');
-    }
-  };
-
-  const handleNavigateToSearch = (query: string) => {
-    setSearchQuery(query);
-    setCurrentScreen('searchResults');
-  };
-
   return (
     <>
-      {currentScreen === 'feed' && (
-        <FeedScreen
-          onNavigateToProfile={() => setCurrentScreen('profile')}
-          onNavigateToSettings={() => setCurrentScreen('settings')}
-          onNavigateToUserProfile={handleNavigateToUserProfile}
-          onNavigateToSearch={handleNavigateToSearch}
-          onNavigateToNotifications={() => setCurrentScreen('notifications')}
-        />
-      )}
-      {currentScreen === 'profile' && (
-        <ProfileScreen
-          onBack={() => setCurrentScreen('feed')}
-          onNavigateToSettings={() => setCurrentScreen('settings')}
-          onNavigateToFriendRequests={() => setCurrentScreen('friendRequests')}
-          onNavigateToFriends={() => setCurrentScreen('friends')}
-          onNavigateToInvites={() => setCurrentScreen('invites')}
-        />
-      )}
-      {currentScreen === 'settings' && (
-        <SettingsScreen
-          onBack={() => setCurrentScreen('profile')}
-          onNavigateToAdminDashboard={() => setCurrentScreen('adminDashboard')}
-        />
-      )}
-      {currentScreen === 'userProfile' && viewingUserId && (
-        <UserProfileScreen
-          userId={viewingUserId}
-          onBack={() => setCurrentScreen('feed')}
-        />
-      )}
-      {currentScreen === 'friendRequests' && (
-        <FriendRequestsScreen onBack={() => setCurrentScreen('profile')} />
-      )}
-      {currentScreen === 'friends' && (
-        <FriendsScreen
-          onBack={() => setCurrentScreen('profile')}
-          onNavigateToUserProfile={handleNavigateToUserProfile}
-        />
-      )}
-      {currentScreen === 'invites' && (
-        <InvitesScreen
-          onBack={() => setCurrentScreen('profile')}
-          onNavigateToUserProfile={handleNavigateToUserProfile}
-        />
-      )}
-      {currentScreen === 'searchResults' && (
-        <SearchResultsScreen
-          searchQuery={searchQuery}
-          onBack={() => setCurrentScreen('feed')}
-          onNavigateToUserProfile={handleNavigateToUserProfile}
-        />
-      )}
-      {currentScreen === 'adminDashboard' && (
-        <AdminDashboardScreen onBack={() => setCurrentScreen('settings')} />
-      )}
-      {currentScreen === 'notifications' && (
-        <NotificationsScreen
-          onBack={() => setCurrentScreen('feed')}
-          onNavigateToFriendRequests={() => setCurrentScreen('friendRequests')}
-          onNavigateToPost={(postId) => {
-            setViewingPostId(postId);
-            setCurrentScreen('post');
-          }}
-        />
-      )}
-      {currentScreen === 'post' && viewingPostId && (
-        <PostScreen
-          postId={viewingPostId}
-          onBack={() => setCurrentScreen('notifications')}
-          onNavigateToProfile={handleNavigateToUserProfile}
-        />
-      )}
+      <NavigationContainer ref={navigationRef}>
+        <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
+          {!user ? (
+            // Auth Group
+            <Stack.Group>
+              <Stack.Screen name="Landing" component={LandingScreen} />
+              <Stack.Screen name="SignIn" component={SignInScreen} initialParams={{ inviteCode: inviteCode || undefined }} />
+              <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+              <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+              <Stack.Screen name="TermsOfUse" component={TermsOfUseScreen} />
+            </Stack.Group>
+          ) : (
+            // App Group
+            <Stack.Group>
+              <Stack.Screen name="Feed" component={FeedScreen} />
+              <Stack.Screen name="Profile" component={ProfileScreen} />
+              <Stack.Screen name="Settings" component={SettingsScreen} />
+              <Stack.Screen name="UserProfile" component={UserProfileScreen} />
+              <Stack.Screen name="FriendRequests" component={FriendRequestsScreen} />
+              <Stack.Screen name="Friends" component={FriendsScreen} />
+              <Stack.Screen name="Invites" component={InvitesScreen} />
+              <Stack.Screen name="SearchResults" component={SearchResultsScreen} />
+              <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
+              <Stack.Screen name="Notifications" component={NotificationsScreen} />
+              <Stack.Screen name="Post" component={PostScreen} initialParams={{ postId: '' }} />
+            </Stack.Group>
+          )}
+        </Stack.Navigator >
+      </NavigationContainer >
 
       <LoadingScreen visible={isReturning} message="Welcome back..." />
       <InstallPWA />

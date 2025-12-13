@@ -1,225 +1,143 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, RefreshControl, Platform, ScrollView } from 'react-native';
+import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
-import { Profile } from '../types/database';
-import { showConfirm } from '../lib/alerts';
 import { useToast } from '../lib/ToastContext';
-import Avatar from '../components/Avatar';
+import LoadingFrog from '../components/LoadingFrog';
+import { ScreenProps } from '../navigation/types';
 
-interface FriendsScreenProps {
-  onBack: () => void;
-  onNavigateToUserProfile: (userId: string) => void;
-}
-
-interface Friend {
-  id: string; // friendship id
-  user_id: string; // the friend's user id
-  user_id_1: string;
-  user_id_2: string;
-  accepted_at: string; // when the friendship was accepted
-  profile?: Profile;
-}
-
-export default function FriendsScreen({ onBack, onNavigateToUserProfile }: FriendsScreenProps) {
+export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
   const { user } = useAuth();
   const toast = useToast();
-  const [friends, setFriends] = useState<Friend[]>([]);
+  const [friends, setFriends] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const MAX_FRIENDS = 100;
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onBack = () => navigation.goBack();
+  const onNavigateToUserProfile = (userId: string) => navigation.navigate('UserProfile', { userId });
 
   const fetchFriends = useCallback(async () => {
-    if (!user) return;
+    if (!user?.id) return;
 
     try {
-      // Fetch accepted friendships where user is involved
-      const { data: friendshipsData, error: friendshipsError } = await supabase
+      // Fetch accepted friendships
+      const { data: friendshipData, error: friendshipError } = await supabase
         .from('friendships')
-        .select('*')
+        .select(`
+          id,
+          user_id_1,
+          user_id_2,
+          created_at
+        `)
         .eq('status', 'accepted')
         .or(`user_id_1.eq.${user.id},user_id_2.eq.${user.id}`);
 
-      if (friendshipsError) {
-        throw friendshipsError;
-      }
+      if (friendshipError) throw friendshipError;
 
-      // Get friend IDs (the other user in each friendship)
-      const friendIds = friendshipsData?.map(f => {
-        return f.user_id_1 === user.id ? f.user_id_2 : f.user_id_1;
-      }) || [];
+      // Extract friend IDs
+      const friendIds = friendshipData.map(f =>
+        f.user_id_1 === user.id ? f.user_id_2 : f.user_id_1
+      );
 
-      // Fetch profiles for friends
-      let profilesData = [];
       if (friendIds.length > 0) {
-        const { data, error: profilesError } = await supabase
+        // Fetch profiles
+        const { data: profilesData, error: profilesError } = await supabase
           .from('profiles')
-          .select('*')
+          .select('id, display_name, avatar_url')
           .in('id', friendIds);
 
-        if (profilesError) {
-          throw profilesError;
-        }
+        if (profilesError) throw profilesError;
 
-        profilesData = data || [];
+        setFriends(profilesData || []);
+      } else {
+        setFriends([]);
       }
 
-      // Map profiles to friendships
-      const friendsWithProfiles = friendshipsData?.map(friendship => {
-        const friendUserId = friendship.user_id_1 === user.id ? friendship.user_id_2 : friendship.user_id_1;
-        return {
-          id: friendship.id,
-          user_id: friendUserId,
-          user_id_1: friendship.user_id_1,
-          user_id_2: friendship.user_id_2,
-          accepted_at: friendship.updated_at || friendship.created_at, // use updated_at as acceptance date
-          profile: profilesData?.find(profile => profile.id === friendUserId),
-        };
-      }) || [];
-
-      setFriends(friendsWithProfiles as Friend[]);
     } catch (error: any) {
       console.error('Error fetching friends:', error);
-      toast.showError('Failed to load friends: ' + error.message);
+      toast.showError('Failed to load friends');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [user, toast]);
+  }, [user?.id, toast]);
 
   useEffect(() => {
     fetchFriends();
   }, [fetchFriends]);
 
-  const handleRemoveFriend = async (friendshipId: string, friendName: string) => {
-    const confirmed = await showConfirm(
-      'Remove Friend',
-      `Are you sure you want to remove ${friendName} from your friends?`
-    );
-    if (!confirmed) return;
-
-    try {
-      const { error } = await supabase
-        .from('friendships')
-        .delete()
-        .eq('id', friendshipId);
-
-      if (error) throw error;
-
-      // Remove from local state
-      setFriends(prev => prev.filter(friend => friend.id !== friendshipId));
-
-      toast.showSuccess(`${friendName} has been removed from your friends`);
-    } catch (error: any) {
-      console.error('Error removing friend:', error);
-      toast.showError('Failed to remove friend: ' + error.message);
-    }
-  };
-
-  const formatFriendsSince = (dateString: string): string => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  };
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchFriends();
+  }, [fetchFriends]);
 
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
+  const renderItem = ({ item }: { item: any }) => (
+    <TouchableOpacity
+      className="flex-row items-center py-4 border-b border-pond-sand/30"
+      onPress={() => onNavigateToUserProfile(item.id)}
+    >
+      <Avatar
+        avatarUrl={item.avatar_url}
+        displayName={item.display_name}
+        size="md"
+      />
+      <View className="ml-3 flex-1">
+        <Text className="text-pond-text font-semibold text-base">{item.display_name}</Text>
+      </View>
+      <Text className="text-pond-accent font-bold text-xl">→</Text>
+    </TouchableOpacity>
+  );
+
   return (
     <Container className="flex-1 bg-pond-page">
-      {/* Header with back button */}
+      {/* Header */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
-          <Text className="text-pond-accent text-base font-medium">Back to Profile</Text>
+          <Text className="text-pond-accent text-base">Friends</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView className="flex-1">
-        <View className="w-full max-w-3xl mx-auto px-4 py-6">
-          <View className="mb-6">
-            <Text className="text-2xl font-serif font-bold text-pond-text">
-              Friends{' '}
-              <Text className="text-pond-accent">
-                {friends.length}
-              </Text>
-              <Text className="text-pond-subtext">/{MAX_FRIENDS}</Text>
-            </Text>
-            {friends.length < MAX_FRIENDS && (
-              <Text className="text-pond-subtext text-sm mt-1">
-                {MAX_FRIENDS - friends.length} slots remaining
-              </Text>
-            )}
-            {friends.length >= MAX_FRIENDS && (
-              <Text className="text-orange-400 text-sm mt-1">
-                Friend limit reached
-              </Text>
-            )}
-          </View>
-
-          {loading ? (
-            <View className="py-8">
-              <Text className="text-pond-subtext text-center text-base">
-                Loading friends...
-              </Text>
-            </View>
-          ) : friends.length > 0 ? (
-            friends.map((friend) => {
-              const displayName = friend.profile?.display_name || 'User';
-              const avatarUrl = friend.profile?.avatar_url;
-
-              return (
-                <View
-                  key={friend.id}
-                  className="mb-4 p-4 bg-pond-surface border border-pond-accent/10 rounded-3xl shadow-md"
-                >
-                  <View className="flex-row items-center justify-between">
-                    <Pressable
-                      onPress={() => onNavigateToUserProfile(friend.user_id)}
-                      className="flex-row items-center flex-1"
-                    >
-                      {({ pressed, hovered }: any) => (
-                        <>
-                          <Avatar
-                            avatarUrl={avatarUrl}
-                            displayName={displayName}
-                            size="md"
-                            className="mr-3"
-                            style={{ transform: [{ scale: pressed || hovered ? 1.1 : 1 }] }}
-                          />
-                          <View className="flex-1">
-                            <Text
-                              className="font-serif font-semibold text-base text-pond-text"
-                              style={{
-                                textDecorationLine: pressed || hovered ? 'underline' : 'none',
-                              }}
-                            >
-                              {displayName}
-                            </Text>
-                            <Text className="text-pond-subtext text-sm">
-                              Friends since {formatFriendsSince(friend.accepted_at)}
-                            </Text>
-                          </View>
-                        </>
-                      )}
-                    </Pressable>
-
-                    <TouchableOpacity
-                      onPress={() => handleRemoveFriend(friend.id, displayName)}
-                      className="border border-pond-sand px-3 py-2 rounded-full"
-                    >
-                      <Text className="text-pond-subtext text-sm">Remove</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              );
-            })
-          ) : (
-            <View className="py-8">
-              <Text className="text-pond-subtext text-center text-base">
-                No friends yet
-              </Text>
-            </View>
-          )}
+      {loading ? (
+        <View className="flex-1 items-center justify-center">
+          <LoadingFrog message="Gathering friends..." />
         </View>
-      </ScrollView>
+      ) : friends.length > 0 ? (
+        <FlatList
+          data={friends}
+          renderItem={renderItem}
+          keyExtractor={item => item.id}
+          contentContainerStyle={{ padding: 16 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
+          }
+        />
+      ) : (
+        <ScrollView
+          contentContainerStyle={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
+          }
+        >
+          <Text className="text-4xl mb-4">🐸</Text>
+          <Text className="text-pond-text text-lg font-serif font-bold text-center mb-2">
+            No friends yet
+          </Text>
+          <Text className="text-pond-subtext text-center text-sm mb-6">
+            Connect with other frogs to see them here!
+          </Text>
+          <TouchableOpacity
+            className="bg-pond-accent px-6 py-3 rounded-full"
+            onPress={() => navigation.navigate('Invites')}
+          >
+            <Text className="text-pond-page font-bold">Invite Friends</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      )}
     </Container>
   );
 }

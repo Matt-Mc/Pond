@@ -4,17 +4,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { isAdmin, fetchDashboardMetrics, DashboardMetrics } from '../lib/admin';
 import LoadingFrog from '../components/LoadingFrog';
+import { ScreenProps } from '../navigation/types';
 
-interface AdminDashboardScreenProps {
-  onBack: () => void;
-}
-
-export default function AdminDashboardScreen({ onBack }: AdminDashboardScreenProps) {
+export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminDashboard'>) {
   const { user } = useAuth();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isAdminUser, setIsAdminUser] = useState<boolean | null>(null);
+
+  const onBack = () => navigation.goBack();
 
   useEffect(() => {
     checkAdminStatus();

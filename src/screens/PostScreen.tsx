@@ -7,14 +7,10 @@ import { getPostReactions, addReaction, removeReaction, optimisticallyAddReactio
 import { useAuth } from '../lib/AuthContext';
 import PostCard from '../components/PostCard';
 import LoadingFrog from '../components/LoadingFrog';
+import { ScreenProps } from '../navigation/types';
 
-interface PostScreenProps {
-    postId: string;
-    onBack: () => void;
-    onNavigateToProfile: (userId: string) => void;
-}
-
-export default function PostScreen({ postId, onBack, onNavigateToProfile }: PostScreenProps) {
+export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
+    const { postId } = route.params;
     const { user } = useAuth();
     const [post, setPost] = useState<PostWithProfile | null>(null);
     const [loading, setLoading] = useState(true);
@@ -109,7 +105,7 @@ export default function PostScreen({ postId, onBack, onNavigateToProfile }: Post
         <Container className="flex-1 bg-pond-page">
             {/* Header */}
             <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row items-center">
-                <TouchableOpacity onPress={onBack} className="flex-row items-center">
+                <TouchableOpacity onPress={() => navigation.goBack()} className="flex-row items-center">
                     <Text className="text-pond-accent text-lg mr-2">←</Text>
                     <Text className="text-pond-accent text-base">Back</Text>
                 </TouchableOpacity>
@@ -130,7 +126,7 @@ export default function PostScreen({ postId, onBack, onNavigateToProfile }: Post
                         The post might have been deleted or is currently unavailable.
                     </Text>
                     <TouchableOpacity
-                        onPress={onBack}
+                        onPress={() => navigation.goBack()}
                         className="bg-pond-accent px-6 py-3 rounded-full"
                     >
                         <Text className="text-white font-bold">Go Back</Text>
@@ -144,7 +140,7 @@ export default function PostScreen({ postId, onBack, onNavigateToProfile }: Post
                         reactions={reactions}
                         onAddReaction={handleAddReaction}
                         onRemoveReaction={handleRemoveReaction}
-                        onNavigateToProfile={onNavigateToProfile}
+                        onNavigateToProfile={(userId) => navigation.navigate('UserProfile', { userId })}
                     />
                 </ScrollView>
             ) : null}

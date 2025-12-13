@@ -7,12 +7,7 @@ import { withTimeout } from '../lib/sessionTimeout';
 import { validateInviteCode, recordReferral } from '../lib/invites';
 import LoadingFrog from '../components/LoadingFrog';
 import LoadingScreen from '../components/LoadingScreen';
-
-interface SignInScreenProps {
-  onNavigateToResetPassword?: (email: string) => void;
-  onNavigateToLanding?: () => void;
-  inviteCode?: string;
-}
+import { ScreenProps } from '../navigation/types';
 
 function getErrorMessage(error: any): string {
   const message = error?.message || '';
@@ -43,10 +38,10 @@ function getErrorMessage(error: any): string {
 
 
 
-export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLanding, inviteCode: initialInviteCode }: SignInScreenProps = {}) {
+export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'>) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  
+
   // Refs for text inputs
   const passwordRef = useRef<TextInput>(null);
   const confirmPasswordRef = useRef<TextInput>(null);
@@ -67,6 +62,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   const [isVerifying2FA, setIsVerifying2FA] = useState(false);
 
   // Invite code states
+  const initialInviteCode = route.params?.inviteCode;
   const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [validatedInviteCode, setValidatedInviteCode] = useState<any>(null);
   const [inviteCodeError, setInviteCodeError] = useState('');
@@ -336,12 +332,7 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
   };
 
   const handleNavigateToResetPassword = () => {
-    if (onNavigateToResetPassword) {
-      onNavigateToResetPassword(email);
-    } else {
-      // Fallback to in-screen mode if no navigation handler
-      switchMode('forgot');
-    }
+    navigation.navigate('ResetPassword', { email });
   };
 
   return (
@@ -350,14 +341,12 @@ export default function SignInScreen({ onNavigateToResetPassword, onNavigateToLa
       className="flex-1 bg-pond-page"
     >
       {/* Back button */}
-      {onNavigateToLanding && (
-        <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
-          <TouchableOpacity onPress={onNavigateToLanding} className="flex-row items-center">
-            <Text className="text-pond-accent text-lg mr-2">←</Text>
-            <Text className="text-pond-accent text-base">Back to Home</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
+        <TouchableOpacity onPress={() => navigation.goBack()} className="flex-row items-center">
+          <Text className="text-pond-accent text-lg mr-2">←</Text>
+          <Text className="text-pond-accent text-base">Back to Home</Text>
+        </TouchableOpacity>
+      </View>
 
       <LoadingScreen visible={loading} message={isSignUp ? "Creating your account..." : "Signing you in..."} />
 

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform, Share } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Platform, Share, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '../lib/AuthContext';
@@ -18,15 +18,11 @@ import {
   TopInviter,
 } from '../lib/invites';
 import Avatar from '../components/Avatar';
-
-interface InvitesScreenProps {
-  onBack: () => void;
-  onNavigateToUserProfile: (userId: string) => void;
-}
+import { ScreenProps } from '../navigation/types';
 
 type TabType = 'share' | 'referrals' | 'leaderboard';
 
-export default function InvitesScreen({ onBack, onNavigateToUserProfile }: InvitesScreenProps) {
+export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
   const { user } = useAuth();
   const toast = useToast();
 
@@ -36,7 +32,11 @@ export default function InvitesScreen({ onBack, onNavigateToUserProfile }: Invit
   const [stats, setStats] = useState<InviteStats | null>(null);
   const [topInviters, setTopInviters] = useState<TopInviter[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('share');
+
+  const onBack = () => navigation.goBack();
+  const onNavigateToUserProfile = (userId: string) => navigation.navigate('UserProfile', { userId });
 
   useEffect(() => {
     if (user) {
@@ -48,7 +48,7 @@ export default function InvitesScreen({ onBack, onNavigateToUserProfile }: Invit
     if (!user) return;
 
     try {
-      setLoading(true);
+      if (!refreshing) setLoading(true);
 
       // Get or create invite code
       const code = await getOrCreateInviteCode(user.id);
@@ -72,7 +72,13 @@ export default function InvitesScreen({ onBack, onNavigateToUserProfile }: Invit
       toast.showError('Failed to load invite data');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadInviteData();
   };
 
   const handleCopyCode = async () => {
@@ -164,13 +170,16 @@ export default function InvitesScreen({ onBack, onNavigateToUserProfile }: Invit
       </View>
 
       {/* Content */}
-      {loading ? (
+      {loading && !refreshing ? (
         <View className="flex-1 items-center justify-center">
           <LoadingFrog message="Loading invites..." />
           <Text className="text-pond-subtext mt-4">Loading invite data...</Text>
         </View>
       ) : (
-        <ScrollView className="flex-1">
+        <ScrollView
+          className="flex-1"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />}
+        >
           <View className="w-full max-w-3xl mx-auto px-4 py-6">
             {activeTab === 'share' && (
               <ShareTab
