@@ -1,5 +1,56 @@
 import { supabase } from './supabase';
 import { Platform } from 'react-native';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+
+/**
+ * Compress and resize an image before upload
+ * @param uri - The local URI of the image
+ * @returns The URI of the compressed image
+ */
+async function compressImage(uri: string): Promise<string> {
+  try {
+    // Get original size for stats
+    let originalSize = 0;
+    try {
+      const response = await fetch(uri);
+      const blob = await response.blob();
+      originalSize = blob.size;
+    } catch (e) {
+      console.warn('Failed to get original image size:', e);
+    }
+
+    const result = await manipulateAsync(
+      uri,
+      [{ resize: { width: 1080 } }], // Max width 1080px, maintains aspect ratio
+      { compress: 0.85, format: SaveFormat.JPEG } // 85% quality, JPEG format
+    );
+
+    // Get new size for stats
+    try {
+      const response = await fetch(result.uri);
+      const blob = await response.blob();
+      const compressedSize = blob.size;
+
+      if (originalSize > 0) {
+        const savings = ((originalSize - compressedSize) / originalSize) * 100;
+        console.log('Image Compression details:', {
+          originalSize: `${(originalSize / 1024).toFixed(2)} KB`,
+          compressedSize: `${(compressedSize / 1024).toFixed(2)} KB`,
+          savings: `${savings.toFixed(2)}%`,
+          dimensions: result.width ? `${result.width}x${result.height}` : 'unknown'
+        });
+      }
+    } catch (e) {
+      console.warn('Failed to log compression stats:', e);
+    }
+
+    return result.uri;
+  } catch (error) {
+    console.error('Error compressing image:', error);
+    // If compression fails, return original URI
+    return uri;
+  }
+}
 
 /**
  * Upload an image to Supabase Storage
@@ -9,21 +60,26 @@ import { Platform } from 'react-native';
  */
 export async function uploadPostImage(uri: string, userId: string): Promise<string> {
   try {
+    // Compress the image
+    const compressedUri = await compressImage(uri);
+
     // Generate a unique filename
     const timestamp = Date.now();
     const random = Math.random().toString(36).substring(7);
-    const fileExt = uri.split('.').pop() || 'jpg';
+    const fileExt = 'jpg'; // We're always converting to JPEG
     const fileName = `${userId}/${timestamp}_${random}.${fileExt}`;
 
     let file: Blob | File;
 
     if (Platform.OS === 'web') {
       // For web, fetch the blob from the URI
-      const response = await fetch(uri);
+      const response = await fetch(compressedUri);
       file = await response.blob();
     } else {
       // For mobile, we need to convert the URI to a blob
-      const response = await fetch(uri);
+      // file:// URIs on mobile might need to be read differently if not using fetch, but fetch usually works for file:// in RN.
+      // However, expo-image-manipulator returns a uri that can be fetched.
+      const response = await fetch(compressedUri);
       const blob = await response.blob();
       file = blob;
     }
@@ -109,20 +165,25 @@ export async function deletePostImage(imageUrl: string, userId: string): Promise
  */
 export async function uploadProfileImage(uri: string, userId: string): Promise<string> {
   try {
+    // Compress the image
+    const compressedUri = await compressImage(uri);
+
     // Generate a unique filename
     const timestamp = Date.now();
-    const fileExt = uri.split('.').pop() || 'jpg';
+    const fileExt = 'jpg'; // We're always converting to JPEG
     const fileName = `${userId}/avatar_${timestamp}.${fileExt}`;
 
     let file: Blob | File;
 
     if (Platform.OS === 'web') {
       // For web, fetch the blob from the URI
-      const response = await fetch(uri);
+      const response = await fetch(compressedUri);
       file = await response.blob();
     } else {
       // For mobile, we need to convert the URI to a blob
-      const response = await fetch(uri);
+      // file:// URIs on mobile might need to be read differently if not using fetch, but fetch usually works for file:// in RN.
+      // However, expo-image-manipulator returns a uri that can be fetched.
+      const response = await fetch(compressedUri);
       const blob = await response.blob();
       file = blob;
     }

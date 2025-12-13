@@ -75,7 +75,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
 
     // Launch image picker - allow multiple selection
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsMultipleSelection: true,
       quality: 0.8,
       selectionLimit: MAX_IMAGES - imageUris.length,

@@ -307,7 +307,7 @@ export default function ProfileScreen({ onBack, onNavigateToSettings, onNavigate
 
     // Launch image picker
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsMultipleSelection: true,
       quality: 0.8,
       selectionLimit: MAX_IMAGES - totalImages,
