@@ -285,7 +285,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
             onPress={() => setActiveTab('friends')}
             className={`flex-1 py-3 ${activeTab === 'friends' ? 'border-b-2 border-pond-accent' : ''}`}
           >
-            <Text className={`text-center text-base font-serif font-semibold ${activeTab === 'friends' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
+            <Text className={`text-center text-base font-heading font-semibold ${activeTab === 'friends' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
               Friends {friends.length > 0 && `(${friends.length})`}
             </Text>
           </TouchableOpacity>
@@ -295,7 +295,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
             className={`flex-1 py-3 ${activeTab === 'requests' ? 'border-b-2 border-pond-accent' : ''}`}
           >
             <View className="flex-row items-center justify-center">
-              <Text className={`text-center text-base font-serif font-semibold ${activeTab === 'requests' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
+              <Text className={`text-center text-base font-heading font-semibold ${activeTab === 'requests' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
                 Requests
               </Text>
               {requests.length > 0 && (
@@ -314,7 +314,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
           {activeTab === 'friends' && (
             <>
               <View className="mb-6">
-                <Text className="text-2xl font-serif font-bold text-pond-text">
+                <Text className="text-2xl font-heading font-bold text-pond-text">
                   Friends{' '}
                   <Text className="text-pond-accent">
                     {myFriendsCount}
@@ -365,7 +365,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                               />
                               <View className="flex-1">
                                 <Text
-                                  className="font-serif font-semibold text-base text-pond-text"
+                                  className="font-heading font-semibold text-base text-pond-text"
                                   style={{
                                     textDecorationLine: pressed || hovered ? 'underline' : 'none',
                                   }}
@@ -403,7 +403,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
           {/* Requests Tab */}
           {activeTab === 'requests' && (
             <>
-              <Text className="text-2xl font-serif font-bold text-pond-text mb-6">Friend Requests</Text>
+              <Text className="text-2xl font-heading font-bold text-pond-text mb-6">Friend Requests</Text>
 
               {loading ? (
                 <View className="py-8">
@@ -423,7 +423,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                       <View className="flex-row items-center flex-1">
                         <Avatar avatarUrl={request.profile?.avatar_url} displayName={displayName} size="md" className="mr-3" />
                         <View className="flex-1">
-                          <Text className="text-pond-text font-serif font-semibold text-base">
+                          <Text className="text-pond-text font-heading font-semibold text-base">
                             {displayName}
                           </Text>
                           <Text className="text-pond-subtext text-sm">

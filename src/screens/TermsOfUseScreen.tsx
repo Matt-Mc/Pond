@@ -13,16 +13,16 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <TouchableOpacity onPress={() => navigation.goBack()} className="mr-3">
             <Text className="text-pond-accent text-base">← Back</Text>
           </TouchableOpacity>
-          <Text className="text-xl font-serif font-bold text-pond-text">Terms of Use</Text>
+          <Text className="text-xl font-heading font-bold text-pond-text">Terms of Use</Text>
         </View>
       </View>
 
       <ScrollView className="flex-1 px-4 py-6">
         <View className="max-w-4xl mx-auto">
-          <Text className="text-pond-text text-3xl font-serif font-bold mb-6">Pond Terms of Use</Text>
+          <Text className="text-pond-text text-3xl font-heading font-bold mb-6">Pond Terms of Use</Text>
           <Text className="text-pond-subtext text-sm mb-4">Last Updated: October 31, 2025</Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Welcome to Pond</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Welcome to Pond</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             These Terms explain the rules for using Pond. By creating an account, you agree to these Terms. If you don't agree, please don't use Pond.
           </Text>
@@ -31,7 +31,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
             Pond is a hobby project provided free of charge, as-is. We do our best, but we can't guarantee it'll always work perfectly or be available forever.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">How Pond Works</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">How Pond Works</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">Slow Social Media:</Text>
           <Text className="text-pond-subtext text-base mb-1">• You can post up to 5 times per day (per account)</Text>
           <Text className="text-pond-subtext text-base mb-1">• All posts automatically delete after 30 days</Text>
@@ -44,13 +44,13 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-subtext text-base mb-1">• Keep your login credentials secure</Text>
           <Text className="text-pond-subtext text-base mb-4">• Provide accurate information</Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">What You Can Post</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">What You Can Post</Text>
           <Text className="text-pond-subtext text-base mb-2 leading-6">You're responsible for everything you post. You can share:</Text>
           <Text className="text-pond-subtext text-base mb-1">• Your thoughts, photos, and experiences</Text>
           <Text className="text-pond-subtext text-base mb-1">• Content you have the right to share</Text>
           <Text className="text-pond-subtext text-base mb-4">• Things that follow our community guidelines</Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">What You Can't Post</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">What You Can't Post</Text>
           <Text className="text-pond-subtext text-base mb-2 leading-6">Don't post content that:</Text>
           <Text className="text-pond-subtext text-base mb-1">• Is illegal, harmful, or promotes violence</Text>
           <Text className="text-pond-subtext text-base mb-1">• Harasses, bullies, or threatens others</Text>
@@ -59,7 +59,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-subtext text-base mb-1">• Is sexually explicit or involves minors inappropriately</Text>
           <Text className="text-pond-subtext text-base mb-4">• Impersonates others</Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Your Content</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Your Content</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">Ownership:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">You own what you post.</Text>
 
@@ -73,7 +73,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
             Remember - posts automatically delete after 30 days and cannot be recovered. Download anything important before it's gone!
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Our Rights</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Our Rights</Text>
           <Text className="text-pond-subtext text-base mb-2 leading-6">We can:</Text>
           <Text className="text-pond-subtext text-base mb-1">• Remove content that violates these Terms</Text>
           <Text className="text-pond-subtext text-base mb-1">• Suspend or terminate accounts that break the rules</Text>
@@ -84,7 +84,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
             We'll try to be fair and give warnings when possible, but we reserve the right to act immediately for serious violations.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Platform Limits</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Platform Limits</Text>
           <Text className="text-pond-subtext text-base mb-2 leading-6">To keep Pond "slow" and thoughtful:</Text>
           <Text className="text-pond-subtext text-base mb-1">• 5 posts per day maximum</Text>
           <Text className="text-pond-subtext text-base mb-1">• Connection limits may apply</Text>
@@ -94,7 +94,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
             Attempting to bypass these limits may result in account suspension.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Disclaimers</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Disclaimers</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">AS-IS Service:</Text>
           <Text className="text-pond-subtext text-base mb-2 leading-6">Pond is provided "as-is" without warranties. We're running this as a hobby project, so:</Text>
           <Text className="text-pond-subtext text-base mb-1">• The service may have bugs or downtime</Text>
@@ -107,7 +107,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
             To the maximum extent permitted by law, we're not liable for any damages arising from your use of Pond. Use at your own risk.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Things That Could Get You Banned</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Things That Could Get You Banned</Text>
           <Text className="text-pond-subtext text-base mb-2 leading-6">Serious violations = immediate ban:</Text>
           <Text className="text-pond-subtext text-base mb-1">• Posting illegal content</Text>
           <Text className="text-pond-subtext text-base mb-1">• Harassment or abuse</Text>
@@ -115,12 +115,12 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-subtext text-base mb-1">• Attempting to hack or break the platform</Text>
           <Text className="text-pond-subtext text-base mb-4">• Spamming or commercial use without permission</Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Privacy</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Privacy</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             Your privacy is important. See our Privacy Policy for how we handle your data.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Intellectual Property</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Intellectual Property</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">Our Stuff:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             Pond's name, logo, design, and code are ours (or our licensors'). You can't use them without permission.
@@ -131,7 +131,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
             You keep ownership of your content. We don't claim it.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Termination</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Termination</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">You can leave anytime:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             Delete your account in settings. All your data will be removed.
@@ -142,17 +142,17 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
             For violations of these Terms or if we decide to shut down Pond.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Changes to These Terms</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Changes to These Terms</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             We may update these Terms. If we make significant changes, we'll notify you via email or the app. Continued use means you accept the changes.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Governing Law</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Governing Law</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             These Terms are governed by the laws of Canada and the Province of Ontario. Any disputes will be resolved in the courts of Ontario.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Contact</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Contact</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             Questions? Concerns? Contact us at: mccarty.matthew15@gmail.com
           </Text>

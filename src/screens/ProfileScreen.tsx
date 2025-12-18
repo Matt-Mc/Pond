@@ -460,11 +460,11 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
           {/* PROFILE HERO */}
           <View className="items-center mb-8">
             <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xl" className="mb-4 shadow-md" />
-            <Text className="text-3xl font-serif font-bold text-pond-text mb-1">{displayName}</Text>
+            <Text className="text-3xl font-heading font-bold text-pond-text mb-1">{displayName}</Text>
             {showEmail && <Text className="text-pond-subtext text-sm mb-2">{email}</Text>}
 
             {bio ? (
-              <Text className="text-pond-text text-center text-base max-w-md mx-auto mb-4 leading-6 font-sans">
+              <Text className="text-pond-text text-center text-base max-w-md mx-auto mb-4 leading-6 font-body">
                 {bio}
               </Text>
             ) : (
@@ -475,14 +475,14 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
 
             <View className="flex-row items-center gap-8 mt-2">
               <View className="items-center">
-                <Text className="text-xl font-serif font-bold text-pond-accent">{posts.length}</Text>
+                <Text className="text-xl font-heading font-bold text-pond-accent">{posts.length}</Text>
                 <Text className="text-pond-subtext text-xs uppercase tracking-wider">Posts</Text>
               </View>
               <View className="w-px h-8 bg-pond-sand/50" />
               <Pressable onPress={onNavigateToFriends}>
                 {({ pressed, hovered }: any) => (
                   <View className="items-center">
-                    <Text className="text-xl font-serif font-bold text-pond-accent">
+                    <Text className="text-xl font-heading font-bold text-pond-accent">
                       {friendsCount}
                     </Text>
                     <Text
@@ -615,7 +615,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
             {/* ACTIVITY TAB */}
             {activeTab === 'activity' && (
               <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
-                <Text className="text-pond-text text-lg font-serif font-semibold mb-4">Contribution History</Text>
+                <Text className="text-pond-text text-lg font-heading font-semibold mb-4">Contribution History</Text>
                 <PostingHistoryChart data={contributionData} />
               </View>
             )}

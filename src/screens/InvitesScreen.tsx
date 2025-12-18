@@ -128,12 +128,12 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
         <View className="bg-pond-surface border-b border-pond-sand/30 px-4 py-4">
           <View className="flex-row justify-around">
             <View className="items-center">
-              <Text className="text-2xl font-serif font-bold text-pond-accent">{stats.successful_signups}</Text>
+              <Text className="text-3xl font-heading font-bold text-pond-accent">{stats.successful_signups}</Text>
               <Text className="text-pond-subtext text-xs mt-1">Successful Referrals</Text>
             </View>
             <View className="items-center">
-              <Text className="text-2xl font-serif font-bold text-pond-text">
-                {stats.invite_rank > 0 ? `#${stats.invite_rank}` : '—'}
+              <Text className="text-3xl font-heading font-bold text-pond-text">
+                {stats.pending_invites || 0}
               </Text>
               <Text className="text-pond-subtext text-xs mt-1">Rank</Text>
             </View>
@@ -147,7 +147,7 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
           onPress={() => setActiveTab('share')}
           className={`flex-1 py-3 ${activeTab === 'share' ? 'border-b-2 border-pond-accent' : ''}`}
         >
-          <Text className={`text-center font-serif font-semibold ${activeTab === 'share' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
+          <Text className={`text-center font-heading font-semibold ${activeTab === 'share' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
             Share
           </Text>
         </TouchableOpacity>
@@ -155,7 +155,7 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
           onPress={() => setActiveTab('referrals')}
           className={`flex-1 py-3 ${activeTab === 'referrals' ? 'border-b-2 border-pond-accent' : ''}`}
         >
-          <Text className={`text-center font-serif font-semibold ${activeTab === 'referrals' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
+          <Text className={`text-center font-heading font-semibold ${activeTab === 'referrals' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
             My Invites ({referrals.length})
           </Text>
         </TouchableOpacity>
@@ -163,7 +163,7 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
           onPress={() => setActiveTab('leaderboard')}
           className={`flex-1 py-3 ${activeTab === 'leaderboard' ? 'border-b-2 border-pond-accent' : ''}`}
         >
-          <Text className={`text-center font-serif font-semibold ${activeTab === 'leaderboard' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
+          <Text className={`text-center font-heading font-semibold ${activeTab === 'leaderboard' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
             Leaderboard
           </Text>
         </TouchableOpacity>
@@ -227,7 +227,7 @@ interface ShareTabProps {
 function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: ShareTabProps) {
   return (
     <View>
-      <Text className="text-xl font-serif font-bold text-pond-text mb-2">Your Invite Link</Text>
+      <Text className="text-2xl font-heading font-bold text-pond-text mb-2">Your Invite Link</Text>
       <Text className="text-pond-subtext text-sm mb-6">
         Share this link with friends to invite them to Pond. Track who joins and climb the leaderboard!
       </Text>
@@ -315,7 +315,7 @@ interface ReferralsTabProps {
 function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps) {
   return (
     <View>
-      <Text className="text-xl font-serif font-bold text-pond-text mb-2">
+      <Text className="text-2xl font-heading font-bold text-pond-text mb-2">
         People You Invited ({referrals.length})
       </Text>
       <Text className="text-pond-subtext text-sm mb-6">
@@ -337,7 +337,7 @@ function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps)
                 className="mr-3"
               />
               <View className="flex-1">
-                <Text className="text-pond-text font-serif font-semibold text-base">
+                <Text className="text-pond-text font-heading font-semibold text-base">
                   {referral.invitee_profile?.display_name || 'User'}
                 </Text>
                 <Text className="text-pond-subtext text-sm">
@@ -370,7 +370,7 @@ interface LeaderboardTabProps {
 function LeaderboardTab({ topInviters, currentUserId, onNavigateToUserProfile }: LeaderboardTabProps) {
   return (
     <View>
-      <Text className="text-xl font-serif font-bold text-pond-text mb-2">Top Inviters</Text>
+      <Text className="text-2xl font-heading font-bold text-pond-text mb-2">Top Inviters</Text>
       <Text className="text-pond-subtext text-sm mb-6">
         Users with the most successful invites
       </Text>
@@ -407,7 +407,7 @@ function LeaderboardTab({ topInviters, currentUserId, onNavigateToUserProfile }:
                 {/* User Info */}
                 <View className="flex-1">
                   <View className="flex-row items-center">
-                    <Text className="text-pond-text font-serif font-semibold text-base">
+                    <Text className="text-pond-text font-heading font-semibold text-base">
                       {inviter.display_name}
                     </Text>
                     {isCurrentUser && (

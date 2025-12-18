@@ -475,7 +475,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
 
           {!loading && posts.length === 0 && (
             <View className="py-12 bg-pond-surface rounded-3xl border border-pond-sand/50 p-8 shadow-md">
-              <Text className="text-pond-text text-center text-lg font-serif mb-4">
+              <Text className="text-pond-text text-center text-lg font-heading mb-4">
                 The pond is quiet.
               </Text>
               <Text className="text-pond-subtext text-center text-base">

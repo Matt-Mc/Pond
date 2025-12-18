@@ -52,7 +52,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
     return (
       <View className="flex-1 bg-pond-page items-center justify-center">
         <ActivityIndicator size="large" color="#3A6B58" />
-        <Text className="text-pond-subtext mt-4 font-sans">Checking permissions...</Text>
+        <Text className="text-pond-subtext mt-4 font-body">Checking permissions...</Text>
       </View>
     );
   }
@@ -61,10 +61,10 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
   if (!user || !isAdminUser) {
     return (
       <View className="flex-1 bg-pond-page items-center justify-center px-6">
-        <Text className="text-pond-text text-lg font-sans-semibold">Access Denied</Text>
-        <Text className="text-pond-subtext text-sm mt-2 font-sans text-center">Admin privileges required</Text>
+        <Text className="text-pond-text text-lg font-body-semibold">Access Denied</Text>
+        <Text className="text-pond-subtext text-sm mt-2 font-body text-center">Admin privileges required</Text>
         <TouchableOpacity onPress={onBack} className="mt-6 bg-pond-accent px-6 py-3 rounded-full shadow-md">
-          <Text className="text-white font-sans-medium">Go Back</Text>
+          <Text className="text-white font-body-medium">Go Back</Text>
         </TouchableOpacity>
       </View>
     );
@@ -77,8 +77,8 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
       {/* Header */}
       <View className="bg-pond-surface/95 border-b border-pond-sand py-3 px-4 backdrop-blur-md">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
-          <Text className="text-pond-accent text-lg mr-2 font-sans">←</Text>
-          <Text className="text-pond-accent text-base font-sans-medium">Back</Text>
+          <Text className="text-pond-accent text-lg mr-2 font-body">←</Text>
+          <Text className="text-pond-accent text-base font-body-medium">Back</Text>
         </TouchableOpacity>
       </View>
 
@@ -93,19 +93,19 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
         }
       >
         <View className="w-full max-w-6xl mx-auto px-4 py-6">
-          <Text className="text-3xl font-serif-bold text-pond-text mb-2">Admin Dashboard</Text>
-          <Text className="text-pond-subtext text-sm mb-8 font-sans">Platform metrics and statistics</Text>
+          <Text className="text-3xl font-heading-bold text-pond-text mb-2">Admin Dashboard</Text>
+          <Text className="text-pond-subtext text-sm mb-8 font-body">Platform metrics and statistics</Text>
 
           {loading && !metrics ? (
             <View className="items-center justify-center py-20">
               <LoadingFrog message="Loading metrics..." />
-              <Text className="text-pond-subtext mt-4 font-sans">Loading dashboard data...</Text>
+              <Text className="text-pond-subtext mt-4 font-body">Loading dashboard data...</Text>
             </View>
           ) : metrics ? (
             <View className="gap-6">
               {/* User Metrics */}
               <View className="bg-pond-surface rounded-3xl p-6 shadow-md border border-pond-sand/30">
-                <Text className="text-xl font-serif-bold text-pond-text mb-4">User Metrics</Text>
+                <Text className="text-2xl font-heading font-bold text-pond-text mb-4">User Metrics</Text>
                 <View className="gap-4">
                   <MetricRow label="Total Users" value={metrics.users.total.toLocaleString()} />
                   <MetricRow
@@ -123,7 +123,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
 
               {/* Post Metrics */}
               <View className="bg-pond-surface rounded-3xl p-6 shadow-md border border-pond-sand/30">
-                <Text className="text-xl font-serif-bold text-pond-text mb-4">Post Metrics</Text>
+                <Text className="text-2xl font-heading-bold text-pond-text mb-4">Post Metrics</Text>
                 <View className="gap-4">
                   <MetricRow label="Total Posts" value={metrics.posts.total.toLocaleString()} />
                   <MetricRow
@@ -141,7 +141,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
 
               {/* Reaction Metrics */}
               <View className="bg-pond-surface rounded-3xl p-6 shadow-md border border-pond-sand/30">
-                <Text className="text-xl font-serif-bold text-pond-text mb-4">Reaction Metrics</Text>
+                <Text className="text-2xl font-heading-bold text-pond-text mb-4">Reaction Metrics</Text>
                 <View className="gap-4">
                   <MetricRow label="Total Reactions" value={metrics.reactions.total.toLocaleString()} />
                   <MetricRow
@@ -152,15 +152,15 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
 
                   {metrics.reactions.topEmojis.length > 0 && (
                     <View className="mt-4">
-                      <Text className="text-pond-text font-sans-semibold mb-3">Top Emojis</Text>
+                      <Text className="text-pond-text font-body-semibold mb-3">Top Emojis</Text>
                       <View className="gap-2">
                         {metrics.reactions.topEmojis.map((item, index) => (
                           <View key={item.emoji} className="flex-row items-center justify-between bg-pond-page p-3 rounded-2xl border border-pond-sand">
                             <View className="flex-row items-center gap-3">
-                              <Text className="text-pond-subtext text-sm font-sans w-6">#{index + 1}</Text>
+                              <Text className="text-pond-subtext text-sm font-body w-6">#{index + 1}</Text>
                               <Text className="text-2xl">{item.emoji}</Text>
                             </View>
-                            <Text className="text-pond-accent font-sans-semibold">{item.count.toLocaleString()}</Text>
+                            <Text className="text-pond-accent font-body-semibold">{item.count.toLocaleString()}</Text>
                           </View>
                         ))}
                       </View>
@@ -171,7 +171,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
 
               {/* Friendship Metrics */}
               <View className="bg-pond-surface rounded-3xl p-6 shadow-md border border-pond-sand/30">
-                <Text className="text-xl font-serif-bold text-pond-text mb-4">Friendship Metrics</Text>
+                <Text className="text-2xl font-heading-bold text-pond-text mb-4">Friendship Metrics</Text>
                 <View className="gap-4">
                   <MetricRow label="Total Friendships" value={metrics.friendships.total.toLocaleString()} />
                   <MetricRow
@@ -186,15 +186,15 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
               </View>
 
               {/* Last Updated */}
-              <Text className="text-pond-subtext text-sm text-center py-4 font-sans">
+              <Text className="text-pond-subtext text-sm text-center py-4 font-body">
                 Last updated: {new Date().toLocaleString()}
               </Text>
             </View>
           ) : (
             <View className="items-center justify-center py-20">
-              <Text className="text-pond-subtext font-sans">Failed to load metrics</Text>
+              <Text className="text-pond-subtext font-body">Failed to load metrics</Text>
               <TouchableOpacity onPress={loadMetrics} className="mt-4 bg-pond-accent px-6 py-3 rounded-full shadow-md">
-                <Text className="text-white font-sans-semibold">Retry</Text>
+                <Text className="text-white font-body-semibold">Retry</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -213,11 +213,11 @@ interface MetricRowProps {
 function MetricRow({ label, value, trend }: MetricRowProps) {
   return (
     <View className="flex-row justify-between items-center py-3 border-b border-pond-sand/50 last:border-0">
-      <Text className="text-pond-subtext text-base font-sans">{label}</Text>
+      <Text className="text-pond-subtext text-base font-body">{label}</Text>
       <View className="flex-row items-center gap-2">
-        <Text className="text-pond-text text-lg font-sans-semibold">{value}</Text>
-        {trend === 'up' && <Text className="text-green-500 text-sm font-sans">↑</Text>}
-        {trend === 'down' && <Text className="text-red-400 text-sm font-sans">↓</Text>}
+        <Text className="text-pond-text text-lg font-body-semibold">{value}</Text>
+        {trend === 'up' && <Text className="text-green-500 text-sm font-body">↑</Text>}
+        {trend === 'down' && <Text className="text-red-400 text-sm font-body">↓</Text>}
       </View>
     </View>
   );

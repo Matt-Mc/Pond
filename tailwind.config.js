@@ -187,13 +187,14 @@ module.exports = {
         },
       },
       fontFamily: {
-        heading: undefined,
-        body: undefined,
-        mono: undefined,
+        heading: ['var(--font-manrope)', 'system-ui', 'sans-serif'],
+        body: ['var(--font-inter)', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-space-mono)', 'monospace'],
         jakarta: ['var(--font-plus-jakarta-sans)'],
         roboto: ['var(--font-roboto)'],
         code: ['var(--font-source-code-pro)'],
         inter: ['var(--font-inter)'],
+        manrope: ['var(--font-manrope)'],
         'space-mono': ['var(--font-space-mono)'],
       },
       fontWeight: {
@@ -201,6 +202,9 @@ module.exports = {
       },
       fontSize: {
         '2xs': '10px',
+        '3xl': '1.875rem',    // 30px (was 1.75rem/28px)
+        '4xl': '2.5rem',      // 40px (was 2.25rem/36px)
+        '5xl': '3rem',        // 48px (was 3rem/48px, keeping same)
       },
       boxShadow: {
         'hard-1': '-2px 2px 8px 0px rgba(38, 38, 38, 0.20)',

@@ -54,7 +54,7 @@ export default function LoadingFrog({
 
             {showQuote && (
                 <View className="mt-4 items-center">
-                    <Text className="text-pond-accent font-serif italic text-lg mb-1">
+                    <Text className="text-pond-accent font-heading italic text-lg mb-1">
                         "Slow down."
                     </Text>
                     <Text className="text-pond-subtext text-sm font-medium">

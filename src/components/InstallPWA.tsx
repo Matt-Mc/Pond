@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, Platform } from 'react-native';
 import { usePWADetection } from '../lib/usePWADetection';
+import { Button, ButtonText } from '../../components/ui/button';
+import { Pressable } from '../../components/ui/pressable';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -119,14 +121,14 @@ export default function InstallPWA() {
   return (
     <View className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-white border-2 border-blue-500 rounded-lg shadow-lg p-4 z-50">
       <View className="flex-row items-start justify-between mb-2">
-        <Text className="text-lg font-semibold flex-1">Install Pond</Text>
-        <TouchableOpacity
+        <Text className="text-lg font-heading font-semibold flex-1">Install Pond</Text>
+        <Pressable
           onPress={handleDismiss}
           className="ml-2 p-1"
           accessibilityLabel="Dismiss install prompt"
         >
           <Text className="text-gray-500 text-xl">×</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       <Text className="text-gray-700 mb-4">
@@ -134,30 +136,32 @@ export default function InstallPWA() {
       </Text>
 
       <View className="flex-row gap-2 mb-2">
-        <TouchableOpacity
+        <Button
           onPress={handleInstallClick}
-          className="flex-1 bg-blue-500 py-3 px-4 rounded-lg"
+          className="flex-1 bg-primary-500 py-3 px-4 rounded-lg"
           accessibilityLabel="Install app"
         >
-          <Text className="text-white text-center font-semibold">Install</Text>
-        </TouchableOpacity>
+          <ButtonText className="text-white text-center font-semibold">Install</ButtonText>
+        </Button>
 
-        <TouchableOpacity
+        <Button
           onPress={handleDismiss}
-          className="flex-1 bg-gray-200 py-3 px-4 rounded-lg"
+          variant="outline"
+          action="secondary"
+          className="flex-1 bg-secondary-200 py-3 px-4 rounded-lg"
           accessibilityLabel="Not now"
         >
-          <Text className="text-gray-700 text-center font-semibold">Not Now</Text>
-        </TouchableOpacity>
+          <ButtonText className="text-gray-700 text-center font-semibold">Not Now</ButtonText>
+        </Button>
       </View>
 
-      <TouchableOpacity
+      <Pressable
         onPress={handleNeverShow}
         className="py-2"
         accessibilityLabel="Don't show again"
       >
-        <Text className="text-gray-500 text-center text-sm">Don't show again</Text>
-      </TouchableOpacity>
+        <Text className="text-gray-500 text-center text-sm font-body">Don't show again</Text>
+      </Pressable>
     </View>
   );
 }

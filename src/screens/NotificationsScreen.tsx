@@ -126,7 +126,7 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
                 </TouchableOpacity>
 
                 <View className="flex-[2] items-center">
-                    <Text className="text-pond-text font-serif font-bold text-lg">Notifications</Text>
+                    <Text className="text-pond-text font-heading font-bold text-2xl">Notifications</Text>
                 </View>
 
                 <View className="flex-1 items-end">
@@ -155,7 +155,7 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
                     {notifications.length === 0 ? (
                         <View className="flex-1 justify-center items-center py-20 px-6">
                             <Text className="text-4xl mb-4">📭</Text>
-                            <Text className="text-pond-text text-xl font-serif font-medium mb-2 text-center">
+                            <Text className="text-pond-text text-2xl font-heading font-medium mb-2 text-center">
                                 All caught up!
                             </Text>
                             <Text className="text-pond-subtext text-center">

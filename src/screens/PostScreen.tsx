@@ -110,7 +110,7 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
                     <Text className="text-pond-accent text-base">Back</Text>
                 </TouchableOpacity>
                 <View className="flex-1 items-center mr-16">
-                    <Text className="text-pond-text font-serif font-bold text-lg">Post</Text>
+                    <Text className="text-pond-text font-heading font-bold text-lg">Post</Text>
                 </View>
             </View>
 

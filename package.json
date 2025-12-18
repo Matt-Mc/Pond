@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/manrope": "^0.4.2",
     "@expo-google-fonts/merriweather": "^0.4.2",
     "@expo/html-elements": "^0.10.1",
     "@gluestack-ui/core": "^3.0.12",

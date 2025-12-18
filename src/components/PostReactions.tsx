@@ -90,7 +90,7 @@ export default function PostReactions({
         <ModalBackdrop />
         <ModalContent className="bg-pond-surface border-pond-sand">
           <ModalHeader className="border-b border-pond-sand/30 pb-3">
-            <Text className="text-pond-text text-xl font-serif font-semibold text-center flex-1">
+            <Text className="text-pond-text text-xl font-heading font-semibold text-center flex-1">
               React to this post
             </Text>
           </ModalHeader>

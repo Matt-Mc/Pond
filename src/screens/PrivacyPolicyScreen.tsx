@@ -105,21 +105,21 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
           <TouchableOpacity onPress={() => navigation.goBack()} className="mr-3">
             <Text className="text-pond-accent text-base">← Back</Text>
           </TouchableOpacity>
-          <Text className="text-xl font-serif font-bold text-pond-text">Privacy Policy</Text>
+          <Text className="text-xl font-heading font-bold text-pond-text">Privacy Policy</Text>
         </View>
       </View>
 
       <ScrollView className="flex-1 px-4 py-6">
         <View className="max-w-4xl mx-auto">
-          <Text className="text-pond-text text-3xl font-serif font-bold mb-6">Pond Privacy Policy</Text>
+          <Text className="text-pond-text text-3xl font-heading font-bold mb-6">Pond Privacy Policy</Text>
           <Text className="text-pond-subtext text-sm mb-4">Last Updated: October 31, 2025</Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">The Short Version</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">The Short Version</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             Pond is a hobby project built on respect for your privacy. We collect only what's needed to run the app, we don't sell your data, we don't track you for ads, and your posts automatically delete after 30 days.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">What Information We Collect</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">What Information We Collect</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">When you create an account:</Text>
           <Text className="text-pond-subtext text-base mb-1">• Email address (for login)</Text>
           <Text className="text-pond-subtext text-base mb-1">• Username</Text>
@@ -137,7 +137,7 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
           <Text className="text-pond-subtext text-base mb-1">• Tracking data for advertising</Text>
           <Text className="text-pond-subtext text-base mb-4">• Browsing history outside Pond</Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">How We Use Your Information</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">How We Use Your Information</Text>
           <Text className="text-pond-subtext text-base mb-2 leading-6">We use your information to:</Text>
           <Text className="text-pond-subtext text-base mb-1">• Provide the Pond service</Text>
           <Text className="text-pond-subtext text-base mb-1">• Show you a chronological feed of your connections' posts</Text>
@@ -151,12 +151,12 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
           <Text className="text-pond-subtext text-base mb-1">• Track you across other websites</Text>
           <Text className="text-pond-subtext text-base mb-4">• Share it except as described below</Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">30-Day Auto-Deletion</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">30-Day Auto-Deletion</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             All posts automatically delete after 30 days - this is a core feature. Once deleted, posts cannot be recovered. We don't keep backups of deleted posts.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Who We Share Information With</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Who We Share Information With</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">Your Connections:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             They can see your profile, posts, comments, and reactions.
@@ -176,7 +176,7 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
             We do not share your information with advertisers or data brokers.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Your Rights</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Your Rights</Text>
           <Text className="text-pond-subtext text-base mb-2 leading-6">You can:</Text>
           <Text className="text-pond-subtext text-base mb-1">• Update your profile information anytime</Text>
           <Text className="text-pond-subtext text-base mb-1">• Delete your account (and all your data) anytime</Text>
@@ -186,27 +186,27 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
             To delete your account, use the account settings or email us at mccarty.matthew15@gmail.com.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Data Security</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Data Security</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             We use encryption and security best practices to protect your information. However, no system is 100% secure. Keep your password safe!
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Children's Privacy</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Children's Privacy</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             Pond is not for users under 13. If we discover a child is using the service, we'll delete their account.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">International Users</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">International Users</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             Pond is based in Canada. If you're outside Canada, your data may be transferred and stored in Canada where our servers and service providers operate.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Changes to This Policy</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Changes to This Policy</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             If we make changes, we'll notify you through the app or via email. Continued use after changes means you accept the updated policy.
           </Text>
 
-          <Text className="text-pond-text text-xl font-serif font-bold mt-6 mb-3">Questions?</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Questions?</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             Contact us at: mccarty.matthew15@gmail.com
           </Text>

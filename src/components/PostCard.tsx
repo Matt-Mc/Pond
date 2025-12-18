@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, Platform } from 'react-native';
 import Avatar from './Avatar';
 import PostContent from './PostContent';
 import ImageGallery from './ImageGallery';
@@ -8,6 +8,8 @@ import CommentSection from './CommentSection';
 import { PostWithProfile, ReactionGroup } from '../types/database';
 import ScalePressable from './ScalePressable';
 import { showConfirm } from '../lib/alerts';
+import { Button, ButtonText } from '../../components/ui/button';
+import { Pressable } from '../../components/ui/pressable';
 
 interface PostCardProps {
     post: PostWithProfile;
@@ -65,7 +67,7 @@ export default function PostCard({
         <View className="bg-pond-surface rounded-3xl p-5 mb-4 shadow-md border border-pond-accent/10">
             {/* Header */}
             <View className="flex-row items-center justify-between mb-4">
-                <TouchableOpacity
+                <Pressable
                     onPress={() => onNavigateToProfile(post.user_id)}
                     className="flex-row items-center"
                 >
@@ -76,33 +78,39 @@ export default function PostCard({
                         className="mr-3 ring-2 ring-pond-sand/30"
                     />
                     <View>
-                        <Text className="text-pond-text font-serif font-semibold text-base">
+                        <Text className="text-pond-text font-heading font-semibold text-base">
                             {displayName}
                         </Text>
-                        <Text className="text-pond-subtext text-xs font-sans">
+                        <Text className="text-pond-subtext text-xs font-body">
                             {formatTimestamp(post.created_at)}
                         </Text>
                     </View>
-                </TouchableOpacity>
+                </Pressable>
 
                 {/* Actions (Edit/Delete) */}
                 {isOwner && (
                     <View className="flex-row gap-2">
                         {onEdit && (
-                            <ScalePressable
+                            <Button
                                 onPress={() => onEdit(post)}
-                                className="px-3 py-1.5 rounded-full bg-pond-sand/30 hover:bg-pond-sand/50"
+                                size="xs"
+                                variant="outline"
+                                action="secondary"
+                                className="rounded-full"
                             >
-                                <Text className="text-pond-subtext text-xs font-medium">Edit</Text>
-                            </ScalePressable>
+                                <ButtonText className="text-xs font-medium">Edit</ButtonText>
+                            </Button>
                         )}
                         {onDelete && (
-                            <ScalePressable
+                            <Button
                                 onPress={handleDelete}
-                                className="px-3 py-1.5 rounded-full bg-red-50 hover:bg-red-100 border border-red-100"
+                                size="xs"
+                                variant="outline"
+                                action="negative"
+                                className="rounded-full border-red-100"
                             >
-                                <Text className="text-red-400 text-xs font-medium">Delete</Text>
-                            </ScalePressable>
+                                <ButtonText className="text-red-400 text-xs font-medium">Delete</ButtonText>
+                            </Button>
                         )}
                     </View>
                 )}

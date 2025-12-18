@@ -375,7 +375,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
     >
       <View className="flex-row justify-between items-center mb-3">
         <View className="flex-row items-center gap-2">
-          <Text className="text-pond-text font-serif font-semibold text-base">
+          <Text className="text-pond-text font-heading font-semibold text-base">
             What's on your mind?
           </Text>
           {todayPostCount !== null && todayPostCount > 0 && (

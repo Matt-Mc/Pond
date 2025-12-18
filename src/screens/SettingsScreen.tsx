@@ -601,11 +601,11 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
       <ScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
-          <Text className="text-2xl font-serif font-bold text-pond-text mb-8">Account Settings</Text>
+          <Text className="text-3xl font-heading font-bold text-pond-text mb-8">Account Settings</Text>
 
           {/* Profile & Privacy Settings - Combined */}
           <View className="mb-8">
-            <Text className="text-xl font-serif font-semibold text-pond-text mb-4">Profile & Privacy</Text>
+            <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Profile & Privacy</Text>
 
             <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
               {/* Profile Picture */}
@@ -797,7 +797,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
           {/* Security Section */}
           <View className="mb-8">
-            <Text className="text-xl font-serif font-semibold text-pond-text mb-4">Security</Text>
+            <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Security</Text>
 
             <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
               <TouchableOpacity
@@ -985,7 +985,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
           {/* Community */}
           <View className="mb-8">
-            <Text className="text-xl font-serif font-semibold text-pond-text mb-4">Community</Text>
+            <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Community</Text>
 
             <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
               <TouchableOpacity
@@ -1005,7 +1005,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
           {/* Data & Storage */}
           <View className="mb-8">
-            <Text className="text-xl font-serif font-semibold text-pond-text mb-4">Data & Storage</Text>
+            <Text className="text-xl font-heading font-semibold text-pond-text mb-4">Data & Storage</Text>
 
             <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
               <TouchableOpacity
@@ -1042,7 +1042,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
           {/* Danger Zone */}
           <View className="mb-12">
-            <Text className="text-xl font-serif font-semibold text-red-400 mb-4">Danger Zone</Text>
+            <Text className="text-2xl font-heading font-semibold text-red-400 mb-4">Danger Zone</Text>
 
             <View className="bg-pond-surface border border-red-100 rounded-3xl p-6 shadow-sm">
               <TouchableOpacity
