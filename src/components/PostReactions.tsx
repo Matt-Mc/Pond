@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Modal, ScrollView } from 'react-native';
+import { View, Text } from 'react-native';
 import { ReactionGroup } from '../types/database';
 import ReactionUsersModal from './ReactionUsersModal';
 import ReactionTooltip from './ReactionTooltip';
+import { Modal, ModalBackdrop, ModalContent, ModalHeader, ModalBody } from '@/components/ui/modal';
+import { Pressable } from '@/components/ui/pressable';
 
 interface PostReactionsProps {
   postId: string;
@@ -48,7 +50,7 @@ export default function PostReactions({
       <View className="flex-row flex-wrap items-center gap-2">
         {reactions.map((reaction) => (
           <View key={reaction.emoji} className="relative">
-            <TouchableOpacity
+            <Pressable
               onPress={() => handleEmojiPress(reaction.emoji)}
               onLongPress={() => handleLongPress(reaction)}
               // @ts-ignore - web-only hover events
@@ -66,7 +68,7 @@ export default function PostReactions({
               >
                 {reaction.count}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
             {hoveredReaction === reaction.emoji && reaction.recentUserNames && (
               <ReactionTooltip
                 userNames={reaction.recentUserNames}
@@ -76,42 +78,36 @@ export default function PostReactions({
           </View>
         ))}
 
-        <TouchableOpacity
+        <Pressable
           onPress={() => setShowEmojiPicker(true)}
           className="w-10 h-10 items-center justify-center rounded-full bg-pond-sand/30 border border-pond-sand/50 hover:bg-pond-sand/50"
         >
           <Text className="text-xl text-pond-subtext">+</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
-      <Modal
-        visible={showEmojiPicker}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowEmojiPicker(false)}
-      >
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={() => setShowEmojiPicker(false)}
-          className="flex-1 bg-black/20 backdrop-blur-sm items-center justify-center"
-        >
-          <View className="bg-pond-surface rounded-3xl p-6 m-4 border border-pond-sand shadow-xl max-w-sm w-full">
-            <Text className="text-pond-text text-xl font-serif font-semibold mb-4 text-center">
+      <Modal isOpen={showEmojiPicker} onClose={() => setShowEmojiPicker(false)} size="sm">
+        <ModalBackdrop />
+        <ModalContent className="bg-pond-surface border-pond-sand">
+          <ModalHeader className="border-b border-pond-sand/30 pb-3">
+            <Text className="text-pond-text text-xl font-serif font-semibold text-center flex-1">
               React to this post
             </Text>
-            <View className="flex-row flex-wrap gap-4 justify-center">
+          </ModalHeader>
+          <ModalBody>
+            <View className="flex-row flex-wrap gap-4 justify-center py-4">
               {AVAILABLE_EMOJIS.map((emoji) => (
-                <TouchableOpacity
+                <Pressable
                   key={emoji}
                   onPress={() => handlePickerEmojiPress(emoji)}
                   className="w-12 h-12 items-center justify-center rounded-full bg-pond-sand/30 hover:bg-pond-sand/50"
                 >
                   <Text className="text-2xl">{emoji}</Text>
-                </TouchableOpacity>
+                </Pressable>
               ))}
             </View>
-          </View>
-        </TouchableOpacity>
+          </ModalBody>
+        </ModalContent>
       </Modal>
 
       <ReactionUsersModal

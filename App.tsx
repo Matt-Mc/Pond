@@ -34,6 +34,8 @@ import { useFonts, Merriweather_400Regular, Merriweather_700Bold } from '@expo-g
 import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { useRef } from 'react';
 
+import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
+
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AppContent() {
@@ -188,10 +190,12 @@ function AppContent() {
 
 export default function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <AppContent />
-      </AuthProvider>
-    </ToastProvider>
+    <GluestackUIProvider mode="light">
+      <ToastProvider>
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
+      </ToastProvider>
+    </GluestackUIProvider>
   );
 }

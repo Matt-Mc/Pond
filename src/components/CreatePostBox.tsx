@@ -1,12 +1,14 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Platform, ScrollView } from 'react-native';
+import { View, Text, Platform, ScrollView } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
 import { uploadPostImage } from '../lib/storage';
 import MarkdownToolbar from './MarkdownToolbar';
 import LazyImage from './LazyImage';
 import { useToast } from '../lib/ToastContext';
-import ScalePressable from '../components/ScalePressable';
+import { Button, ButtonText } from '@/components/ui/button';
+import { Textarea, TextareaInput } from '@/components/ui/textarea';
+import { Pressable } from '@/components/ui/pressable';
 
 interface CreatePostBoxProps {
   onPostCreated: (postId?: string) => void;
@@ -400,14 +402,14 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
             </View>
           )}
         </View>
-        <TouchableOpacity
+        <Pressable
           onPress={() => setShowAdvanced(!showAdvanced)}
           className={`px-3 py-1 border rounded-full ${showAdvanced ? 'bg-pond-accent border-pond-accent' : 'bg-pond-page border-pond-sand'}`}
         >
           <Text className={`text-xs font-semibold ${showAdvanced ? 'text-white' : 'text-pond-subtext'}`}>
             Advanced {showAdvanced ? '✓' : ''}
           </Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       {isDragging && Platform.OS === 'web' && (
@@ -434,18 +436,17 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         </View>
       )}
 
-      <TextInput
-        ref={textInputRef}
-        className="border border-pond-sand bg-pond-page/50 px-4 py-3 text-base min-h-[100px] mb-3 text-pond-text rounded-xl"
-        placeholder="Share your thoughts... (Take your time, this is slow social)"
-        placeholderTextColor="#94a3b8"
-        value={content}
-        onChangeText={setContent}
-        onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
-        multiline
-        textAlignVertical="top"
-        onFocus={() => setIsExpanded(true)}
-      />
+      <Textarea className="border-pond-sand bg-pond-page/50 rounded-xl mb-3">
+        <TextareaInput
+          ref={textInputRef}
+          placeholder="Share your thoughts... (Take your time, this is slow social)"
+          value={content}
+          onChangeText={setContent}
+          onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
+          onFocus={() => setIsExpanded(true)}
+          className="text-base min-h-[100px] text-pond-text px-4 py-3"
+        />
+      </Textarea>
 
       {showAdvanced && (
         <MarkdownToolbar onInsertMarkdown={handleInsertMarkdown} />
@@ -475,12 +476,12 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
                   }}
                   resizeMode="contain"
                 />
-                <TouchableOpacity
+                <Pressable
                   onPress={() => removeImage(index)}
                   className="absolute top-2 right-2 bg-white/90 w-7 h-7 items-center justify-center border border-pond-sand rounded-full shadow-sm"
                 >
                   <Text className="text-pond-text text-xs font-bold">✕</Text>
-                </TouchableOpacity>
+                </Pressable>
                 {/* Image indicator */}
                 <View className="absolute bottom-2 right-2 bg-black/50 px-2 py-1 rounded-full">
                   <Text className="text-white text-xs">{index + 1}/{imageUris.length}</Text>
@@ -496,25 +497,16 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
 
       {isExpanded && (
         <View className="flex-row justify-between items-center">
-          <ScalePressable
+          <Button
             onPress={pickImage}
-            className="flex-row items-center border border-pond-sand px-4 py-2 rounded-full bg-pond-page hover:bg-pond-sand/50"
-            disabled={imageUris.length >= MAX_IMAGES}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: 16,
-              paddingVertical: 8,
-              borderRadius: 9999,
-              borderWidth: 1,
-              borderColor: '#E8E6E1',
-              backgroundColor: '#FDFCF8' // pond-page
-            }}
+            isDisabled={imageUris.length >= MAX_IMAGES}
+            variant="outline"
+            className="flex-row items-center border-outline-200 rounded-full bg-pond-page"
           >
-            <Text className={`text-sm font-medium ${imageUris.length >= MAX_IMAGES ? 'text-pond-subtext' : 'text-pond-text'}`}>
+            <ButtonText className={`text-sm font-medium ${imageUris.length >= MAX_IMAGES ? 'text-pond-subtext' : 'text-pond-text'}`}>
               📷 Add Image{imageUris.length > 0 ? 's' : ''} {imageUris.length >= MAX_IMAGES ? '(Max)' : ''}
-            </Text>
-          </ScalePressable>
+            </ButtonText>
+          </Button>
 
           <View className="flex-row gap-2 items-center">
             {isPosting && imageUris.length > 0 && (
@@ -531,49 +523,33 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
               </View>
             )}
 
-            <ScalePressable
+            <Button
               onPress={() => {
                 setContent('');
                 setImageUris([]);
                 setIsExpanded(false);
               }}
-              className="border border-pond-sand px-4 py-2 rounded-full hover:bg-pond-sand/50"
-              style={{
-                paddingHorizontal: 16,
-                paddingVertical: 8,
-                borderRadius: 9999,
-                borderWidth: 1,
-                borderColor: '#E8E6E1'
-              }}
+              variant="outline"
+              className="border-outline-200 rounded-full"
             >
-              <Text className="text-pond-subtext text-sm font-medium">Cancel</Text>
-            </ScalePressable>
+              <ButtonText className="text-pond-subtext text-sm font-medium">Cancel</ButtonText>
+            </Button>
 
-            <ScalePressable
+            <Button
               onPress={handlePost}
-              disabled={content.trim().length === 0 && imageUris.length === 0 || isPosting}
-              className={`px-6 py-2 rounded-full border ${content.trim().length === 0 && imageUris.length === 0 || isPosting
-                ? 'border-pond-sand shadow-sm'
-                : 'border-pond-accent shadow-md'
+              isDisabled={content.trim().length === 0 && imageUris.length === 0 || isPosting}
+              className={`rounded-full px-6 ${content.trim().length === 0 && imageUris.length === 0 || isPosting
+                ? 'bg-pond-sand'
+                : 'bg-primary-500'
                 }`}
-              style={{
-                paddingHorizontal: 24,
-                paddingVertical: 8,
-                borderRadius: 9999,
-                borderWidth: 1,
-                backgroundColor: content.trim().length === 0 && imageUris.length === 0 || isPosting
-                  ? '#E8E6E1' // pond-sand
-                  : '#3A6B58', // pond-accent
-                borderColor: content.trim().length === 0 && imageUris.length === 0 || isPosting
-                  ? '#E8E6E1'
-                  : '#3A6B58'
-              }}
             >
-              <Text className={`text-sm font-bold ${content.trim().length === 0 && imageUris.length === 0 || isPosting
+              <ButtonText className={`text-sm font-bold ${content.trim().length === 0 && imageUris.length === 0 || isPosting
                 ? 'text-pond-subtext'
                 : 'text-white'
-                }`}>{isPosting ? 'Posting...' : 'Post'}</Text>
-            </ScalePressable>
+                }`}>
+                {isPosting ? 'Posting...' : 'Post'}
+              </ButtonText>
+            </Button>
           </View>
         </View>
       )}
