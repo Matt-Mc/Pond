@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, Text, ScrollView, Platform } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import Avatar from './Avatar';
 import { useToast } from '../lib/ToastContext';
 import NotificationBell from './NotificationBell';
 import { getUnreadCount } from '../lib/notifications';
+import { Button, ButtonText } from '../../components/ui/button';
+import { Input, InputField } from '../../components/ui/input';
+import { Pressable } from '../../components/ui/pressable';
 
 // Enable LayoutAnimation for Android
 // if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -155,7 +158,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
       {/* Top Bar content */}
       <View className="flex-row items-center justify-between px-4" style={{ zIndex: 100 }}>
         {/* Profile picture - click to go to profile */}
-        <TouchableOpacity
+        <Pressable
           onPress={onNavigateToProfile}
           className="flex-row items-center relative"
         >
@@ -164,36 +167,39 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           {hasPendingRequests && (
             <View className="absolute top-0 right-0 w-3 h-3 rounded-full bg-pond-warm border-2 border-pond-page" />
           )}
-        </TouchableOpacity>
+        </Pressable>
 
         {/* Search bar */}
         <View className="flex-1 mx-4" style={{ zIndex: 100 }}>
-          <View className="flex-row items-center border border-pond-sand bg-pond-sand/30 rounded-full px-4">
-            <TextInput
-              className="flex-1 text-base py-2 text-pond-text"
+          <Input
+            variant="rounded"
+            size="md"
+            className="border-pond-sand bg-pond-sand/30 px-4"
+          >
+            <InputField
+              className="text-base text-pond-text placeholder:text-pond-subtext"
               placeholder="Search users..."
-              placeholderTextColor="#94a3b8"
               value={searchQuery}
               onChangeText={setSearchQuery}
               onSubmitEditing={handleSearchSubmit}
               returnKeyType="search"
             />
-            {isSearching && (
-              <Text className="text-pond-subtext text-sm px-2">...</Text>
-            )}
-            {searchQuery.length > 0 && !isSearching && (
-              <TouchableOpacity
-                onPress={() => {
-                  setSearchQuery('');
-                  setSearchResults([]);
-                  setShowResults(false);
-                }}
-                className="px-2"
-              >
-                <Text className="text-pond-subtext text-sm">✕</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          </Input>
+          {isSearching && (
+            <Text className="text-pond-subtext text-sm px-2 mt-1">...</Text>
+          )}
+          {searchQuery.length > 0 && !isSearching && (
+            <Pressable
+              onPress={() => {
+                setSearchQuery('');
+                setSearchResults([]);
+                setShowResults(false);
+              }}
+              className="absolute right-4 top-3"
+            >
+              <Text className="text-pond-subtext text-sm">✕</Text>
+            </Pressable>
+          )}
 
           {/* Search results dropdown */}
           {showResults && searchQuery.length > 0 && (
@@ -212,15 +218,14 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
                 >
                   {searchResults.map((result) => {
                     return (
-                      <TouchableOpacity
+                      <Pressable
                         key={result.id}
                         onPress={() => handleSelectUser(result.id)}
                         className="flex-row items-center px-4 py-3 border-b border-pond-sand last:border-0 hover:bg-pond-sand/20"
-                        activeOpacity={0.7}
                       >
                         <Avatar avatarUrl={result.avatar_url} displayName={result.display_name || 'U'} size="xs" className="mr-3" />
                         <Text className="text-pond-text text-base font-medium">{result.display_name}</Text>
-                      </TouchableOpacity>
+                      </Pressable>
                     );
                   })}
                 </ScrollView>
@@ -243,12 +248,13 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           />
 
           {/* Logout button - Minimalist icon or text */}
-          <TouchableOpacity
+          <Button
             onPress={handleSignOut}
-            className="bg-pond-accent px-4 py-2 rounded-full hover:bg-pond-accent-hover transition-colors shadow-md"
+            size="sm"
+            className="bg-primary-500 hover:bg-primary-600 rounded-full shadow-md"
           >
-            <Text className="text-white text-sm font-medium">Logout</Text>
-          </TouchableOpacity>
+            <ButtonText className="text-sm font-medium">Logout</ButtonText>
+          </Button>
         </View>
       </View>
     </View>

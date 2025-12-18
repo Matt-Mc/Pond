@@ -91,7 +91,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
 
       <ScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
-          <Text className="text-2xl font-serif font-bold text-pond-text mb-2">
+          <Text className="text-3xl font-heading font-bold text-pond-text mb-2">
             Search Results
           </Text>
           <Text className="text-pond-subtext text-base mb-6">
@@ -125,7 +125,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
                       />
                       <View className="flex-1">
                         <Text
-                          className="font-serif font-semibold text-base"
+                          className="font-heading font-semibold text-base"
                           style={{
                             color: pressed || hovered ? '#3A6B58' : '#2C3E50',
                             textDecorationLine: pressed || hovered ? 'underline' : 'none',

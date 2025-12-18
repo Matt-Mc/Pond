@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Platform, Pressable } from 'react-native';
+import { View, Text, Platform, Pressable } from 'react-native';
 import Avatar from './Avatar';
 import ScalePressable from './ScalePressable';
 import { Comment } from '../types/database';
@@ -7,6 +7,9 @@ import { getComments, addComment, deleteComment } from '../lib/comments';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { Input, InputField } from '../../components/ui/input';
+import { Button, ButtonText } from '../../components/ui/button';
+import { Pressable as GluestackPressable } from '../../components/ui/pressable';
 
 interface CommentSectionProps {
     postId: string;
@@ -129,14 +132,14 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
                 <View className="mb-3">
                     {/* Show all comments button */}
                     {!showAllComments && hiddenCount > 0 && (
-                        <TouchableOpacity
+                        <GluestackPressable
                             onPress={() => setShowAllComments(true)}
                             className="mb-2"
                         >
                             <Text className="text-pond-accent text-sm font-medium">
                                 View all {comments.length} comments
                             </Text>
-                        </TouchableOpacity>
+                        </GluestackPressable>
                     )}
 
                     {/* Comment items */}
@@ -186,26 +189,26 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
                             </Pressable>
                             {/* Delete button for own comments */}
                             {user && (user.id === comment.user_id || user.id === postOwnerId) && (
-                                <TouchableOpacity
+                                <GluestackPressable
                                     onPress={() => handleDeleteComment(comment.id)}
                                     className="ml-2 mt-1"
                                 >
                                     <Text className="text-red-400 text-xs">×</Text>
-                                </TouchableOpacity>
+                                </GluestackPressable>
                             )}
                         </View>
                     ))}
 
                     {/* Collapse button when expanded */}
                     {showAllComments && hiddenCount > 0 && (
-                        <TouchableOpacity
+                        <GluestackPressable
                             onPress={() => setShowAllComments(false)}
                             className="mt-1"
                         >
                             <Text className="text-pond-subtext text-sm">
                                 Show less
                             </Text>
-                        </TouchableOpacity>
+                        </GluestackPressable>
                     )}
                 </View>
             )}
@@ -219,30 +222,36 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
                         size="sm"
                         className="mr-2"
                     />
-                    <View className="flex-1 flex-row items-center bg-pond-page rounded-full px-3 py-2 border border-pond-sand/50">
-                        <TextInput
-                            value={newComment}
-                            onChangeText={setNewComment}
-                            placeholder="Add a comment..."
-                            placeholderTextColor="#8B9A8E"
-                            className="flex-1 text-pond-text text-sm"
-                            style={{
-                                outlineStyle: 'none',
-                            } as any}
-                            multiline={false}
-                            onSubmitEditing={handleSubmitComment}
-                            returnKeyType="send"
-                        />
+                    <View className="flex-1 flex-row items-center">
+                        <Input
+                            variant="rounded"
+                            size="sm"
+                            className="flex-1 bg-pond-page border-pond-sand/50 px-3 py-2"
+                        >
+                            <InputField
+                                value={newComment}
+                                onChangeText={setNewComment}
+                                placeholder="Add a comment..."
+                                placeholderTextColor="#8B9A8E"
+                                className="text-pond-text text-sm"
+                                multiline={false}
+                                onSubmitEditing={handleSubmitComment}
+                                returnKeyType="send"
+                            />
+                        </Input>
                         {newComment.trim().length > 0 && (
-                            <ScalePressable
+                            <Button
                                 onPress={handleSubmitComment}
                                 disabled={isSubmitting}
+                                size="sm"
+                                variant="link"
+                                action="primary"
                                 className="ml-2"
                             >
-                                <Text className={`text-pond-accent font-semibold text-sm ${isSubmitting ? 'opacity-50' : ''}`}>
+                                <ButtonText className={`text-sm font-semibold ${isSubmitting ? 'opacity-50' : ''}`}>
                                     Post
-                                </Text>
-                            </ScalePressable>
+                                </ButtonText>
+                            </Button>
                         )}
                     </View>
                 </View>

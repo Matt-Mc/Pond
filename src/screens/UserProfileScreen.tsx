@@ -361,7 +361,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
           {/* Profile Header */}
           <View className="items-center mb-8 bg-pond-surface p-6 rounded-3xl shadow-sm border border-pond-sand/50">
             <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="xl" className="mb-4" />
-            <Text className="text-2xl font-serif font-bold text-pond-text mb-2">{displayName}</Text>
+            <Text className="text-2xl font-heading font-bold text-pond-text mb-2">{displayName}</Text>
             {profile?.bio && (
               <Text className="text-pond-subtext text-base mb-2 text-center">{profile.bio}</Text>
             )}
@@ -412,12 +412,12 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
             {/* Only show post count if viewing own profile or if friends */}
             {(isOwnProfile || friendshipStatus === 'accepted') && (
               <View className="items-center mx-8">
-                <Text className="text-2xl font-serif font-bold text-pond-accent">{posts.length}</Text>
+                <Text className="text-2xl font-heading font-bold text-pond-accent">{posts.length}</Text>
                 <Text className="text-pond-subtext text-sm">Posts</Text>
               </View>
             )}
             <View className="items-center mx-8">
-              <Text className="text-2xl font-serif font-bold text-pond-accent">{friendsCount}</Text>
+              <Text className="text-2xl font-heading font-bold text-pond-accent">{friendsCount}</Text>
               <Text className="text-pond-subtext text-sm">Friends</Text>
             </View>
           </View>
@@ -425,13 +425,13 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
           {/* Contribution Chart */}
           {contributionData.length > 0 && (
             <View className="mb-8">
-              <Text className="text-xl font-serif font-bold text-pond-text mb-4">Activity</Text>
+              <Text className="text-xl font-heading font-bold text-pond-text mb-4">Activity</Text>
               <PostingHistoryChart data={contributionData} />
             </View>
           )}
 
           {/* Posts */}
-          <Text className="text-xl font-serif font-bold text-pond-text mb-6">Posts</Text>
+          <Text className="text-xl font-heading font-bold text-pond-text mb-6">Posts</Text>
 
           {loading ? (
             <View className="py-8">

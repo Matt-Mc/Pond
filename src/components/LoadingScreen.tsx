@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, Modal, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet } from 'react-native';
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
@@ -10,6 +10,12 @@ import Animated, {
     withDelay
 } from 'react-native-reanimated';
 import { JUMPING_FROG_IMAGE, FROG_IMAGE } from '../constants/assets';
+import { 
+  Modal, 
+  ModalBackdrop, 
+  ModalContent, 
+  ModalBody 
+} from '../../components/ui/modal';
 
 interface LoadingScreenProps {
     visible: boolean;
@@ -64,25 +70,31 @@ export default function LoadingScreen({ visible, message = "Loading..." }: Loadi
     if (!visible) return null;
 
     return (
-        <Modal transparent animationType="fade" visible={visible}>
-            <View className="flex-1 bg-pond-page/95 items-center justify-center p-6">
-                <Animated.View style={animatedStyle}>
-                    <Image
-                        source={mascot}
-                        style={{ width: 180, height: 180 }}
-                        resizeMode="contain"
-                    />
-                </Animated.View>
+        <Modal
+            isOpen={visible}
+            size="full"
+        >
+            <ModalBackdrop />
+            <ModalContent className="bg-pond-page/95 border-0 p-6">
+                <ModalBody className="items-center justify-center">
+                    <Animated.View style={animatedStyle}>
+                        <Image
+                            source={mascot}
+                            style={{ width: 180, height: 180 }}
+                            resizeMode="contain"
+                        />
+                    </Animated.View>
 
-                <View className="mt-8 items-center">
-                    <Text className="text-pond-accent font-serif italic text-2xl mb-3 text-center">
+                    <View className="mt-8 items-center">
+                    <Text className="text-pond-accent font-heading italic text-3xl mb-3 text-center">
                         "{quote}"
                     </Text>
-                    <Text className="text-pond-subtext text-base font-medium">
-                        {message}
-                    </Text>
-                </View>
-            </View>
+                        <Text className="text-pond-subtext text-base font-heading font-medium">
+                            {message}
+                        </Text>
+                    </View>
+                </ModalBody>
+            </ModalContent>
         </Modal>
     );
 }

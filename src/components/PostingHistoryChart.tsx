@@ -1,9 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, TouchableOpacity, Platform, Dimensions } from 'react-native';
+import { View, Text, Platform, Dimensions } from 'react-native';
 import LoadingFrog from './LoadingFrog';
 import { ContributionDay } from '../types/database';
 import * as Clipboard from 'expo-clipboard';
 import { useToast } from '../lib/ToastContext';
+import { Button, ButtonText } from '../../components/ui/button';
+import { Pressable } from '../../components/ui/pressable';
 
 interface PostingHistoryChartProps {
   data: ContributionDay[];
@@ -258,33 +260,33 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
     <View>
       {/* Stats Toggle */}
       <View className="flex-row items-center justify-between mb-2">
-        <Text className="text-pond-subtext text-xs">
+        <Text className="text-pond-subtext text-xs font-body">
           {showMonthlyStats ? 'This Month Stats' : 'All Time Stats'}
         </Text>
-        <TouchableOpacity onPress={() => setShowMonthlyStats(!showMonthlyStats)}>
-          <Text className="text-pond-accent text-xs underline">Toggle</Text>
-        </TouchableOpacity>
+        <Pressable onPress={() => setShowMonthlyStats(!showMonthlyStats)}>
+          <Text className="text-pond-accent text-xs underline font-body">Toggle</Text>
+        </Pressable>
       </View>
 
       {/* Stats Display */}
       <View className="flex-row flex-wrap gap-4 mb-4 pb-4 border-b border-pond-sand/30">
         <View>
-          <Text className="text-pond-subtext text-xs">Total Posts</Text>
-          <Text className="text-pond-accent text-xl font-bold">{stats.totalPosts}</Text>
+          <Text className="text-pond-subtext text-xs font-body">Total Posts</Text>
+          <Text className="text-pond-accent text-xl font-heading font-bold">{stats.totalPosts}</Text>
         </View>
         <View>
-          <Text className="text-pond-subtext text-xs">Active Days</Text>
-          <Text className="text-pond-accent text-xl font-bold">{stats.daysWithPosts}</Text>
+          <Text className="text-pond-subtext text-xs font-body">Active Days</Text>
+          <Text className="text-pond-accent text-xl font-heading font-bold">{stats.daysWithPosts}</Text>
         </View>
         <View>
-          <Text className="text-pond-subtext text-xs">Current Streak</Text>
-          <Text className="text-pond-accent text-xl font-bold">
+          <Text className="text-pond-subtext text-xs font-body">Current Streak</Text>
+          <Text className="text-pond-accent text-xl font-heading font-bold">
             {stats.currentStreak} {stats.currentStreak === 1 ? 'day' : 'days'}
           </Text>
         </View>
         <View>
-          <Text className="text-pond-subtext text-xs">Longest Streak</Text>
-          <Text className="text-pond-accent text-xl font-bold">
+          <Text className="text-pond-subtext text-xs font-body">Longest Streak</Text>
+          <Text className="text-pond-accent text-xl font-heading font-bold">
             {stats.longestStreak} {stats.longestStreak === 1 ? 'day' : 'days'}
           </Text>
         </View>
@@ -292,22 +294,22 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
 
       {/* Header with Month Navigation */}
       <View className="flex-row items-center justify-between mb-3">
-        <TouchableOpacity onPress={goToPreviousMonth} className="p-2">
+        <Pressable onPress={goToPreviousMonth} className="p-2">
           <Text className="text-pond-accent text-2xl font-bold">←</Text>
-        </TouchableOpacity>
+        </Pressable>
 
         <View className="items-center">
-          <Text className="text-pond-text text-lg font-semibold">
+          <Text className="text-pond-text text-lg font-heading font-semibold">
             {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </Text>
           {!isCurrentMonth(currentMonth) && (
-            <TouchableOpacity onPress={goToToday} className="mt-1">
-              <Text className="text-pond-accent text-xs">Jump to Today</Text>
-            </TouchableOpacity>
+            <Pressable onPress={goToToday} className="mt-1">
+              <Text className="text-pond-accent text-xs font-body">Jump to Today</Text>
+            </Pressable>
           )}
         </View>
 
-        <TouchableOpacity
+        <Pressable
           onPress={goToNextMonth}
           className="p-2"
           disabled={isCurrentMonth(currentMonth)}
@@ -318,7 +320,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
           >
             →
           </Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       {/* Calendar Grid - Centered */}
@@ -409,14 +411,14 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
 
       {/* Export Button */}
       <View className="border-t border-pond-sand/30 pt-3">
-        <TouchableOpacity
+        <Button
           onPress={handleExport}
-          className="bg-pond-accent py-2 px-4 rounded items-center"
+          className="bg-primary-500 py-2 px-4 rounded items-center"
         >
-          <Text className="text-white text-sm font-semibold">📤 Share Calendar</Text>
-        </TouchableOpacity>
+          <ButtonText className="text-white text-sm font-semibold">📤 Share Calendar</ButtonText>
+        </Button>
         {stats.currentStreak >= 3 && (
-          <Text className="text-pond-accent text-xs text-center mt-2">
+          <Text className="text-pond-accent text-xs text-center mt-2 font-body">
             {getStreakMessage(stats.currentStreak)}
           </Text>
         )}

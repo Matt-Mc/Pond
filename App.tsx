@@ -32,7 +32,15 @@ import PostScreen from './src/screens/PostScreen';
 import InstallPWA from './src/components/InstallPWA';
 import { useFonts, Merriweather_400Regular, Merriweather_700Bold } from '@expo-google-fonts/merriweather';
 import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { 
+  Manrope_400Regular, 
+  Manrope_500Medium, 
+  Manrope_600SemiBold, 
+  Manrope_700Bold 
+} from '@expo-google-fonts/manrope';
 import { useRef } from 'react';
+
+import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -51,6 +59,10 @@ function AppContent() {
     Inter_400Regular,
     Inter_600SemiBold,
     Inter_700Bold,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
   });
 
   // Handle timeout logout redirection (handled by conditional rendering of stacks now mainly)
@@ -139,7 +151,7 @@ function AppContent() {
     return (
       <View className="flex-1 bg-pond-page items-center justify-center">
         <Image source={LOGO_IMAGE} style={{ width: 80, height: 80 }} resizeMode="contain" />
-        <Text className="text-3xl font-serif font-bold text-pond-accent mt-4">
+        <Text className="text-4xl font-heading font-bold text-pond-accent mt-4">
           pond.
         </Text>
         <ActivityIndicator size="large" color="#3A6B58" className="mt-8" />
@@ -188,10 +200,12 @@ function AppContent() {
 
 export default function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <AppContent />
-      </AuthProvider>
-    </ToastProvider>
+    <GluestackUIProvider mode="light">
+      <ToastProvider>
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
+      </ToastProvider>
+    </GluestackUIProvider>
   );
 }

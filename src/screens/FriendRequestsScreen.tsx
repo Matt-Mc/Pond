@@ -191,7 +191,7 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
           }
         >
           <Text className="text-4xl mb-4">📭</Text>
-          <Text className="text-pond-text text-lg font-serif font-bold text-center mb-2">
+          <Text className="text-pond-text text-2xl font-heading font-bold text-center mb-2">
             No pending requests
           </Text>
           <Text className="text-pond-subtext text-center">

@@ -50,7 +50,7 @@ export default function ResetPasswordScreen({ navigation, route }: ScreenProps<'
           {!success ? (
             <>
               <View className="mb-8">
-                <Text className="text-3xl font-serif font-bold text-pond-text mb-2 text-center">
+                <Text className="text-3xl font-heading font-bold text-pond-text mb-2 text-center">
                   Reset Password
                 </Text>
                 <Text className="text-pond-subtext text-center text-base">
@@ -101,7 +101,7 @@ export default function ResetPasswordScreen({ navigation, route }: ScreenProps<'
           ) : (
             <>
               <View className="mb-8">
-                <Text className="text-3xl font-serif font-bold text-pond-accent mb-4 text-center">
+                <Text className="text-3xl font-heading font-bold text-pond-accent mb-4 text-center">
                   ✓ Check Your Email
                 </Text>
                 <Text className="text-pond-subtext text-center text-base mb-4">

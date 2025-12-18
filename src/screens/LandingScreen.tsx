@@ -34,7 +34,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
       <View className="absolute top-0 left-0 right-0 z-50 py-6 px-8 flex-row items-center justify-between">
         <View className="flex-row items-center">
           <Image source={LOGO_IMAGE} style={{ width: 32, height: 32 }} resizeMode="contain" />
-          <Text className="text-xl font-serif font-bold text-pond-text ml-3">pond.</Text>
+          <Text className="text-xl font-heading font-bold text-pond-text ml-3">pond.</Text>
         </View>
         <TouchableOpacity
           onPress={() => navigation.navigate('SignIn', { inviteCode: undefined })}
@@ -64,10 +64,10 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
 
             {/* Typography */}
             <Animated.View entering={FadeInDown.delay(400).springify()} className="items-center z-10">
-              <Text className="font-serif font-bold text-pond-text text-center text-4xl md:text-5xl leading-tight mb-4">
+              <Text className="font-heading font-bold text-pond-text text-center text-4xl md:text-5xl leading-tight mb-4">
                 Slow down.
               </Text>
-              <Text className="font-serif italic text-pond-accent text-center text-4xl md:text-5xl leading-tight mb-8">
+              <Text className="font-heading italic text-pond-accent text-center text-4xl md:text-5xl leading-tight mb-8">
                 Connect deeply.
               </Text>
 

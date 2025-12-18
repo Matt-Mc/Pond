@@ -365,10 +365,10 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
             resizeMode="contain"
           />
           <View className="mb-8 items-center">
-            <Text className="text-3xl font-serif font-bold text-pond-text mb-2 text-center mt-4">
+            <Text className="text-3xl font-heading font-bold text-pond-text mb-2 text-center mt-4">
               Welcome to pond.
             </Text>
-            <Text className="text-pond-subtext text-center text-base font-sans">
+            <Text className="text-pond-subtext text-center text-base font-body">
               {requires2FA ? 'Two-Factor Authentication' : isForgotPassword ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to continue'}
             </Text>
           </View>

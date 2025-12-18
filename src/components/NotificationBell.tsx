@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { getUnreadCount } from '../lib/notifications';
+import { Pressable } from '../../components/ui/pressable';
 
 interface NotificationBellProps {
     onPress: () => void;
@@ -48,18 +49,18 @@ export default function NotificationBell({ onPress, className }: NotificationBel
         setUnreadCount(count);
     };
     return (
-        <TouchableOpacity onPress={onPress} className={`relative p-2 ${className || ''}`}>
+        <Pressable onPress={onPress} className={`relative p-2 ${className || ''}`}>
             {/* Bell Icon (Text for now, could be SVG) */}
             <Text className="text-2xl text-pond-text">🔔</Text>
 
             {/* Unread Badge */}
             {unreadCount > 0 && (
                 <View className="absolute top-0 right-0 bg-pond-warm rounded-full w-5 h-5 items-center justify-center border-2 border-pond-page shadow-sm">
-                    <Text className="text-white text-[10px] font-bold">
+                    <Text className="text-white text-[10px] font-heading font-bold">
                         {unreadCount > 99 ? '99+' : unreadCount}
                     </Text>
                 </View>
             )}
-        </TouchableOpacity>
+        </Pressable>
     );
 }

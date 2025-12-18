@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, Text, ScrollView, Platform } from 'react-native';
+import { Pressable } from '../../components/ui/pressable';
 
 interface MarkdownToolbarProps {
   onInsertMarkdown: (before: string, after?: string) => void;
@@ -37,7 +38,7 @@ export default function MarkdownToolbar({ onInsertMarkdown }: MarkdownToolbarPro
         style={Platform.OS === 'web' ? { paddingBottom: 6 } : {}}
       >
         {MARKDOWN_BUTTONS.map((button, index) => (
-          <TouchableOpacity
+          <Pressable
             key={index}
             onPress={() => onInsertMarkdown(button.before, button.after)}
             className="bg-slate-700 border border-slate-600 px-3 py-1.5 min-w-[36px] items-center justify-center"
@@ -53,7 +54,7 @@ export default function MarkdownToolbar({ onInsertMarkdown }: MarkdownToolbarPro
             >
               {button.label}
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         ))}
       </ScrollView>
       <Text className="text-slate-500 text-xs mt-2">
