@@ -38,7 +38,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
         </View>
         <TouchableOpacity
           onPress={() => navigation.navigate('SignIn', { inviteCode: undefined })}
-          className="bg-pond-accent px-6 py-2 rounded-full hover:bg-pond-accent-hover transition-colors shadow-md"
+          className="bg-pond-accent px-6 py-2 rounded-full hover:bg-pond-accent-hover transition-colors shadow-soft"
         >
           <Text className="text-white text-sm font-medium">Login</Text>
         </TouchableOpacity>
@@ -48,7 +48,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
         <View className="w-full max-w-3xl mx-auto px-6 pt-24 pb-12 items-center">
 
           {/* Main Hero Card */}
-          <View className="w-full bg-pond-surface p-12 md:p-16 rounded-[3rem] shadow-xl border border-pond-sand/60 items-center relative overflow-hidden">
+          <View className="w-full bg-pond-surface p-12 md:p-16 rounded-[3rem] shadow-soft-lg border border-pond-sand/60 items-center relative overflow-hidden">
 
             {/* Animated Logo with Waves */}
             <View className="mb-10 relative z-10">

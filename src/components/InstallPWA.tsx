@@ -119,7 +119,7 @@ export default function InstallPWA() {
   }
 
   return (
-    <View className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-white border-2 border-blue-500 rounded-lg shadow-lg p-4 z-50">
+    <View className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-white border-2 border-blue-500 rounded-lg shadow-soft-md p-4 z-50">
       <View className="flex-row items-start justify-between mb-2">
         <Text className="text-lg font-heading font-semibold flex-1">Install Pond</Text>
         <Pressable

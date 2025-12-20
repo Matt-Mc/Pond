@@ -103,7 +103,7 @@ export const Toast: React.FC<ToastProps> = ({
         onPress={handleDismiss}
         activeOpacity={0.9}
         className={`flex-row items-center px-4 py-3 rounded-lg border ${getToastStyles()} ${
-          Platform.OS === 'web' ? 'shadow-lg' : ''
+          Platform.OS === 'web' ? 'shadow-soft-md' : ''
         } min-w-[280px] max-w-[400px]`}
       >
         <Text className="text-white text-lg font-bold mr-2">

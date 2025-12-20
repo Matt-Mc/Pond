@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Text, Platform, ScrollView } from 'react-native';
+import { View, Text, Platform, ScrollView, ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
 import { uploadPostImage } from '../lib/storage';
@@ -366,11 +366,11 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   return (
     <View
       ref={containerRef}
-      className="bg-pond-surface p-4 mb-4 rounded-3xl shadow-md border border-pond-accent/10"
+      className="bg-pond-surface p-6 mb-6 rounded-3xl shadow-soft border border-pond-border-light"
       style={{
         position: 'relative',
         borderWidth: isDragging ? 2 : 1,
-        borderColor: isDragging ? '#3A6B58' : 'rgba(58, 107, 88, 0.1)',
+        borderColor: isDragging ? '#C8DDD5' : '#F5F4F1',
       }}
     >
       <View className="flex-row justify-between items-center mb-3">
@@ -379,25 +379,12 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
             What's on your mind?
           </Text>
           {todayPostCount !== null && todayPostCount > 0 && (
-            <View
-              className={`px-2 py-0.5 rounded-full ${todayPostCount >= MAX_DAILY_POSTS
-                ? 'bg-red-100 border border-red-200'
-                : todayPostCount >= 4
-                  ? 'bg-amber-100 border border-amber-200'
-                  : 'bg-pond-sand/50 border border-pond-sand'
-                }`}
-            >
-              <Text
-                className={`text-xs font-medium ${todayPostCount >= MAX_DAILY_POSTS
-                  ? 'text-red-700'
-                  : todayPostCount >= 4
-                    ? 'text-amber-700'
-                    : 'text-pond-subtext'
-                  }`}
-              >
+            <View className="px-3 py-1.5 rounded-full bg-pond-sand-light border border-pond-sand-subtle">
+              <Text className="text-xs font-medium text-pond-subtext">
                 {todayPostCount >= MAX_DAILY_POSTS
-                  ? 'Limit reached'
-                  : `${todayPostCount}/${MAX_DAILY_POSTS} today`}
+                  ? "You've posted 5 times today"
+                  : `${todayPostCount}/${MAX_DAILY_POSTS} today`
+                }
               </Text>
             </View>
           )}
@@ -420,9 +407,10 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(58, 107, 88, 0.1)',
+            backgroundColor: 'rgba(58, 107, 88, 0.06)',
             borderWidth: 2,
-            borderColor: '#3A6B58',
+            borderColor: '#C8DDD5',
+            borderStyle: 'dashed',
             borderRadius: 24,
             alignItems: 'center',
             justifyContent: 'center',
@@ -430,8 +418,8 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
             pointerEvents: 'none',
           }}
         >
-          <View className="bg-pond-accent/90 px-6 py-4 rounded-full">
-            <Text className="text-white text-xl font-bold">📷 Drop images here</Text>
+          <View className="bg-pond-accent/80 px-6 py-4 rounded-2xl">
+            <Text className="text-white text-lg font-medium">📷 Drop images here</Text>
           </View>
         </View>
       )}
@@ -478,7 +466,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
                 />
                 <Pressable
                   onPress={() => removeImage(index)}
-                  className="absolute top-2 right-2 bg-white/90 w-7 h-7 items-center justify-center border border-pond-sand rounded-full shadow-sm"
+                  className="absolute top-2 right-2 bg-white/90 w-7 h-7 items-center justify-center border border-pond-sand rounded-full shadow-soft-xs"
                 >
                   <Text className="text-pond-text text-xs font-bold">✕</Text>
                 </Pressable>
@@ -510,15 +498,10 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
 
           <View className="flex-row gap-2 items-center">
             {isPosting && imageUris.length > 0 && (
-              <View className="mr-2 flex-row items-center gap-2">
-                <View className="w-24 h-2 bg-pond-sand rounded-full overflow-hidden">
-                  <View
-                    className="h-full bg-pond-accent"
-                    style={{ width: `${uploadProgress}%` }}
-                  />
-                </View>
-                <Text className="text-xs text-pond-subtext font-medium">
-                  {Math.round(uploadProgress)}%
+              <View className="flex-row items-center gap-2 py-2 mr-2">
+                <ActivityIndicator size="small" color="#3A6B58" />
+                <Text className="text-sm text-pond-subtext font-medium">
+                  Uploading images...
                 </Text>
               </View>
             )}

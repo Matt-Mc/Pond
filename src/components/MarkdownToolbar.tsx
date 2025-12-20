@@ -30,26 +30,24 @@ const MARKDOWN_BUTTONS: MarkdownButton[] = [
 
 export default function MarkdownToolbar({ onInsertMarkdown }: MarkdownToolbarProps) {
   return (
-    <View className="mb-3">
+    <View className="mb-4 p-4 bg-pond-page-soft rounded-xl border border-pond-border-light">
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator={Platform.OS === 'web'}
-        contentContainerStyle={{ gap: 4 }}
-        style={Platform.OS === 'web' ? { paddingBottom: 6 } : {}}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6 }}
       >
         {MARKDOWN_BUTTONS.map((button, index) => (
           <Pressable
             key={index}
             onPress={() => onInsertMarkdown(button.before, button.after)}
-            className="bg-slate-700 border border-slate-600 px-3 py-1.5 min-w-[36px] items-center justify-center"
-            style={{ borderRadius: 4 }}
+            className="bg-pond-surface-muted border border-pond-border px-3 py-2 rounded-lg hover:bg-pond-sand-light active:bg-pond-sand transition-all duration-gentle"
             // @ts-ignore - title attribute works on web for tooltips
             title={button.tooltip}
             accessibilityLabel={button.tooltip}
             accessibilityHint={`Insert ${button.tooltip.toLowerCase()} markdown`}
           >
             <Text
-              className="text-slate-200 text-xs font-semibold"
+              className="text-pond-text text-xs font-medium"
               style={button.label === 'B' ? { fontWeight: 'bold' } : button.label === 'I' ? { fontStyle: 'italic' } : {}}
             >
               {button.label}
@@ -57,8 +55,8 @@ export default function MarkdownToolbar({ onInsertMarkdown }: MarkdownToolbarPro
           </Pressable>
         ))}
       </ScrollView>
-      <Text className="text-slate-500 text-xs mt-2">
-        Tip: Select text before clicking a button to wrap it with formatting
+      <Text className="text-pond-subtext-light text-xs mt-3">
+        Tip: Select text to wrap with formatting
       </Text>
     </View>
   );

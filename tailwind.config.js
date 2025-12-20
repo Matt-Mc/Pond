@@ -21,6 +21,7 @@ module.exports = {
       colors: {
         // Pond custom color palette (preserved for backward compatibility)
         pond: {
+          // Existing colors (keep all)
           page: '#FDFCF8',        // Warm paper background
           surface: '#FFFFFF',     // Clean white for cards
           text: '#2C3E50',        // Deep charcoal for readability
@@ -29,6 +30,32 @@ module.exports = {
           'accent-hover': '#2C5243',
           warm: '#D48C70',        // Terracotta (Secondary/Heart)
           sand: '#E8E6E1',        // Borders/Dividers
+
+          // NEW: Calmer variations
+          'page-soft': '#FFFEFB',        // Even lighter, for overlays
+          'surface-muted': '#FAFAF9',    // Softer than white
+          'text-soft': '#3E5061',        // Lighter text for less emphasis
+          'subtext-light': '#8A9BAC',    // Lighter secondary text
+
+          // NEW: Gentle highlights (no red/amber)
+          'accent-light': '#E5F0EC',     // Very light sage
+          'accent-subtle': '#C8DDD5',    // Subtle accent for hover
+          'warm-light': '#F5EBE6',       // Very light terracotta
+          'warm-subtle': '#E8D5CC',      // Subtle warm accent
+
+          // NEW: Softer borders
+          'sand-light': '#F3F2EF',       // Lighter sand
+          'sand-subtle': '#E0DED8',      // Barely visible dividers
+          'border': '#EAE8E3',           // Default border
+          'border-light': '#F5F4F1',     // Very subtle borders
+
+          // NEW: Calm notifications (replaces harsh colors)
+          'info': '#7BA3C0',             // Calm blue-grey
+          'info-light': '#EBF3F7',       // Light info background
+          'success': '#6B9080',          // Muted sage
+          'success-light': '#E8F1ED',    // Light success
+          'warning': '#C9A96E',          // Muted gold (not alarming)
+          'warning-light': '#F7F2E8',    // Light warning
         },
         // Gluestack UI color system
         primary: {
@@ -207,15 +234,36 @@ module.exports = {
         '5xl': '3rem',        // 48px (was 3rem/48px, keeping same)
       },
       boxShadow: {
-        'hard-1': '-2px 2px 8px 0px rgba(38, 38, 38, 0.20)',
-        'hard-2': '0px 3px 10px 0px rgba(38, 38, 38, 0.20)',
-        'hard-3': '2px 2px 8px 0px rgba(38, 38, 38, 0.20)',
-        'hard-4': '0px -3px 10px 0px rgba(38, 38, 38, 0.20)',
-        'hard-5': '0px 2px 10px 0px rgba(38, 38, 38, 0.10)',
+        // NEW: Soft shadow system (calm and subtle)
+        'soft-xs': '0 1px 3px rgba(44, 62, 80, 0.04)',
+        'soft-sm': '0 2px 6px rgba(44, 62, 80, 0.06)',
+        'soft': '0 4px 12px rgba(44, 62, 80, 0.08)',
+        'soft-md': '0 6px 16px rgba(44, 62, 80, 0.10)',
+        'soft-lg': '0 10px 24px rgba(44, 62, 80, 0.12)',
+        'soft-xl': '0 16px 32px rgba(44, 62, 80, 0.14)',
+        'inner-soft': 'inset 0 1px 3px rgba(44, 62, 80, 0.05)',
+
+        // Keep existing soft-1 through soft-4 for backward compatibility
         'soft-1': '0px 0px 10px rgba(38, 38, 38, 0.1)',
         'soft-2': '0px 0px 20px rgba(38, 38, 38, 0.2)',
         'soft-3': '0px 0px 30px rgba(38, 38, 38, 0.1)',
         'soft-4': '0px 0px 40px rgba(38, 38, 38, 0.1)',
+      },
+      transitionDuration: {
+        'gentle': '350ms',
+      },
+      transitionTimingFunction: {
+        'calm': 'cubic-bezier(0.4, 0.0, 0.2, 1)',
+        'gentle': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+      animation: {
+        'pulse-gentle': 'pulse-gentle 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+      },
+      keyframes: {
+        'pulse-gentle': {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.85' },
+        },
       },
     },
   },

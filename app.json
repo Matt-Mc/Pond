@@ -26,7 +26,7 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro",
-      "name": "Pond - Slow Social Media",
+      "name": "pond",
       "shortName": "Pond",
       "description": "A slow social media platform focused on meaningful connections and thoughtful content",
       "themeColor": "#3A6B58",

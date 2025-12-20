@@ -607,7 +607,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
           <View className="mb-8">
             <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Profile & Privacy</Text>
 
-            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
+            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
               {/* Profile Picture */}
               <Text className="text-pond-text font-medium mb-3">Profile Picture</Text>
               <View className="flex-row items-center mb-4">
@@ -799,7 +799,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
           <View className="mb-8">
             <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Security</Text>
 
-            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
+            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
               <TouchableOpacity
                 onPress={() => setShowPasswordChange(!showPasswordChange)}
                 className="py-3 border-b border-pond-sand/30"
@@ -987,7 +987,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
           <View className="mb-8">
             <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Community</Text>
 
-            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
+            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
               <TouchableOpacity
                 onPress={() => Linking.openURL('https://discord.gg/f5D5hhB7tq')}
                 className="py-3"
@@ -1007,7 +1007,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
           <View className="mb-8">
             <Text className="text-xl font-heading font-semibold text-pond-text mb-4">Data & Storage</Text>
 
-            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
+            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
               <TouchableOpacity
                 onPress={handleDownloadData}
                 disabled={isExportingData}
@@ -1044,7 +1044,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
           <View className="mb-12">
             <Text className="text-2xl font-heading font-semibold text-red-400 mb-4">Danger Zone</Text>
 
-            <View className="bg-pond-surface border border-red-100 rounded-3xl p-6 shadow-sm">
+            <View className="bg-pond-surface border border-red-100 rounded-3xl p-6 shadow-soft-xs">
               <TouchableOpacity
                 onPress={handleDeleteAccount}
                 className="py-2"

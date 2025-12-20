@@ -56,14 +56,14 @@ export default function PostReactions({
               // @ts-ignore - web-only hover events
               onMouseEnter={() => setHoveredReaction(reaction.emoji)}
               onMouseLeave={() => setHoveredReaction(null)}
-              className={`flex-row items-center px-4 py-2 rounded-full transition-colors ${reaction.userHasReacted
-                ? 'bg-pond-accent/10 border border-pond-accent/30'
-                : 'bg-pond-sand/30 border border-pond-sand/50 hover:bg-pond-sand/50'
+              className={`flex-row items-center px-4 py-2.5 rounded-full transition-all duration-gentle ${reaction.userHasReacted
+                ? 'bg-pond-accent-light border border-pond-accent-subtle'
+                : 'bg-pond-surface-muted border border-pond-border hover:bg-pond-sand-light'
                 }`}
             >
-              <Text className="text-xl">{reaction.emoji}</Text>
+              <Text className="text-xl mr-1.5">{reaction.emoji}</Text>
               <Text
-                className={`ml-2 text-base font-medium ${reaction.userHasReacted ? 'text-pond-accent' : 'text-pond-subtext'
+                className={`text-sm font-medium ${reaction.userHasReacted ? 'text-pond-accent' : 'text-pond-subtext'
                   }`}
               >
                 {reaction.count}
@@ -80,7 +80,7 @@ export default function PostReactions({
 
         <Pressable
           onPress={() => setShowEmojiPicker(true)}
-          className="w-10 h-10 items-center justify-center rounded-full bg-pond-sand/30 border border-pond-sand/50 hover:bg-pond-sand/50"
+          className="w-10 h-10 items-center justify-center rounded-full bg-pond-surface-muted border border-pond-border hover:bg-pond-sand-light transition-colors duration-gentle"
         >
           <Text className="text-xl text-pond-subtext">+</Text>
         </Pressable>
@@ -88,21 +88,21 @@ export default function PostReactions({
 
       <Modal isOpen={showEmojiPicker} onClose={() => setShowEmojiPicker(false)} size="sm">
         <ModalBackdrop />
-        <ModalContent className="bg-pond-surface border-pond-sand">
-          <ModalHeader className="border-b border-pond-sand/30 pb-3">
-            <Text className="text-pond-text text-xl font-heading font-semibold text-center flex-1">
+        <ModalContent className="bg-pond-surface border-pond-border-light rounded-3xl max-w-sm">
+          <ModalHeader className="border-b border-pond-sand-subtle pb-4">
+            <Text className="text-pond-text text-lg font-heading font-semibold text-center flex-1">
               React to this post
             </Text>
           </ModalHeader>
-          <ModalBody>
-            <View className="flex-row flex-wrap gap-4 justify-center py-4">
+          <ModalBody className="py-6">
+            <View className="flex-row flex-wrap gap-3 justify-center px-2">
               {AVAILABLE_EMOJIS.map((emoji) => (
                 <Pressable
                   key={emoji}
                   onPress={() => handlePickerEmojiPress(emoji)}
-                  className="w-12 h-12 items-center justify-center rounded-full bg-pond-sand/30 hover:bg-pond-sand/50"
+                  className="w-14 h-14 items-center justify-center rounded-2xl bg-pond-surface-muted hover:bg-pond-accent-light transition-all duration-gentle active:scale-95"
                 >
-                  <Text className="text-2xl">{emoji}</Text>
+                  <Text className="text-3xl">{emoji}</Text>
                 </Pressable>
               ))}
             </View>

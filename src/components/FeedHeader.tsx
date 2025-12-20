@@ -154,7 +154,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
   return (
-    <View className="bg-pond-surface/95 border-b border-pond-sand py-2 backdrop-blur-md" style={{ zIndex: 100 }}>
+    <View className="bg-pond-surface/98 border-b border-pond-sand-subtle py-3 backdrop-blur-sm" style={{ zIndex: 100 }}>
       {/* Top Bar content */}
       <View className="flex-row items-center justify-between px-4" style={{ zIndex: 100 }}>
         {/* Profile picture - click to go to profile */}
@@ -163,9 +163,9 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           className="flex-row items-center relative"
         >
           <Avatar avatarUrl={avatarUrl} displayName={displayName} size="sm" />
-          {/* Red dot indicator for pending friend requests */}
+          {/* Indicator for pending friend requests */}
           {hasPendingRequests && (
-            <View className="absolute top-0 right-0 w-3 h-3 rounded-full bg-pond-warm border-2 border-pond-page" />
+            <View className="absolute top-0 right-0 w-2 h-2 rounded-full bg-pond-info" />
           )}
         </Pressable>
 
@@ -174,7 +174,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           <Input
             variant="rounded"
             size="md"
-            className="border-pond-sand bg-pond-sand/30 px-4"
+            className="border-pond-border bg-pond-surface-muted focus:bg-white focus:border-pond-accent-subtle transition-colors duration-gentle px-4"
           >
             <InputField
               className="text-base text-pond-text placeholder:text-pond-subtext"
@@ -204,7 +204,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           {/* Search results dropdown */}
           {showResults && searchQuery.length > 0 && (
             <View
-              className="absolute top-full left-0 right-0 mt-2 bg-pond-surface border border-pond-sand rounded-2xl shadow-lg overflow-hidden"
+              className="absolute top-full left-0 right-0 mt-2 bg-pond-surface border border-pond-border-light rounded-2xl shadow-soft-md overflow-hidden"
               style={{
                 zIndex: 1000,
                 maxHeight: 320,
@@ -221,7 +221,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
                       <Pressable
                         key={result.id}
                         onPress={() => handleSelectUser(result.id)}
-                        className="flex-row items-center px-4 py-3 border-b border-pond-sand last:border-0 hover:bg-pond-sand/20"
+                        className="flex-row items-center px-4 py-3 border-b border-pond-sand-subtle last:border-0 hover:bg-pond-surface-muted transition-colors duration-gentle"
                       >
                         <Avatar avatarUrl={result.avatar_url} displayName={result.display_name || 'U'} size="xs" className="mr-3" />
                         <Text className="text-pond-text text-base font-medium">{result.display_name}</Text>
@@ -251,7 +251,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           <Button
             onPress={handleSignOut}
             size="sm"
-            className="bg-primary-500 hover:bg-primary-600 rounded-full shadow-md"
+            className="bg-primary-500 hover:bg-primary-600 rounded-full shadow-soft"
           >
             <ButtonText className="text-sm font-medium">Logout</ButtonText>
           </Button>

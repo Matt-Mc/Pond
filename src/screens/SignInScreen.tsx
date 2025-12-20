@@ -351,7 +351,7 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
       <LoadingScreen visible={loading} message={isSignUp ? "Creating your account..." : "Signing you in..."} />
 
       <View className="flex-1 items-center justify-center p-6">
-        <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full max-w-md rounded-3xl shadow-sm" style={{ position: 'relative' }}>
+        <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full max-w-md rounded-3xl shadow-soft-xs" style={{ position: 'relative' }}>
           <Image
             source={FROG_IMAGE}
             style={{
@@ -423,7 +423,7 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
               </View>
 
               <TouchableOpacity
-                className={`py-3 mb-4 rounded-full shadow-sm ${isVerifying2FA || mfaCode.length !== 6
+                className={`py-3 mb-4 rounded-full shadow-soft-xs ${isVerifying2FA || mfaCode.length !== 6
                   ? 'bg-pond-sand/50 border border-pond-sand'
                   : 'bg-pond-accent border border-pond-accent'
                   }`}
@@ -466,7 +466,7 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
               </View>
 
               <TouchableOpacity
-                className={`py-3 mb-4 rounded-full shadow-sm ${loading ? 'bg-pond-sand/50 border border-pond-sand' : 'bg-pond-accent border border-pond-accent'}`}
+                className={`py-3 mb-4 rounded-full shadow-soft-xs ${loading ? 'bg-pond-sand/50 border border-pond-sand' : 'bg-pond-accent border border-pond-accent'}`}
                 onPress={handleForgotPassword}
                 disabled={loading}
                 style={!loading ? { backgroundColor: '#3A6B58' } : {}}
@@ -600,7 +600,7 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
               )}
 
               <TouchableOpacity
-                className={`py-3 mb-4 rounded-full shadow-sm ${loading ? 'bg-pond-sand/50 border border-pond-sand' : 'bg-pond-accent border border-pond-accent'}`}
+                className={`py-3 mb-4 rounded-full shadow-soft-xs ${loading ? 'bg-pond-sand/50 border border-pond-sand' : 'bg-pond-accent border border-pond-accent'}`}
                 onPress={handleAuth}
                 disabled={loading}
                 style={!loading ? { backgroundColor: '#3A6B58' } : {}}

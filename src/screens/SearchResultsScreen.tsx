@@ -112,7 +112,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
                 <Pressable
                   key={result.id}
                   onPress={() => handleUserPress(result.id)}
-                  className="mb-4 p-4 bg-pond-surface border border-pond-sand/50 rounded-3xl shadow-sm"
+                  className="mb-4 p-4 bg-pond-surface border border-pond-sand/50 rounded-3xl shadow-soft-xs"
                 >
                   {({ pressed, hovered }: any) => (
                     <View className="flex-row items-center">

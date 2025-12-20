@@ -233,7 +233,7 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: Sh
       </Text>
 
       {inviteCode && (
-        <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 mb-4 shadow-sm">
+        <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 mb-4 shadow-soft-xs">
           {/* Invite Code Display */}
           <Text className="text-pond-subtext text-sm mb-2">Your Invite Code:</Text>
           <View className="bg-pond-page border border-pond-sand/30 rounded-xl p-4 mb-4 items-center">
@@ -327,7 +327,7 @@ function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps)
           <TouchableOpacity
             key={referral.id}
             onPress={() => onNavigateToUserProfile(referral.invitee_id)}
-            className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-4 mb-3 shadow-sm"
+            className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-4 mb-3 shadow-soft-xs"
           >
             <View className="flex-row items-center">
               <Avatar
@@ -385,7 +385,7 @@ function LeaderboardTab({ topInviters, currentUserId, onNavigateToUserProfile }:
             <TouchableOpacity
               key={inviter.user_id}
               onPress={() => onNavigateToUserProfile(inviter.user_id)}
-              className={`bg-pond-surface border rounded-3xl p-4 mb-3 shadow-sm ${isCurrentUser ? 'border-pond-accent' : 'border-pond-sand/50'
+              className={`bg-pond-surface border rounded-3xl p-4 mb-3 shadow-soft-xs ${isCurrentUser ? 'border-pond-accent' : 'border-pond-sand/50'
                 }`}
             >
               <View className="flex-row items-center">

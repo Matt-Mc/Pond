@@ -459,7 +459,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
 
           {/* PROFILE HERO */}
           <View className="items-center mb-8">
-            <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xl" className="mb-4 shadow-md" />
+            <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xl" className="mb-4 shadow-soft" />
             <Text className="text-3xl font-heading font-bold text-pond-text mb-1">{displayName}</Text>
             {showEmail && <Text className="text-pond-subtext text-sm mb-2">{email}</Text>}
 
@@ -501,29 +501,29 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
           </View>
 
           {/* TABS */}
-          <View className="flex-row border-b border-pond-sand/30 mb-6">
+          <View className="flex-row border-b border-pond-sand-subtle mb-6">
             <TouchableOpacity
               onPress={() => setActiveTab('posts')}
-              className={`flex-1 pb-3 border-b-2 ${activeTab === 'posts' ? 'border-pond-accent' : 'border-transparent'}`}
+              className={`flex-1 py-3 border-b-2 transition-colors duration-gentle ${activeTab === 'posts' ? 'border-pond-accent' : 'border-transparent'}`}
             >
-              <Text className={`text-center font-medium ${activeTab === 'posts' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
+              <Text className={`text-center font-medium ${activeTab === 'posts' ? 'text-pond-text' : 'text-pond-subtext-light'}`}>
                 Posts
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setActiveTab('activity')}
-              className={`flex-1 pb-3 border-b-2 ${activeTab === 'activity' ? 'border-pond-accent' : 'border-transparent'}`}
+              className={`flex-1 py-3 border-b-2 transition-colors duration-gentle ${activeTab === 'activity' ? 'border-pond-accent' : 'border-transparent'}`}
             >
-              <Text className={`text-center font-medium ${activeTab === 'activity' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
+              <Text className={`text-center font-medium ${activeTab === 'activity' ? 'text-pond-text' : 'text-pond-subtext-light'}`}>
                 Activity
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setActiveTab('network')}
-              className={`flex-1 pb-3 border-b-2 ${activeTab === 'network' ? 'border-pond-accent' : 'border-transparent'}`}
+              className={`flex-1 py-3 border-b-2 transition-colors duration-gentle ${activeTab === 'network' ? 'border-pond-accent' : 'border-transparent'}`}
             >
               <View className="flex-row justify-center items-center">
-                <Text className={`text-center font-medium ${activeTab === 'network' ? 'text-pond-accent' : 'text-pond-subtext'}`}>
+                <Text className={`text-center font-medium ${activeTab === 'network' ? 'text-pond-text' : 'text-pond-subtext-light'}`}>
                   Network
                 </Text>
                 {pendingRequestsCount > 0 && (
@@ -568,7 +568,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
 
                       {/* Edit Mode Overlay */}
                       {editingPostId === post.id && (
-                        <View className="bg-pond-surface border border-pond-accent rounded-xl p-4 mt-2 mb-4 shadow-md">
+                        <View className="bg-pond-surface border border-pond-accent rounded-xl p-4 mt-2 mb-4 shadow-soft">
                           <Text className="text-pond-text font-bold mb-2">Editing Post</Text>
                           <TextInput
                             className="border border-pond-sand bg-pond-page px-3 py-2 text-sm min-h-[100px] mb-3 text-pond-text rounded-xl"
@@ -614,7 +614,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
 
             {/* ACTIVITY TAB */}
             {activeTab === 'activity' && (
-              <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm">
+              <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
                 <Text className="text-pond-text text-lg font-heading font-semibold mb-4">Contribution History</Text>
                 <PostingHistoryChart data={contributionData} />
               </View>
@@ -625,7 +625,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
               <View className="gap-4">
                 <TouchableOpacity
                   onPress={onNavigateToFriendRequests}
-                  className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm flex-row items-center justify-between hover:bg-pond-sand/10"
+                  className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs flex-row items-center justify-between hover:bg-pond-sand/10"
                 >
                   <View>
                     <Text className="text-pond-text text-lg font-semibold mb-1">Friend Requests</Text>
@@ -642,7 +642,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
 
                 <TouchableOpacity
                   onPress={onNavigateToInvites}
-                  className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm flex-row items-center justify-between hover:bg-pond-sand/10"
+                  className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs flex-row items-center justify-between hover:bg-pond-sand/10"
                 >
                   <View>
                     <Text className="text-pond-text text-lg font-semibold mb-1">Invite Codes</Text>
@@ -653,7 +653,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
 
                 <TouchableOpacity
                   onPress={onNavigateToFriends}
-                  className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-sm flex-row items-center justify-between hover:bg-pond-sand/10"
+                  className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs flex-row items-center justify-between hover:bg-pond-sand/10"
                 >
                   <View>
                     <Text className="text-pond-text text-lg font-semibold mb-1">My Friends</Text>

@@ -50,6 +50,7 @@ function AppContent() {
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [isReturning, setIsReturning] = useState(false);
   const [backgroundTime, setBackgroundTime] = useState<number | null>(null);
+  const [showLoadingScreen, setShowLoadingScreen] = useState(false);
 
   const navigationRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
 
@@ -74,17 +75,27 @@ function AppContent() {
     }
   }, [lastSignOutWasTimeout, user, clearTimeoutFlag]);
 
-  // Add timeout for auth loading
+  // Delay showing loading screen to avoid flash for quick loads
   useEffect(() => {
     if (loading) {
-      const timeout = setTimeout(() => {
+      // Only show loading screen if it takes longer than 1.5 seconds
+      const showLoadingTimer = setTimeout(() => {
+        setShowLoadingScreen(true);
+      }, 1500);
+
+      // Timeout to force show landing if auth takes too long
+      const authTimeoutTimer = setTimeout(() => {
         console.error('Auth loading timeout - forcing show landing screen');
         setAuthTimeout(true);
       }, 10000); // 10 second timeout
 
-      return () => clearTimeout(timeout);
+      return () => {
+        clearTimeout(showLoadingTimer);
+        clearTimeout(authTimeoutTimer);
+      };
     } else {
       setAuthTimeout(false);
+      setShowLoadingScreen(false);
     }
   }, [loading]);
 
@@ -147,7 +158,7 @@ function AppContent() {
     return null;
   }
 
-  if (loading && !authTimeout) {
+  if (loading && !authTimeout && showLoadingScreen) {
     return (
       <View className="flex-1 bg-pond-page items-center justify-center">
         <Image source={LOGO_IMAGE} style={{ width: 80, height: 80 }} resizeMode="contain" />
@@ -166,26 +177,26 @@ function AppContent() {
           {!user ? (
             // Auth Group
             <Stack.Group>
-              <Stack.Screen name="Landing" component={LandingScreen} />
-              <Stack.Screen name="SignIn" component={SignInScreen} initialParams={{ inviteCode: inviteCode || undefined }} />
-              <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
-              <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
-              <Stack.Screen name="TermsOfUse" component={TermsOfUseScreen} />
+              <Stack.Screen name="Landing" component={LandingScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="SignIn" component={SignInScreen} options={{ title: "pond" }} initialParams={{ inviteCode: inviteCode || undefined }} />
+              <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="TermsOfUse" component={TermsOfUseScreen} options={{ title: "pond" }} />
             </Stack.Group>
           ) : (
             // App Group
             <Stack.Group>
-              <Stack.Screen name="Feed" component={FeedScreen} />
-              <Stack.Screen name="Profile" component={ProfileScreen} />
-              <Stack.Screen name="Settings" component={SettingsScreen} />
-              <Stack.Screen name="UserProfile" component={UserProfileScreen} />
-              <Stack.Screen name="FriendRequests" component={FriendRequestsScreen} />
-              <Stack.Screen name="Friends" component={FriendsScreen} />
-              <Stack.Screen name="Invites" component={InvitesScreen} />
-              <Stack.Screen name="SearchResults" component={SearchResultsScreen} />
-              <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-              <Stack.Screen name="Notifications" component={NotificationsScreen} />
-              <Stack.Screen name="Post" component={PostScreen} initialParams={{ postId: '' }} />
+              <Stack.Screen name="Feed" component={FeedScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="UserProfile" component={UserProfileScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="FriendRequests" component={FriendRequestsScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="Friends" component={FriendsScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="Invites" component={InvitesScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="SearchResults" component={SearchResultsScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="Post" component={PostScreen} options={{ title: "pond" }} initialParams={{ postId: '' }} />
             </Stack.Group>
           )}
         </Stack.Navigator >
