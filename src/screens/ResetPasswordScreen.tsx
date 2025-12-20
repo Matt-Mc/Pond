@@ -46,7 +46,7 @@ export default function ResetPasswordScreen({ navigation, route }: ScreenProps<'
       className="flex-1 bg-pond-page"
     >
       <View className="flex-1 items-center justify-center p-6">
-        <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full max-w-md rounded-3xl shadow-sm">
+        <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full max-w-md rounded-3xl shadow-soft-xs">
           {!success ? (
             <>
               <View className="mb-8">

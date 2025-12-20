@@ -359,7 +359,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
       >
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           {/* Profile Header */}
-          <View className="items-center mb-8 bg-pond-surface p-6 rounded-3xl shadow-sm border border-pond-sand/50">
+          <View className="items-center mb-8 bg-pond-surface p-6 rounded-3xl shadow-soft-xs border border-pond-sand/50">
             <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="xl" className="mb-4" />
             <Text className="text-2xl font-heading font-bold text-pond-text mb-2">{displayName}</Text>
             {profile?.bio && (

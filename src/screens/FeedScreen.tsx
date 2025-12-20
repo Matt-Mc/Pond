@@ -414,15 +414,15 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
         <View className="w-full max-w-3xl px-4 py-6">
           <CreatePostBox onPostCreated={handlePostCreated} />
 
-          <View className="border-b border-pond-accent/20 my-8" />
+          <View className="border-b border-pond-sand-subtle my-10" />
 
           {/* Show offline message if not connected */}
           {!networkStatus.isConnected || networkStatus.isInternetReachable === false ? (
-            <View className="py-8 px-4 bg-pond-surface rounded-2xl border border-pond-sand shadow-md">
-              <Text className="text-pond-text text-center text-base mb-2 font-medium">
+            <View className="py-10 px-6 bg-pond-surface rounded-3xl border border-pond-border-light shadow-soft">
+              <Text className="text-pond-text text-center text-lg mb-2 font-heading font-semibold">
                 You're offline
               </Text>
-              <Text className="text-pond-subtext text-center text-sm">
+              <Text className="text-pond-subtext text-center text-base leading-relaxed">
                 Connect to the internet to see your feed
               </Text>
             </View>
@@ -454,17 +454,9 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
                 <View className="py-6 items-center">
                   <ScalePressable
                     onPress={handleLoadMore}
-                    className="bg-pond-accent border border-pond-accent px-8 py-3 rounded-full shadow-md hover:bg-pond-accent-hover"
-                    style={{
-                      backgroundColor: '#3A6B58', // Explicit pond-accent
-                      borderColor: '#3A6B58',
-                      borderWidth: 1,
-                      borderRadius: 9999,
-                      paddingHorizontal: 32,
-                      paddingVertical: 12,
-                    }}
+                    className="bg-pond-accent hover:bg-pond-accent-hover px-8 py-3.5 rounded-full shadow-soft transition-all duration-gentle"
                   >
-                    <Text className="text-white text-base font-bold">
+                    <Text className="text-white text-base font-medium">
                       {getLoadMoreButtonText()}
                     </Text>
                   </ScalePressable>
@@ -474,12 +466,12 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
           ) : null}
 
           {!loading && posts.length === 0 && (
-            <View className="py-12 bg-pond-surface rounded-3xl border border-pond-sand/50 p-8 shadow-md">
-              <Text className="text-pond-text text-center text-lg font-heading mb-4">
+            <View className="py-16 bg-pond-surface rounded-3xl border border-pond-border-light p-10 shadow-soft text-center">
+              <Text className="text-pond-text text-center text-xl font-heading font-semibold mb-3">
                 The pond is quiet.
               </Text>
-              <Text className="text-pond-subtext text-center text-base">
-                Add friends to see their posts here. Use the search bar to find people!
+              <Text className="text-pond-subtext text-center text-base leading-relaxed">
+                Add friends to see their posts here.{'\n'}Use the search bar to find people!
               </Text>
             </View>
           )}

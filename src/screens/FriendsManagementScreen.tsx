@@ -347,7 +347,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                   return (
                     <View
                       key={friend.id}
-                      className="mb-4 p-4 bg-pond-surface border border-pond-accent/10 rounded-3xl shadow-md"
+                      className="mb-4 p-4 bg-pond-surface border border-pond-accent/10 rounded-3xl shadow-soft"
                     >
                       <View className="flex-row items-center justify-between">
                         <Pressable
@@ -418,7 +418,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                   return (
                     <View
                       key={request.id}
-                      className="mb-4 p-4 bg-pond-surface border border-pond-accent/10 rounded-3xl shadow-md flex-row items-center justify-between"
+                      className="mb-4 p-4 bg-pond-surface border border-pond-accent/10 rounded-3xl shadow-soft flex-row items-center justify-between"
                     >
                       <View className="flex-row items-center flex-1">
                         <Avatar avatarUrl={request.profile?.avatar_url} displayName={displayName} size="md" className="mr-3" />

@@ -63,7 +63,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
       <View className="flex-1 bg-pond-page items-center justify-center px-6">
         <Text className="text-pond-text text-lg font-body-semibold">Access Denied</Text>
         <Text className="text-pond-subtext text-sm mt-2 font-body text-center">Admin privileges required</Text>
-        <TouchableOpacity onPress={onBack} className="mt-6 bg-pond-accent px-6 py-3 rounded-full shadow-md">
+        <TouchableOpacity onPress={onBack} className="mt-6 bg-pond-accent px-6 py-3 rounded-full shadow-soft">
           <Text className="text-white font-body-medium">Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -104,7 +104,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
           ) : metrics ? (
             <View className="gap-6">
               {/* User Metrics */}
-              <View className="bg-pond-surface rounded-3xl p-6 shadow-md border border-pond-sand/30">
+              <View className="bg-pond-surface rounded-3xl p-6 shadow-soft border border-pond-sand/30">
                 <Text className="text-2xl font-heading font-bold text-pond-text mb-4">User Metrics</Text>
                 <View className="gap-4">
                   <MetricRow label="Total Users" value={metrics.users.total.toLocaleString()} />
@@ -122,7 +122,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
               </View>
 
               {/* Post Metrics */}
-              <View className="bg-pond-surface rounded-3xl p-6 shadow-md border border-pond-sand/30">
+              <View className="bg-pond-surface rounded-3xl p-6 shadow-soft border border-pond-sand/30">
                 <Text className="text-2xl font-heading-bold text-pond-text mb-4">Post Metrics</Text>
                 <View className="gap-4">
                   <MetricRow label="Total Posts" value={metrics.posts.total.toLocaleString()} />
@@ -140,7 +140,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
               </View>
 
               {/* Reaction Metrics */}
-              <View className="bg-pond-surface rounded-3xl p-6 shadow-md border border-pond-sand/30">
+              <View className="bg-pond-surface rounded-3xl p-6 shadow-soft border border-pond-sand/30">
                 <Text className="text-2xl font-heading-bold text-pond-text mb-4">Reaction Metrics</Text>
                 <View className="gap-4">
                   <MetricRow label="Total Reactions" value={metrics.reactions.total.toLocaleString()} />
@@ -170,7 +170,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
               </View>
 
               {/* Friendship Metrics */}
-              <View className="bg-pond-surface rounded-3xl p-6 shadow-md border border-pond-sand/30">
+              <View className="bg-pond-surface rounded-3xl p-6 shadow-soft border border-pond-sand/30">
                 <Text className="text-2xl font-heading-bold text-pond-text mb-4">Friendship Metrics</Text>
                 <View className="gap-4">
                   <MetricRow label="Total Friendships" value={metrics.friendships.total.toLocaleString()} />
@@ -193,7 +193,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
           ) : (
             <View className="items-center justify-center py-20">
               <Text className="text-pond-subtext font-body">Failed to load metrics</Text>
-              <TouchableOpacity onPress={loadMetrics} className="mt-4 bg-pond-accent px-6 py-3 rounded-full shadow-md">
+              <TouchableOpacity onPress={loadMetrics} className="mt-4 bg-pond-accent px-6 py-3 rounded-full shadow-soft">
                 <Text className="text-white font-body-semibold">Retry</Text>
               </TouchableOpacity>
             </View>

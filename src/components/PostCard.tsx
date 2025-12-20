@@ -64,7 +64,7 @@ export default function PostCard({
     };
 
     return (
-        <View className="bg-pond-surface rounded-3xl p-5 mb-4 shadow-md border border-pond-accent/10">
+        <View className="group bg-pond-surface rounded-3xl p-6 mb-5 shadow-soft border border-pond-border-light hover:shadow-soft-md transition-shadow duration-gentle">
             {/* Header */}
             <View className="flex-row items-center justify-between mb-4">
                 <Pressable
@@ -75,7 +75,7 @@ export default function PostCard({
                         avatarUrl={avatarUrl}
                         displayName={displayName}
                         size="md"
-                        className="mr-3 ring-2 ring-pond-sand/30"
+                        className="mr-3 ring-1 ring-pond-sand-subtle"
                     />
                     <View>
                         <Text className="text-pond-text font-heading font-semibold text-base">
@@ -89,27 +89,25 @@ export default function PostCard({
 
                 {/* Actions (Edit/Delete) */}
                 {isOwner && (
-                    <View className="flex-row gap-2">
+                    <View className={`flex-row gap-2 ${Platform.OS === 'web' ? 'opacity-0 group-hover:opacity-100 transition-opacity duration-gentle' : ''}`}>
                         {onEdit && (
                             <Button
                                 onPress={() => onEdit(post)}
                                 size="xs"
-                                variant="outline"
-                                action="secondary"
-                                className="rounded-full"
+                                variant="ghost"
+                                className="rounded-full px-3 py-1.5 bg-pond-surface-muted hover:bg-pond-sand-light"
                             >
-                                <ButtonText className="text-xs font-medium">Edit</ButtonText>
+                                <ButtonText className="text-xs font-medium text-pond-subtext">Edit</ButtonText>
                             </Button>
                         )}
                         {onDelete && (
                             <Button
                                 onPress={handleDelete}
                                 size="xs"
-                                variant="outline"
-                                action="negative"
-                                className="rounded-full border-red-100"
+                                variant="ghost"
+                                className="rounded-full px-3 py-1.5 bg-pond-surface-muted hover:bg-pond-warm-light"
                             >
-                                <ButtonText className="text-red-400 text-xs font-medium">Delete</ButtonText>
+                                <ButtonText className="text-xs font-medium text-pond-warm">Delete</ButtonText>
                             </Button>
                         )}
                     </View>

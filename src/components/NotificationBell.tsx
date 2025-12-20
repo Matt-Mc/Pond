@@ -55,9 +55,9 @@ export default function NotificationBell({ onPress, className }: NotificationBel
 
             {/* Unread Badge */}
             {unreadCount > 0 && (
-                <View className="absolute top-0 right-0 bg-pond-warm rounded-full w-5 h-5 items-center justify-center border-2 border-pond-page shadow-sm">
-                    <Text className="text-white text-[10px] font-heading font-bold">
-                        {unreadCount > 99 ? '99+' : unreadCount}
+                <View className="absolute top-0 right-0 bg-pond-info rounded-full w-5 h-5 items-center justify-center border-2 border-pond-page animate-pulse-gentle">
+                    <Text className="text-white text-[10px] font-heading font-medium">
+                        {unreadCount > 9 ? '9+' : unreadCount}
                     </Text>
                 </View>
             )}

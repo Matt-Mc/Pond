@@ -15,32 +15,44 @@ export default function ReactionTooltip({ userNames, totalCount }: ReactionToolt
 
   return (
     <View
-      className="absolute bottom-full mb-2 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 shadow-lg z-50"
+      className="absolute bottom-full mb-2 rounded-xl px-4 py-2.5 shadow-soft-md z-50"
       style={{
         minWidth: 150,
-        shadowColor: '#000',
+        backgroundColor: 'rgba(44, 62, 80, 0.95)',
+        borderWidth: 1,
+        borderColor: 'rgba(44, 62, 80, 0.8)',
+        shadowColor: '#2C3E50',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 4,
+        shadowOpacity: 0.15,
+        shadowRadius: 8,
         elevation: 5,
       }}
     >
       {displayNames.map((name, index) => (
-        <Text key={index} className="text-white text-sm py-0.5">
+        <Text key={index} className="text-sm py-0.5" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
           {name}
         </Text>
       ))}
       {remainingCount > 0 && (
-        <Text className="text-slate-400 text-sm py-0.5">
+        <Text className="text-sm py-0.5" style={{ color: 'rgba(255, 255, 255, 0.6)' }}>
           +{remainingCount} more
         </Text>
       )}
       {/* Tooltip arrow */}
       <View
-        className="absolute top-full left-1/2 -ml-1.5 border-4 border-transparent"
         style={{
-          borderTopColor: '#1e293b', // slate-800
-          borderBottomWidth: 0,
+          position: 'absolute',
+          bottom: -6,
+          left: '50%',
+          marginLeft: -6,
+          width: 0,
+          height: 0,
+          borderLeftWidth: 6,
+          borderRightWidth: 6,
+          borderTopWidth: 6,
+          borderLeftColor: 'transparent',
+          borderRightColor: 'transparent',
+          borderTopColor: 'rgba(44, 62, 80, 0.95)',
         }}
       />
     </View>
