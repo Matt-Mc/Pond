@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable, LayoutAnimation, UIManager, Image } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable, LayoutAnimation, UIManager, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 
@@ -11,14 +11,15 @@ import { PostWithProfile, ReactionGroup } from '../types/database';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
 import { networkManager } from '../lib/networkManager';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeIn, FadeOut } from 'react-native-reanimated';
 import ScalePressable from '../components/ScalePressable';
 import PostCard from '../components/PostCard';
 
 import { LOGO_IMAGE } from '../constants/assets';
 import { ScreenProps } from '../navigation/types';
+import { Button, ButtonText } from '../../components/ui/button';
 
-type TimeRange = 'today' | 'yesterday' | 'week' | 'month' | 'all';
+const POSTS_PER_PAGE = 10;
 
 if (Platform.OS === 'android') {
   if (UIManager.setLayoutAnimationEnabledExperimental) {
@@ -31,9 +32,14 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [timeRange, setTimeRange] = useState<TimeRange>('week');
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const [newlyCreatedPostId, setNewlyCreatedPostId] = useState<string | null>(null);
+  const [showRefreshButton, setShowRefreshButton] = useState(false);
+  const [refreshingFeed, setRefreshingFeed] = useState(false);
+  const [noNewPosts, setNoNewPosts] = useState(false);
 
   const onNavigateToProfile = () => navigation.navigate('Profile');
   const onNavigateToSettings = () => navigation.navigate('Settings');
@@ -41,7 +47,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const onNavigateToSearch = (query: string) => navigation.navigate('SearchResults', { query });
   const onNavigateToNotifications = () => navigation.navigate('Notifications');
 
-  const fetchPosts = useCallback(async (forceRefresh: boolean = false, targetTimeRange?: TimeRange, shouldAnimate: boolean = false) => {
+  const fetchPosts = useCallback(async (forceRefresh: boolean = false, currentOffset: number = 0, shouldAnimate: boolean = false) => {
     try {
       // Check if we're online before attempting to fetch
       if (!networkManager.isOnline()) {
@@ -92,53 +98,24 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
         userIdsToFetch = [...userIdsToFetch, user.id];
       }
 
-      // Calculate time range boundaries
-      const now = new Date();
-      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const startOfYesterday = new Date(startOfToday);
-      startOfYesterday.setDate(startOfYesterday.getDate() - 1);
-      const oneWeekAgo = new Date(now);
-      oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-      const oneMonthAgo = new Date(now);
-      oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
-
-      // Fetch posts
+      // Fetch posts with pagination
       let postsData;
       if (userIdsToFetch.length > 0) {
-        let query = supabase
+        const { data, error: postsError } = await supabase
           .from('posts')
           .select('*')
-          .in('user_id', userIdsToFetch);
-
-        // Apply time range filter
-        const rangeToUse = targetTimeRange || timeRange;
-        switch (rangeToUse) {
-          case 'today':
-            query = query.gte('created_at', startOfToday.toISOString());
-            break;
-          case 'yesterday':
-            query = query.gte('created_at', startOfYesterday.toISOString());
-            break;
-          case 'week':
-            query = query.gte('created_at', oneWeekAgo.toISOString());
-            break;
-          case 'month':
-            query = query.gte('created_at', oneMonthAgo.toISOString());
-            break;
-          case 'all':
-            // No filter for 'all'
-            break;
-        }
-
-        const { data, error: postsError } = await query
+          .in('user_id', userIdsToFetch)
           .order('created_at', { ascending: false })
-          .limit(100);
+          .range(currentOffset, currentOffset + POSTS_PER_PAGE - 1);
 
         if (postsError) {
           throw postsError;
         }
 
         postsData = data;
+
+        // Check if there are more posts to load
+        setHasMore(data.length === POSTS_PER_PAGE);
       } else {
         // No friends and not showing own posts, show empty feed
         postsData = [];
@@ -169,8 +146,8 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
 
       // Merge with existing posts when loading more
       let finalPosts: PostWithProfile[];
-      if (targetTimeRange && posts.length > 0) {
-        // When loading more, merge with existing posts in state and deduplicate
+      if (currentOffset > 0 && posts.length > 0 && !forceRefresh) {
+        // When loading more, append new posts to existing ones
         const postMap = new Map<string, PostWithProfile>();
 
         // Add existing posts
@@ -204,7 +181,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
     } finally {
       setLoading(false);
     }
-  }, [timeRange]);
+  }, [posts]);
 
   const fetchReactions = async (postIds: string[], userId: string) => {
     const reactionsMap: Record<string, ReactionGroup[]> = {};
@@ -276,8 +253,17 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   };
 
   useEffect(() => {
-    fetchPosts();
-  }, [timeRange]); // Depend on timeRange directly instead of fetchPosts to avoid unnecessary rerenders
+    fetchPosts(false, 0);
+  }, []); // Initial load only
+
+  // Show refresh button after 1 minute
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowRefreshButton(true);
+    }, 1 * 60 * 1000); // 1 minute
+
+    return () => clearTimeout(timer);
+  }, [posts]); // Reset timer when posts change
 
   // Add page visibility detection to refresh data when tab becomes visible
   useEffect(() => {
@@ -292,7 +278,9 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
           if (connected) {
             console.log('Connection verified - fetching posts');
             // Now safe to fetch data with refreshed token
-            fetchPosts(true);
+            setOffset(0);
+            setHasMore(true);
+            fetchPosts(true, 0);
           } else {
             console.log('Connection check failed - skipping data fetch');
           }
@@ -309,60 +297,63 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
     return posts;
   };
 
-  const getNextTimeRange = (): TimeRange | null => {
-    switch (timeRange) {
-      case 'today':
-        return 'yesterday';
-      case 'yesterday':
-        return 'week';
-      case 'week':
-        return 'month';
-      case 'month':
-        return 'all';
-      case 'all':
-      default:
-        return null;
-    }
-  };
-
-  const getLoadMoreButtonText = (): string => {
-    switch (timeRange) {
-      case 'today':
-        return "See Yesterday's Posts";
-      case 'yesterday':
-        return "See Last Week's Posts";
-      case 'week':
-        return "See Last Month's Posts";
-      case 'month':
-        return "See All Posts";
-      default:
-        return "Load More Posts";
-    }
-  };
-
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
-    setTimeRange('week');
-    await fetchPosts(true); // Force refresh from database
+    setOffset(0);
+    setHasMore(true);
+    setShowRefreshButton(false);
+    await fetchPosts(true, 0); // Force refresh from database
     setRefreshing(false);
   }, [fetchPosts]);
+
+  const handleRefreshFeed = async () => {
+    setRefreshingFeed(true);
+    setNoNewPosts(false);
+    const currentPostCount = posts.length;
+    const currentTopPostId = posts[0]?.id;
+
+    setOffset(0);
+    setHasMore(true);
+    await fetchPosts(true, 0);
+
+    setRefreshingFeed(false);
+
+    // Check if we got new posts
+    const newPostCount = posts.length;
+    const newTopPostId = posts[0]?.id;
+
+    if (newPostCount === currentPostCount && newTopPostId === currentTopPostId) {
+      // No new posts found
+      setNoNewPosts(true);
+      setTimeout(() => {
+        setNoNewPosts(false);
+        setShowRefreshButton(false);
+      }, 3000); // Hide message after 3 seconds
+    } else {
+      // New posts found, hide the button
+      setShowRefreshButton(false);
+    }
+  };
 
   const handlePostCreated = (postId?: string) => {
     // Refresh the feed after a new post is created
     if (postId) {
       setNewlyCreatedPostId(postId);
     }
-    setTimeRange('today');
-    fetchPosts(true, 'today', true); // Force refresh to show new post, with animation
+    setOffset(0);
+    setHasMore(true);
+    setShowRefreshButton(false);
+    fetchPosts(true, 0, true); // Force refresh to show new post, with animation
   };
 
   const handleLoadMore = async () => {
-    const nextRange = getNextTimeRange();
-    if (nextRange) {
-      setTimeRange(nextRange);
-      // Fetch posts for the new time range
-      await fetchPosts(false, nextRange);
-    }
+    if (!hasMore || loadingMore) return;
+
+    setLoadingMore(true);
+    const newOffset = offset + POSTS_PER_PAGE;
+    setOffset(newOffset);
+    await fetchPosts(false, newOffset);
+    setLoadingMore(false);
   };
 
   const formatTimestamp = (dateString: string): string => {
@@ -414,7 +405,52 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
         <View className="w-full max-w-3xl px-4 py-6">
           <CreatePostBox onPostCreated={handlePostCreated} />
 
-          <View className="border-b border-pond-sand-subtle my-10" />
+          {/* Divider or Refresh Button */}
+          {posts.length > 0 && showRefreshButton ? (
+            <Animated.View
+              entering={FadeIn.duration(800).delay(200)}
+              exiting={FadeOut.duration(400)}
+              style={{ marginTop: 40, marginBottom: 40, alignItems: 'center' }}
+            >
+              {refreshingFeed ? (
+                <Animated.View
+                  entering={FadeIn.duration(300)}
+                  exiting={FadeOut.duration(200)}
+                  className="flex-row items-center gap-2 px-4 py-2"
+                >
+                  <ActivityIndicator size="small" color="#3A6B58" />
+                  <Text className="text-pond-subtext text-sm font-medium">Checking...</Text>
+                </Animated.View>
+              ) : noNewPosts ? (
+                <Animated.View
+                  entering={FadeIn.duration(300)}
+                  exiting={FadeOut.duration(200)}
+                  className="px-6 py-2 bg-pond-surface-muted rounded-full border border-pond-border-light"
+                >
+                  <Text className="text-pond-subtext text-sm font-medium">No new posts yet!</Text>
+                </Animated.View>
+              ) : (
+                <Animated.View
+                  entering={FadeIn.duration(400)}
+                  exiting={FadeOut.duration(200)}
+                  style={{ alignSelf: 'center' }}
+                >
+                  <Button
+                    onPress={handleRefreshFeed}
+                    size="sm"
+                    className="bg-primary-500 hover:bg-primary-600 rounded-full shadow-soft"
+                    style={{ paddingHorizontal: 24, minWidth: 'auto' }}
+                  >
+                    <ButtonText className="text-sm font-medium">
+                      🔄 Check for New Posts
+                    </ButtonText>
+                  </Button>
+                </Animated.View>
+              )}
+            </Animated.View>
+          ) : (
+            <View className="border-b border-pond-sand-subtle my-10" />
+          )}
 
           {/* Show offline message if not connected */}
           {!networkStatus.isConnected || networkStatus.isInternetReachable === false ? (
@@ -450,16 +486,21 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
               ))}
 
               {/* Load More Button */}
-              {getNextTimeRange() && (
+              {hasMore && (
                 <View className="py-6 items-center">
-                  <ScalePressable
-                    onPress={handleLoadMore}
-                    className="bg-pond-accent hover:bg-pond-accent-hover px-8 py-3.5 rounded-full shadow-soft transition-all duration-gentle"
-                  >
-                    <Text className="text-white text-base font-medium">
-                      {getLoadMoreButtonText()}
-                    </Text>
-                  </ScalePressable>
+                  {loadingMore ? (
+                    <ActivityIndicator size="large" color="#3A6B58" />
+                  ) : (
+                    <Button
+                      onPress={handleLoadMore}
+                      size="sm"
+                      className="bg-primary-500 hover:bg-primary-600 rounded-full shadow-soft"
+                    >
+                      <ButtonText className="text-sm font-medium">
+                        Load More
+                      </ButtonText>
+                    </Button>
+                  )}
                 </View>
               )}
             </>
