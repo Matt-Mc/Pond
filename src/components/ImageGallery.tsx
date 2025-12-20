@@ -17,10 +17,42 @@ interface ImageGalleryProps {
 export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
   const [imageHeight, setImageHeight] = useState<number>(300); // Default height
+  const [modalDimensions, setModalDimensions] = useState<{ width: number; height: number }>({ width: 600, height: 520 });
 
   const urls = Array.isArray(imageUrls) ? imageUrls : [imageUrls];
   const MAX_HEIGHT = 510; // Reduced by ~15% from 600
   const selectedImage = selectedImageIndex !== null ? urls[selectedImageIndex] : null;
+  
+  // Calculate modal dimensions to ensure it's always larger than post images
+  useEffect(() => {
+    const calculateModalDimensions = () => {
+      const screenWidth = Dimensions.get('window').width;
+      const screenHeight = Dimensions.get('window').height;
+      
+      // For single images: ensure modal is at least 1.3x larger than post image
+      // For multiple images: ensure modal is at least 1.3x larger than post image (204px)
+      const postImageHeight = urls.length === 1 ? imageHeight : 204;
+      const minModalHeight = Math.max(postImageHeight * 1.3, 600); // At least 1.3x larger, minimum 600px
+      
+      // Use 95% of screen dimensions, but ensure it's larger than post image
+      const modalWidth = Math.min(screenWidth * 0.95, 1200); // Max 1200px width
+      const modalHeight = Math.min(
+        Math.max(minModalHeight, screenHeight * 0.9), // At least minModalHeight, up to 90% of screen
+        screenHeight * 0.95 // Cap at 95% of screen height
+      );
+      
+      setModalDimensions({ width: modalWidth, height: modalHeight });
+    };
+
+    calculateModalDimensions();
+    
+    // Listen for dimension changes (useful for web window resizing)
+    const subscription = Dimensions.addEventListener('change', calculateModalDimensions);
+    
+    return () => {
+      subscription?.remove();
+    };
+  }, [imageHeight, urls.length]);
 
   useEffect(() => {
     if (urls.length === 1) {
@@ -140,18 +172,18 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
         <ModalContent 
           className="bg-black/95 border-0 p-0"
           style={{ 
-            height: 520, 
-            width: '90%', 
-            maxWidth: 600,
+            height: modalDimensions.height, 
+            width: modalDimensions.width, 
+            maxWidth: '95%',
             justifyContent: 'center', 
             alignItems: 'center' 
           }}
         >
           <ModalBody 
             className="p-0"
-            style={{ height: 520, width: '100%' }}
+            style={{ height: modalDimensions.height, width: '100%' }}
             contentContainerStyle={{ 
-              height: 520,
+              height: modalDimensions.height,
               alignItems: 'center', 
               justifyContent: 'center',
               width: '100%'
@@ -159,17 +191,17 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
           >
             <Pressable
               className="w-full h-full items-center justify-center"
-              style={{ height: 520, width: '100%', justifyContent: 'center', alignItems: 'center' }}
+              style={{ height: modalDimensions.height, width: '100%', justifyContent: 'center', alignItems: 'center' }}
               onPress={closeFullScreen}
             >
               {selectedImage && (
                 <LazyImage
                   source={{ uri: selectedImage }}
                   style={{
-                    width: '90%',
-                    maxWidth: '90%',
-                    height: '90%',
-                    maxHeight: 468, // 90% of 520px
+                    width: '95%',
+                    maxWidth: '95%',
+                    height: '95%',
+                    maxHeight: modalDimensions.height * 0.95,
                   }}
                   resizeMode="contain"
                 />
@@ -189,7 +221,7 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
                     className="absolute bg-white/20 hover:bg-white/30 rounded-full w-12 h-12 items-center justify-center z-10"
                     style={{ 
                       left: 16, 
-                      top: 260 - 24, // Center of 520px height minus half arrow height
+                      top: modalDimensions.height / 2 - 24, // Center of modal height minus half arrow height
                     }}
                   >
                     <Text className="text-white text-2xl font-bold">‹</Text>
@@ -206,7 +238,7 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
                     className="absolute bg-white/20 hover:bg-white/30 rounded-full w-12 h-12 items-center justify-center z-10"
                     style={{ 
                       right: 16, 
-                      top: 260 - 24, // Center of 520px height minus half arrow height
+                      top: modalDimensions.height / 2 - 24, // Center of modal height minus half arrow height
                     }}
                   >
                     <Text className="text-white text-2xl font-bold">›</Text>
