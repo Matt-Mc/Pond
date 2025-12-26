@@ -53,6 +53,7 @@ function AppContent() {
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
 
   const navigationRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
+  const [resetPasswordMode, setResetPasswordMode] = useState(false);
 
   const [fontsLoaded] = useFonts({
     Merriweather_400Regular,
@@ -115,6 +116,33 @@ function AppContent() {
       }
     }
   }, [user]);
+
+  // Handle password reset URL (web only)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const path = window.location.pathname;
+
+      // Check if user is on /reset-password route
+      if (path === '/reset-password') {
+        console.log('Detected password reset URL');
+        setResetPasswordMode(true);
+
+        // Clear the reset password URL from history (Supabase tokens are in hash)
+        window.history.replaceState({}, '', '/');
+      }
+    }
+  }, []);
+
+  // Navigate to ResetPassword screen when resetPasswordMode is true
+  useEffect(() => {
+    if (resetPasswordMode && navigationRef.current) {
+      // Navigate to ResetPassword screen
+      navigationRef.current.reset({
+        index: 0,
+        routes: [{ name: 'ResetPassword', params: { isResetFlow: true } }],
+      });
+    }
+  }, [resetPasswordMode]);
 
   // Handle AppState changes (background -> active)
   useEffect(() => {
