@@ -33,7 +33,6 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   const { user, signOut } = useAuth();
   const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
-  const [hasPendingRequests, setHasPendingRequests] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -59,32 +58,12 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     }
   }, [user?.id]);
 
-  const checkPendingRequests = useCallback(async () => {
-    if (!user) return;
-
-    try {
-      const { count, error } = await supabase
-        .from('friendships')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending')
-        .or(`user_id_1.eq.${user.id},user_id_2.eq.${user.id}`)
-        .neq('requester_id', user.id);
-
-      if (error) throw error;
-
-      setHasPendingRequests((count || 0) > 0);
-    } catch (error: any) {
-      console.error('Error checking pending requests:', error);
-    }
-  }, [user]);
-
-  // Load profile data and check pending requests
+  // Load profile data
   useEffect(() => {
     if (user) {
       loadProfileData();
-      checkPendingRequests();
     }
-  }, [user, loadProfileData, checkPendingRequests]);
+  }, [user, loadProfileData]);
 
   const handleSignOut = async () => {
     try {
@@ -163,10 +142,6 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           className="flex-row items-center relative"
         >
           <Avatar avatarUrl={avatarUrl} displayName={displayName} size="sm" />
-          {/* Indicator for pending friend requests */}
-          {hasPendingRequests && (
-            <View className="absolute top-0 right-0 w-2 h-2 rounded-full bg-pond-info" />
-          )}
         </Pressable>
 
         {/* Search bar */}

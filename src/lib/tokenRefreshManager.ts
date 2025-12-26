@@ -14,6 +14,8 @@ class TokenRefreshManager {
   private sessionExpiryCheckInterval: NodeJS.Timeout | null = null;
   private refreshCallbacks: TokenRefreshCallback[] = [];
   private isRefreshing: boolean = false;
+  private refreshPromise: Promise<boolean> | null = null;
+  private pendingRefresh: boolean = false;
   private readonly EXPIRY_WARNING_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
 
   /**
@@ -170,6 +172,167 @@ class TokenRefreshManager {
    */
   private notifyRefreshCallbacks(success: boolean, error?: Error) {
     this.refreshCallbacks.forEach((callback) => callback(success, error));
+  }
+
+  /**
+   * Mark that a refresh is needed (lazy refresh)
+   * This will be triggered on the next action via ensureFreshSession()
+   */
+  markPendingRefresh() {
+    console.log('Marking pending refresh - will refresh on next user action');
+    this.pendingRefresh = true;
+    this.refreshPromise = null; // Reset promise so we'll create a new one
+  }
+
+  /**
+   * Check if a refresh is pending
+   */
+  isRefreshPending(): boolean {
+    return this.pendingRefresh;
+  }
+
+  /**
+   * Clear the pending refresh flag (called after successful refresh or if refresh is not needed)
+   */
+  private clearPendingRefresh() {
+    this.pendingRefresh = false;
+  }
+
+  /**
+   * Ensure fresh session before a user action
+   * If a refresh is pending, perform it now and wait for completion
+   * Returns true if session is fresh (or refresh succeeded), false if refresh failed
+   */
+  async ensureFreshSession(): Promise<{ success: boolean; error?: Error }> {
+    // If no pending refresh, session is considered fresh
+    if (!this.pendingRefresh) {
+      return { success: true };
+    }
+
+    console.log('Pending refresh detected - refreshing before user action');
+
+    // If refresh is already in progress, wait for it
+    if (this.refreshPromise) {
+      console.log('Refresh already in progress - waiting for completion');
+      try {
+        const success = await this.refreshPromise;
+        return { success };
+      } catch (error) {
+        return { success: false, error: error as Error };
+      }
+    }
+
+    // Start a new refresh
+    this.refreshPromise = this.performLazyRefresh();
+
+    try {
+      const success = await this.refreshPromise;
+      this.refreshPromise = null;
+      return { success };
+    } catch (error) {
+      this.refreshPromise = null;
+      return { success: false, error: error as Error };
+    }
+  }
+
+  /**
+   * Perform the lazy refresh
+   * This is called by ensureFreshSession() when a pending refresh is detected
+   */
+  private async performLazyRefresh(): Promise<boolean> {
+    if (this.isRefreshing) {
+      console.log('Refresh already in progress');
+      return false;
+    }
+
+    console.log('Performing lazy refresh');
+    this.isRefreshing = true;
+
+    try {
+      // Check current session first
+      const { data: { session }, error: sessionError } = await withTimeout(
+        supabase.auth.getSession(),
+        2000,
+        'Session check timed out during lazy refresh'
+      );
+
+      if (sessionError) {
+        console.error('Session check failed during lazy refresh:', sessionError.message);
+        this.clearPendingRefresh();
+        return false;
+      }
+
+      if (!session) {
+        console.log('No session found - clearing pending refresh');
+        this.clearPendingRefresh();
+        return false;
+      }
+
+      // Check if session is still valid
+      const expiryInfo = this.getSessionExpiryInfo(session);
+      if (!expiryInfo) {
+        console.log('No expiry info - clearing pending refresh');
+        this.clearPendingRefresh();
+        return true; // No expiry info means session doesn't expire, consider it valid
+      }
+
+      const { timeUntilExpiry } = expiryInfo;
+      const minutesRemaining = Math.floor(timeUntilExpiry / 1000 / 60);
+
+      // If session is still valid for more than 5 minutes, no need to refresh
+      if (timeUntilExpiry > this.EXPIRY_WARNING_THRESHOLD_MS) {
+        console.log(`Session is still valid (${minutesRemaining}m remaining) - no refresh needed`);
+        this.clearPendingRefresh();
+        return true;
+      }
+
+      // Session is expiring soon or expired, refresh it
+      console.log(`Session expiring soon (${minutesRemaining}m remaining) - refreshing now`);
+
+      // Use network manager for retry logic
+      await networkManager.executeWithRetry(
+        async () => {
+          console.log('Attempting to refresh session...');
+
+          const { data, error } = await withTimeout(
+            supabase.auth.refreshSession(),
+            2000,
+            'Session refresh timed out during lazy refresh'
+          );
+
+          if (error) {
+            console.error('Session refresh failed:', error.message);
+            throw error;
+          }
+
+          if (!data.session) {
+            console.error('Session refresh returned no session');
+            throw new Error('No session returned from refresh');
+          }
+
+          console.log('Session refreshed successfully');
+          return data.session;
+        },
+        2 // 2 retries with exponential backoff
+      );
+
+      this.clearPendingRefresh();
+      this.notifyRefreshCallbacks(true);
+      return true;
+    } catch (error: any) {
+      console.error('Lazy refresh failed:', error.message);
+
+      // Check if this is a timeout error
+      if (isSessionTimeoutError(error)) {
+        console.error('Lazy refresh timed out - session may be invalid');
+      }
+
+      this.clearPendingRefresh();
+      this.notifyRefreshCallbacks(false, error);
+      return false;
+    } finally {
+      this.isRefreshing = false;
+    }
   }
 
   /**

@@ -12,7 +12,6 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './src/navigation/types';
 
 import LandingScreen from './src/screens/LandingScreen';
-import LoadingScreen from './src/components/LoadingScreen';
 import SignInScreen from './src/screens/SignInScreen';
 import ResetPasswordScreen from './src/screens/ResetPasswordScreen';
 import FeedScreen from './src/screens/FeedScreen';
@@ -32,13 +31,14 @@ import PostScreen from './src/screens/PostScreen';
 import InstallPWA from './src/components/InstallPWA';
 import { useFonts, Merriweather_400Regular, Merriweather_700Bold } from '@expo-google-fonts/merriweather';
 import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
-import { 
-  Manrope_400Regular, 
-  Manrope_500Medium, 
-  Manrope_600SemiBold, 
-  Manrope_700Bold 
+import {
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold
 } from '@expo-google-fonts/manrope';
 import { useRef } from 'react';
+import { tokenRefreshManager } from './src/lib/tokenRefreshManager';
 
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 
@@ -48,11 +48,11 @@ function AppContent() {
   const { user, loading, lastSignOutWasTimeout, clearTimeoutFlag } = useAuth();
   const [authTimeout, setAuthTimeout] = useState(false);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
-  const [isReturning, setIsReturning] = useState(false);
   const [backgroundTime, setBackgroundTime] = useState<number | null>(null);
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
 
   const navigationRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
+  const [resetPasswordMode, setResetPasswordMode] = useState(false);
 
   const [fontsLoaded] = useFonts({
     Merriweather_400Regular,
@@ -116,6 +116,33 @@ function AppContent() {
     }
   }, [user]);
 
+  // Handle password reset URL (web only)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const path = window.location.pathname;
+
+      // Check if user is on /reset-password route
+      if (path === '/reset-password') {
+        console.log('Detected password reset URL');
+        setResetPasswordMode(true);
+
+        // Clear the reset password URL from history (Supabase tokens are in hash)
+        window.history.replaceState({}, '', '/');
+      }
+    }
+  }, []);
+
+  // Navigate to ResetPassword screen when resetPasswordMode is true
+  useEffect(() => {
+    if (resetPasswordMode && navigationRef.current) {
+      // Navigate to ResetPassword screen
+      navigationRef.current.reset({
+        index: 0,
+        routes: [{ name: 'ResetPassword', params: { isResetFlow: true } }],
+      });
+    }
+  }, [resetPasswordMode]);
+
   // Handle AppState changes (background -> active)
   useEffect(() => {
     const handleAppStateChange = async (nextAppState: AppStateStatus) => {
@@ -129,18 +156,13 @@ function AppContent() {
 
         console.log(`App returned to foreground after ${Math.round(timeInBackground / 1000)}s`);
 
-        // Only show loading screen if user was away for more than 5 minutes
+        // Mark pending refresh if user was away for more than 5 minutes
+        // The refresh will happen on the next user action
         if (timeInBackground > fiveMinutes) {
-          console.log('Showing welcome back screen (user was away for > 5 minutes)');
-          setIsReturning(true);
-
-          // Minimum delay to show the "Welcome back" message
-          const minDelayPromise = new Promise(resolve => setTimeout(resolve, 1500));
-
-          await minDelayPromise;
-          setIsReturning(false);
+          console.log('User was away for > 5 minutes - marking pending refresh for next action');
+          tokenRefreshManager.markPendingRefresh();
         } else {
-          console.log('No welcome back screen (user was away for < 5 minutes)');
+          console.log('No pending refresh needed (user was away for < 5 minutes)');
         }
 
         setBackgroundTime(null);
@@ -202,7 +224,6 @@ function AppContent() {
         </Stack.Navigator >
       </NavigationContainer >
 
-      <LoadingScreen visible={isReturning} message="Welcome back..." />
       <InstallPWA />
       <StatusBar style="light" />
     </>

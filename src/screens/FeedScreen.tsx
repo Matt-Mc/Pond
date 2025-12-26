@@ -11,6 +11,7 @@ import { PostWithProfile, ReactionGroup } from '../types/database';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
 import { networkManager } from '../lib/networkManager';
+import { useLazyRefresh } from '../lib/useLazyRefresh';
 import Animated, { FadeInDown, FadeIn, FadeOut } from 'react-native-reanimated';
 import ScalePressable from '../components/ScalePressable';
 import PostCard from '../components/PostCard';
@@ -29,6 +30,7 @@ if (Platform.OS === 'android') {
 
 export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const { user, networkStatus } = useAuth();
+  const { ensureFresh } = useLazyRefresh();
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,6 +51,14 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
 
   const fetchPosts = useCallback(async (forceRefresh: boolean = false, currentOffset: number = 0, shouldAnimate: boolean = false) => {
     try {
+      // Ensure session is fresh before fetching posts
+      const { success } = await ensureFresh();
+      if (!success) {
+        console.log('Session refresh failed - skipping post fetch');
+        setLoading(false);
+        return;
+      }
+
       // Check if we're online before attempting to fetch
       if (!networkManager.isOnline()) {
         console.log('Device is offline - skipping post fetch');
@@ -181,7 +191,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
     } finally {
       setLoading(false);
     }
-  }, [posts]);
+  }, [posts, ensureFresh]);
 
   const fetchReactions = async (postIds: string[], userId: string) => {
     const reactionsMap: Record<string, ReactionGroup[]> = {};
