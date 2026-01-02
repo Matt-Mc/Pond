@@ -10,6 +10,7 @@ import { ToastProvider } from './src/lib/ToastContext';
 import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './src/navigation/types';
+import { supabase } from './src/lib/supabase';
 
 import LandingScreen from './src/screens/LandingScreen';
 import SignInScreen from './src/screens/SignInScreen';
@@ -50,6 +51,7 @@ function AppContent() {
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [backgroundTime, setBackgroundTime] = useState<number | null>(null);
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
+  const [processingOAuth, setProcessingOAuth] = useState(false);
 
   const navigationRef = useRef<NavigationContainerRef<RootStackParamList>>(null);
   const [resetPasswordMode, setResetPasswordMode] = useState(false);
@@ -98,6 +100,25 @@ function AppContent() {
       setShowLoadingScreen(false);
     }
   }, [loading]);
+
+  // Handle OAuth callback from Google SSO (web only)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash;
+
+      // Check if URL contains OAuth tokens from Google redirect
+      if (hash && hash.includes('access_token')) {
+        setProcessingOAuth(true);
+
+        // With detectSessionInUrl: true, Supabase will automatically parse the session
+        // We just need to clean up the URL after a short delay
+        setTimeout(() => {
+          window.history.replaceState({}, '', '/');
+          setProcessingOAuth(false);
+        }, 1000);
+      }
+    }
+  }, []);
 
   // Handle invite code from URL (web only)
   useEffect(() => {
@@ -180,7 +201,7 @@ function AppContent() {
     return null;
   }
 
-  if (loading && !authTimeout && showLoadingScreen) {
+  if (processingOAuth || (loading && !authTimeout && showLoadingScreen)) {
     return (
       <View className="flex-1 bg-pond-page items-center justify-center">
         <Image source={LOGO_IMAGE} style={{ width: 80, height: 80 }} resizeMode="contain" />
@@ -188,6 +209,7 @@ function AppContent() {
           pond.
         </Text>
         <ActivityIndicator size="large" color="#3A6B58" className="mt-8" />
+        <Text className="text-pond-subtext mt-4">Signing you in...</Text>
       </View>
     );
   }

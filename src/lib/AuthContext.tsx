@@ -205,13 +205,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const criticalEvents = ['SIGNED_IN', 'SIGNED_OUT', 'TOKEN_REFRESHED', 'MFA_CHALLENGE_VERIFIED'];
 
       if (processingAuthChange.current && !criticalEvents.includes(event)) {
-        console.log('Skipping non-critical auth event due to concurrent processing:', event);
         return;
       }
 
       try {
         processingAuthChange.current = true;
-        console.log('Processing auth event:', event, 'Session:', !!session);
 
         // Note: Token refresh failures are handled automatically by Supabase's autoRefreshToken
         // If refresh fails, the session will become null and user will be signed out
@@ -263,7 +261,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               shouldAuthenticate = await checkAALLevel(5000);
             } catch (aalError: any) {
               // AAL check failed - sign out and show error
-              console.error('AAL check failed during SIGNED_IN:', aalError.message);
               toast.showError(aalError.message || 'Unable to verify authentication. Please try again.');
 
               // Clear state and sign out
@@ -362,17 +359,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInWithGoogle = async () => {
+    const redirectUrl = typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/` : undefined,
+        redirectTo: redirectUrl,
         queryParams: {
           access_type: 'offline',
           prompt: 'consent',
         },
       },
     });
-    if (error) throw error;
+
+    if (error) {
+      throw error;
+    }
   };
 
   const signUp = async (email: string, password: string, displayName: string) => {
