@@ -14,6 +14,7 @@ interface AuthContextType {
   networkStatus: NetworkStatus;
   lastSignOutWasTimeout: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signUp: (email: string, password: string, displayName: string) => Promise<any>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -360,6 +361,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
   };
 
+  const signInWithGoogle = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/` : undefined,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
+        },
+      },
+    });
+    if (error) throw error;
+  };
+
   const signUp = async (email: string, password: string, displayName: string) => {
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -400,7 +415,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, sessionRefreshedAt, networkStatus, lastSignOutWasTimeout, signIn, signUp, signOut, resetPassword, updatePassword, clearTimeoutFlag }}>
+    <AuthContext.Provider value={{ user, session, loading, sessionRefreshedAt, networkStatus, lastSignOutWasTimeout, signIn, signInWithGoogle, signUp, signOut, resetPassword, updatePassword, clearTimeoutFlag }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator, Image, ScrollView } from 'react-native';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { LOGO_IMAGE, FROG_IMAGE } from '../constants/assets';
@@ -67,7 +67,7 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
   const [validatedInviteCode, setValidatedInviteCode] = useState<any>(null);
   const [inviteCodeError, setInviteCodeError] = useState('');
 
-  const { user, signIn, signUp, resetPassword } = useAuth();
+  const { user, signIn, signInWithGoogle, signUp, resetPassword } = useAuth();
 
   // Clear 2FA screen when user is authenticated
   useEffect(() => {
@@ -107,6 +107,20 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
     } else {
       setValidatedInviteCode(null);
       setInviteCodeError(result.error || 'Invalid invite code');
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      await signInWithGoogle();
+      // OAuth redirect will happen automatically
+      // The user will be redirected back to the app, and AuthContext will handle the session
+    } catch (error: any) {
+      const errorMessage = getErrorMessage(error);
+      setError(errorMessage);
+      setLoading(false);
     }
   };
 
@@ -351,49 +365,81 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
       <LoadingScreen visible={loading} message={isSignUp ? "Creating your account..." : "Signing you in..."} />
 
       <View className="flex-1 items-center justify-center p-6">
-        <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full max-w-md rounded-3xl shadow-soft-xs" style={{ position: 'relative' }}>
-          <Image
-            source={FROG_IMAGE}
-            style={{
-              width: 150,
-              height: 150,
-              position: 'absolute',
-              top: -80,
-              left: -10,
-              zIndex: 10
-            }}
-            resizeMode="contain"
-          />
-          <View className="mb-8 items-center">
-            <Text className="text-3xl font-heading font-bold text-pond-text mb-2 text-center mt-4">
-              Welcome to pond.
-            </Text>
-            <Text className="text-pond-subtext text-center text-base font-body">
-              {requires2FA ? 'Two-Factor Authentication' : isForgotPassword ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to continue'}
-            </Text>
-          </View>
-
-          {error ? (
-            <View className="mb-4 border border-red-200 bg-red-50 p-4 rounded-xl">
-              <Text className="text-red-600 text-sm text-center">{error}</Text>
-              {showForgotPasswordPrompt && (
-                <TouchableOpacity
-                  onPress={handleNavigateToResetPassword}
-                  className="mt-3 border-t border-red-100 pt-3"
-                >
-                  <Text className="text-pond-accent text-center text-sm font-semibold">
-                    Forgot your password? Reset it here →
-                  </Text>
-                </TouchableOpacity>
-              )}
+        <ScrollView
+          className="w-full max-w-md"
+          showsVerticalScrollIndicator={true}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+        >
+          <View className="border border-pond-sand/50 bg-pond-surface p-8 w-full rounded-3xl shadow-soft-xs" style={{ position: 'relative' }}>
+            {!isSignUp && (
+              <Image
+                source={FROG_IMAGE}
+                style={{
+                  width: 150,
+                  height: 150,
+                  position: 'absolute',
+                  top: -80,
+                  left: -10,
+                  zIndex: 10
+                }}
+                resizeMode="contain"
+              />
+            )}
+            <View className="mb-8 items-center">
+              <Text className="text-3xl font-heading font-bold text-pond-text mb-2 text-center mt-4">
+                Welcome to pond.
+              </Text>
+              <Text className="text-pond-subtext text-center text-base font-body">
+                {requires2FA ? 'Two-Factor Authentication' : isForgotPassword ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to continue'}
+              </Text>
             </View>
-          ) : null}
 
-          {success ? (
-            <View className="mb-4 border border-green-200 bg-green-50 p-4 rounded-xl">
-              <Text className="text-green-700 text-sm text-center">{success}</Text>
-            </View>
-          ) : null}
+            {error ? (
+              <View className="mb-4 border border-red-200 bg-red-50 p-4 rounded-xl">
+                <Text className="text-red-600 text-sm text-center">{error}</Text>
+                {showForgotPasswordPrompt && (
+                  <TouchableOpacity
+                    onPress={handleNavigateToResetPassword}
+                    className="mt-3 border-t border-red-100 pt-3"
+                  >
+                    <Text className="text-pond-accent text-center text-sm font-semibold">
+                      Forgot your password? Reset it here →
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : null}
+
+            {success ? (
+              <View className="mb-4 border border-green-200 bg-green-50 p-4 rounded-xl">
+                <Text className="text-green-700 text-sm text-center">{success}</Text>
+              </View>
+            ) : null}
+
+          {!requires2FA && !isForgotPassword && (
+            <>
+              {/* Google SSO Button - First Option */}
+              <TouchableOpacity
+                className={`py-3 mb-6 rounded-full border-2 ${loading ? 'border-pond-sand/50 bg-pond-page' : 'border-pond-sand bg-white'} shadow-soft-xs flex-row items-center justify-center`}
+                onPress={handleGoogleSignIn}
+                disabled={loading}
+              >
+                <View className="w-5 h-5 mr-2 rounded-full overflow-hidden bg-white items-center justify-center">
+                  <Text className="text-base font-bold">G</Text>
+                </View>
+                <Text className={`text-center font-semibold text-base ${loading ? 'text-pond-subtext' : 'text-pond-text'}`}>
+                  Sign {isSignUp ? 'Up' : 'In'} with Google
+                </Text>
+              </TouchableOpacity>
+
+              {/* Divider */}
+              <View className="flex-row items-center mb-6">
+                <View className="flex-1 h-px bg-pond-sand/50" />
+                <Text className="mx-4 text-pond-subtext text-sm">or continue with email</Text>
+                <View className="flex-1 h-px bg-pond-sand/50" />
+              </View>
+            </>
+          )}
 
           {requires2FA ? (
             // 2FA Verification Form
@@ -518,7 +564,7 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
                 />
               </View>
 
-              <View className="mb-2">
+              <View className="mb-4">
                 <Text className="text-pond-text font-medium mb-2">Password</Text>
                 <TextInput
                   ref={passwordRef}
@@ -547,11 +593,11 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
               )}
 
               {isSignUp && (
-                <View className="mb-6 mt-4">
+                <View className="mb-6">
                   <Text className="text-pond-text font-medium mb-2">Confirm Password</Text>
                   <TextInput
                     ref={confirmPasswordRef}
-                    className="border px-4 py-3 text-base text-pond-text rounded-xl border-pond-sand bg-pond-page"
+                    className="border border-pond-sand bg-pond-page px-4 py-3 text-base text-pond-text rounded-xl"
                     placeholder="••••••••"
                     placeholderTextColor="#9CA3AF"
                     value={confirmPassword}
@@ -620,7 +666,8 @@ export default function SignInScreen({ navigation, route }: ScreenProps<'SignIn'
               </TouchableOpacity>
             </>
           )}
-        </View>
+          </View>
+        </ScrollView>
       </View>
     </KeyboardAvoidingView>
   );
