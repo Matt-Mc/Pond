@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Platform, Image, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Footer from '../components/Footer';
@@ -6,10 +6,27 @@ import Animated, { FadeInDown, FadeInUp, useSharedValue, useAnimatedStyle, withR
 import WaveBackground from '../components/WaveBackground';
 import { LOGO_IMAGE } from '../constants/assets';
 import { ScreenProps } from '../navigation/types';
+import { useAuth } from '../lib/AuthContext';
+import { useGoogleOneTap } from '../lib/useGoogleOneTap';
+import { useToast } from '../lib/ToastContext';
 
 export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
   const translateY = useSharedValue(0);
+  const { user, loading } = useAuth();
+  const toast = useToast();
+
+  // Initialize Google One Tap for web (only when not authenticated)
+  useGoogleOneTap({
+    onError: (error) => {
+      console.error('Google One Tap error:', error);
+      // Don't show toast for common non-error cases
+      if (!error.message.includes('not displayed') && !error.message.includes('skipped')) {
+        toast.showError('Google sign-in failed. Please try again.');
+      }
+    },
+    disabled: !!user || loading, // Disable if user is authenticated or still loading
+  });
 
   React.useEffect(() => {
     translateY.value = withRepeat(
