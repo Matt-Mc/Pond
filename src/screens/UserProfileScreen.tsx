@@ -13,11 +13,13 @@ import PostingHistoryChart from '../components/PostingHistoryChart';
 import { getContributionData } from '../lib/postingHistory';
 import { ScreenProps } from '../navigation/types';
 import LoadingFrog from '../components/LoadingFrog';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 export default function UserProfileScreen({ navigation, route }: ScreenProps<'UserProfile'>) {
   const { userId } = route.params;
   const { user } = useAuth();
   const toast = useToast();
+  const { palette } = usePondTheme();
   const [profile, setProfile] = useState<any>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -354,7 +356,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
       <ScrollView
         className="flex-1"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B7355" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
       >
         <View className="w-full max-w-3xl mx-auto px-4 py-6">

@@ -19,10 +19,12 @@ import { Input, InputField } from '@/components/ui/input';
 import { Textarea, TextareaInput } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { FormControl, FormControlLabel, FormControlLabelText } from '@/components/ui/form-control';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
   const { user, signOut } = useAuth();
   const toast = useToast();
+  const { palette } = usePondTheme();
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [originalDisplayName, setOriginalDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [email, setEmail] = useState(user?.email || '');
@@ -37,6 +39,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   const [isSaving, setIsSaving] = useState(false);
   const [isExportingData, setIsExportingData] = useState(false);
   const [isAdminUser, setIsAdminUser] = useState(false);
+  const switchTrackColor = { false: palette.border, true: palette.accent };
 
   // 2FA states
   const [has2FA, setHas2FA] = useState(false);
@@ -596,7 +599,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                   <Switch
                     value={showEmail}
                     onValueChange={setShowEmail}
-                    trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
+                    trackColor={switchTrackColor}
                     thumbColor={'#fff'}
                   />
                 </View>
@@ -614,7 +617,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                   <Switch
                     value={showOwnPostsInFeed}
                     onValueChange={setShowOwnPostsInFeed}
-                    trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
+                    trackColor={switchTrackColor}
                     thumbColor={'#fff'}
                   />
                 </View>
@@ -632,7 +635,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                   <Switch
                     value={notificationsEnabled}
                     onValueChange={setNotificationsEnabled}
-                    trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
+                    trackColor={switchTrackColor}
                     thumbColor={'#fff'}
                   />
                 </View>
@@ -647,7 +650,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                       value={notifyFriendRequests}
                       onValueChange={setNotifyFriendRequests}
                       disabled={!notificationsEnabled}
-                      trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
+                      trackColor={switchTrackColor}
                       thumbColor={'#fff'}
                     />
                   </View>
@@ -661,7 +664,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                       value={notifyComments}
                       onValueChange={setNotifyComments}
                       disabled={!notificationsEnabled}
-                      trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
+                      trackColor={switchTrackColor}
                       thumbColor={'#fff'}
                     />
                   </View>
@@ -733,7 +736,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                       }
                     }}
                     disabled={isEnrolling2FA || isDisabling2FA || isLoading2FA}
-                    trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
+                    trackColor={switchTrackColor}
                     thumbColor={'#fff'}
                   />
                 </View>

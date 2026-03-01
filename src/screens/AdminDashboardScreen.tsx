@@ -5,9 +5,11 @@ import { useAuth } from '../lib/AuthContext';
 import { isAdmin, fetchDashboardMetrics, DashboardMetrics } from '../lib/admin';
 import LoadingFrog from '../components/LoadingFrog';
 import { ScreenProps } from '../navigation/types';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminDashboard'>) {
   const { user } = useAuth();
+  const { palette } = usePondTheme();
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -51,7 +53,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
   if (isAdminUser === null) {
     return (
       <View className="flex-1 bg-pond-page items-center justify-center">
-        <ActivityIndicator size="large" color="#8B7355" />
+        <ActivityIndicator size="large" color={palette.accent} />
         <Text className="text-pond-subtext mt-4 font-body">Checking permissions...</Text>
       </View>
     );
@@ -88,7 +90,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor="#8B7355"
+            tintColor={palette.accent}
           />
         }
       >

@@ -3,6 +3,7 @@ import { Image, Platform, ScrollView, Text, TouchableOpacity, View } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LOGO_IMAGE } from '../constants/assets';
 import FloatingLogoMark from './FloatingLogoMark';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 interface PublicPageShellProps {
   title: string;
@@ -16,9 +17,10 @@ export default function PublicPageShell({
   children,
 }: PublicPageShellProps) {
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const { palette } = usePondTheme();
 
   return (
-    <Container style={{ flex: 1, backgroundColor: '#FAF7F0' }}>
+    <Container style={{ flex: 1, backgroundColor: palette.page }}>
       <View
         style={{
           position: 'absolute',
@@ -26,7 +28,7 @@ export default function PublicPageShell({
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: '#FAF7F0',
+          backgroundColor: palette.page,
         }}
       >
         <View
@@ -36,7 +38,7 @@ export default function PublicPageShell({
             left: 0,
             right: 0,
             height: '60%',
-            backgroundColor: '#F5EDE0',
+            backgroundColor: palette.surfaceMuted,
             opacity: 0.55,
           }}
         />
@@ -48,7 +50,7 @@ export default function PublicPageShell({
             width: 180,
             height: 180,
             borderRadius: 90,
-            backgroundColor: '#E8DCC4',
+            backgroundColor: palette.glow,
             opacity: 0.65,
           }}
         />
@@ -60,7 +62,7 @@ export default function PublicPageShell({
             width: 130,
             height: 130,
             borderRadius: 65,
-            backgroundColor: '#E8DCC4',
+            backgroundColor: palette.glow,
             opacity: 0.45,
           }}
         />
@@ -88,9 +90,9 @@ export default function PublicPageShell({
             <TouchableOpacity
               onPress={onBack}
               style={{
-                backgroundColor: '#FFF8EE',
+                backgroundColor: palette.surface,
                 borderWidth: 1,
-                borderColor: '#E5D6C3',
+                borderColor: palette.border,
                 borderRadius: 999,
                 paddingHorizontal: 14,
                 paddingVertical: 8,
@@ -98,7 +100,7 @@ export default function PublicPageShell({
             >
               <Text
                 style={{
-                  color: '#7A6B5A',
+                  color: palette.textSoft,
                   fontSize: 14,
                   fontWeight: '600',
                 }}
@@ -117,7 +119,7 @@ export default function PublicPageShell({
                 style={{
                   fontSize: 20,
                   fontWeight: '600',
-                  color: '#6B5B4F',
+                  color: palette.textSoft,
                   marginLeft: 10,
                   letterSpacing: 1,
                 }}
@@ -133,13 +135,13 @@ export default function PublicPageShell({
 
           <View
             style={{
-              backgroundColor: 'rgba(255, 252, 246, 0.92)',
+              backgroundColor: palette.surface,
               borderWidth: 1,
-              borderColor: '#E5D6C3',
+              borderColor: palette.border,
               borderRadius: 32,
               paddingHorizontal: 24,
               paddingVertical: 28,
-              shadowColor: '#8B7355',
+              shadowColor: palette.accent,
               shadowOffset: { width: 0, height: 8 },
               shadowOpacity: 0.08,
               shadowRadius: 24,
@@ -150,7 +152,7 @@ export default function PublicPageShell({
               style={{
                 fontSize: 34,
                 fontWeight: '700',
-                color: '#5D4E37',
+                color: palette.text,
                 marginBottom: 18,
               }}
             >

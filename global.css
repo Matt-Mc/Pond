@@ -25,6 +25,32 @@
   :root {
     --font-manrope: 'Manrope_400Regular', 'Manrope_500Medium', 'Manrope_600SemiBold', 'Manrope_700Bold';
     --font-inter: 'Inter_400Regular', 'Inter_500Medium', 'Inter_600SemiBold', 'Inter_700Bold';
+    --pond-page: 255 249 241;
+    --pond-surface: 255 255 255;
+    --pond-surface-muted: 247 239 228;
+    --pond-page-soft: 255 253 248;
+    --pond-text: 91 74 54;
+    --pond-text-soft: 108 90 69;
+    --pond-subtext: 138 123 106;
+    --pond-subtext-light: 169 153 134;
+    --pond-accent: 142 115 84;
+    --pond-accent-hover: 116 94 69;
+    --pond-accent-light: 241 227 211;
+    --pond-accent-subtle: 222 197 168;
+    --pond-warm: 212 178 145;
+    --pond-warm-light: 248 237 226;
+    --pond-warm-subtle: 231 209 188;
+    --pond-sand: 233 220 203;
+    --pond-sand-light: 243 234 223;
+    --pond-sand-subtle: 238 227 214;
+    --pond-border: 231 217 200;
+    --pond-border-light: 242 232 220;
+    --pond-info: 137 169 184;
+    --pond-info-light: 238 245 248;
+    --pond-success: 138 164 135;
+    --pond-success-light: 238 245 236;
+    --pond-warning: 197 164 107;
+    --pond-warning-light: 250 242 229;
   }
 
   /* Typography refinement for calm reading */

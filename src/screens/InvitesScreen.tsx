@@ -19,12 +19,14 @@ import {
 } from '../lib/invites';
 import Avatar from '../components/Avatar';
 import { ScreenProps } from '../navigation/types';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 type TabType = 'share' | 'referrals' | 'leaderboard';
 
 export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
   const { user } = useAuth();
   const toast = useToast();
+  const { palette } = usePondTheme();
 
   const [inviteCode, setInviteCode] = useState<InviteCode | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string>('');
@@ -178,7 +180,7 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
       ) : (
         <ScrollView
           className="flex-1"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B7355" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />}
         >
           <View className="w-full max-w-3xl mx-auto px-4 py-6">
             {activeTab === 'share' && (

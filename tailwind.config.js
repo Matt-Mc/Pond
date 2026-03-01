@@ -22,40 +22,40 @@ module.exports = {
         // Pond custom color palette (preserved for backward compatibility)
         pond: {
           // Main landing-page palette
-          page: '#FAF7F0',        // Warm cream background
-          surface: '#FFFCF6',     // Soft ivory cards
-          text: '#5D4E37',        // Warm cocoa text
-          subtext: '#8B8378',     // Muted taupe secondary text
-          accent: '#8B7355',      // Warm driftwood action color
-          'accent-hover': '#725D44',
-          warm: '#C9A489',        // Soft clay highlight
-          sand: '#E5D6C3',        // Warm dividers/borders
+          page: 'rgb(var(--pond-page)/<alpha-value>)',
+          surface: 'rgb(var(--pond-surface)/<alpha-value>)',
+          text: 'rgb(var(--pond-text)/<alpha-value>)',
+          subtext: 'rgb(var(--pond-subtext)/<alpha-value>)',
+          accent: 'rgb(var(--pond-accent)/<alpha-value>)',
+          'accent-hover': 'rgb(var(--pond-accent-hover)/<alpha-value>)',
+          warm: 'rgb(var(--pond-warm)/<alpha-value>)',
+          sand: 'rgb(var(--pond-sand)/<alpha-value>)',
 
           // Supporting neutrals
-          'page-soft': '#FFFCF7',
-          'surface-muted': '#F7F0E5',
-          'text-soft': '#6B5B4F',
-          'subtext-light': '#A89B8C',
+          'page-soft': 'rgb(var(--pond-page-soft)/<alpha-value>)',
+          'surface-muted': 'rgb(var(--pond-surface-muted)/<alpha-value>)',
+          'text-soft': 'rgb(var(--pond-text-soft)/<alpha-value>)',
+          'subtext-light': 'rgb(var(--pond-subtext-light)/<alpha-value>)',
 
           // Gentle highlights
-          'accent-light': '#F2E7D8',
-          'accent-subtle': '#DDC9AF',
-          'warm-light': '#F8EEE4',
-          'warm-subtle': '#E8D5C6',
+          'accent-light': 'rgb(var(--pond-accent-light)/<alpha-value>)',
+          'accent-subtle': 'rgb(var(--pond-accent-subtle)/<alpha-value>)',
+          'warm-light': 'rgb(var(--pond-warm-light)/<alpha-value>)',
+          'warm-subtle': 'rgb(var(--pond-warm-subtle)/<alpha-value>)',
 
           // Softer borders
-          'sand-light': '#F1E7DA',
-          'sand-subtle': '#EADFD1',
-          'border': '#E5D6C3',
-          'border-light': '#F2E8DC',
+          'sand-light': 'rgb(var(--pond-sand-light)/<alpha-value>)',
+          'sand-subtle': 'rgb(var(--pond-sand-subtle)/<alpha-value>)',
+          'border': 'rgb(var(--pond-border)/<alpha-value>)',
+          'border-light': 'rgb(var(--pond-border-light)/<alpha-value>)',
 
           // Utility colors
-          'info': '#8EA8B6',
-          'info-light': '#EEF4F7',
-          'success': '#8DA37A',
-          'success-light': '#EEF4E8',
-          'warning': '#C4A26B',
-          'warning-light': '#F8F1E6',
+          'info': 'rgb(var(--pond-info)/<alpha-value>)',
+          'info-light': 'rgb(var(--pond-info-light)/<alpha-value>)',
+          'success': 'rgb(var(--pond-success)/<alpha-value>)',
+          'success-light': 'rgb(var(--pond-success-light)/<alpha-value>)',
+          'warning': 'rgb(var(--pond-warning)/<alpha-value>)',
+          'warning-light': 'rgb(var(--pond-warning-light)/<alpha-value>)',
         },
         // Gluestack UI color system
         primary: {

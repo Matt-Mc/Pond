@@ -1,4 +1,5 @@
 import { View, Text } from 'react-native';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 interface ReactionTooltipProps {
   userNames: string[];
@@ -6,6 +7,8 @@ interface ReactionTooltipProps {
 }
 
 export default function ReactionTooltip({ userNames, totalCount }: ReactionTooltipProps) {
+  const { palette } = usePondTheme();
+
   if (!userNames || userNames.length === 0) {
     return null;
   }
@@ -21,7 +24,7 @@ export default function ReactionTooltip({ userNames, totalCount }: ReactionToolt
         backgroundColor: 'rgba(44, 62, 80, 0.95)',
         borderWidth: 1,
         borderColor: 'rgba(44, 62, 80, 0.8)',
-        shadowColor: '#5D4E37',
+        shadowColor: palette.text,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.15,
         shadowRadius: 8,

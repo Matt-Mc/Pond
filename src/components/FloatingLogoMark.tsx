@@ -9,12 +9,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { LOGO_IMAGE } from '../constants/assets';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 interface FloatingLogoMarkProps {
   size?: number;
 }
 
 export default function FloatingLogoMark({ size = 280 }: FloatingLogoMarkProps) {
+  const { palette } = usePondTheme();
   const scale = useSharedValue(1);
   const bobY = useSharedValue(0);
   const driftX = useSharedValue(0);
@@ -118,7 +120,7 @@ export default function FloatingLogoMark({ size = 280 }: FloatingLogoMarkProps) 
             width: rippleWidth,
             height: rippleHeight,
             borderRadius: 999,
-            backgroundColor: '#DCCAB2',
+            backgroundColor: palette.glow,
           },
         ]}
       />

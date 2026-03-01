@@ -6,6 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useToast } from '../lib/ToastContext';
 import { Button, ButtonText } from '../../components/ui/button';
 import { Pressable } from '../../components/ui/pressable';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 interface PostingHistoryChartProps {
   data: ContributionDay[];
@@ -20,6 +21,7 @@ interface CalendarDay {
 
 export default function PostingHistoryChart({ data }: PostingHistoryChartProps) {
   const toast = useToast();
+  const { palette } = usePondTheme();
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [showMonthlyStats, setShowMonthlyStats] = useState(false);
 
@@ -140,8 +142,8 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
 
   // Color mapping
   const getColorForLevel = (level: number): string => {
-    if (level === 0) return '#E5D6C3';
-    return '#8B7355';
+    if (level === 0) return palette.border;
+    return palette.accent;
   };
 
   const getCellColor = (day: CalendarDay): string => {
@@ -316,7 +318,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
         >
           <Text
             className="text-2xl font-bold"
-            style={{ color: isCurrentMonth(currentMonth) ? '#B9AB97' : '#8B7355' }}
+            style={{ color: isCurrentMonth(currentMonth) ? palette.subtextLight : palette.accent }}
           >
             →
           </Text>
@@ -359,7 +361,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
                       borderRadius: 4,
                       backgroundColor: cellColor,
                       borderWidth: today ? 2 : 0,
-                      borderColor: today ? '#8B7355' : 'transparent',
+                      borderColor: today ? palette.accent : 'transparent',
                       justifyContent: 'center',
                       alignItems: 'center',
                       opacity: opacity,
@@ -368,7 +370,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
                     <Text
                       className="text-xs"
                       style={{
-                        color: day.level > 0 ? '#ffffff' : '#B9AB97',
+                        color: day.level > 0 ? '#FFFFFF' : palette.subtextLight,
                         fontWeight: today ? 'bold' : 'normal',
                         display: day.inCurrentMonth ? 'flex' : 'none'
                       }}

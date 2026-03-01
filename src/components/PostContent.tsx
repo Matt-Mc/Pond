@@ -1,5 +1,6 @@
 import React from 'react';
 import { Text, View, Platform, Linking } from 'react-native';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 // Conditionally import Markdown only for native platforms
 let Markdown: any = null;
@@ -10,16 +11,6 @@ if (Platform.OS !== 'web') {
 interface PostContentProps {
   content: string;
 }
-
-const palette = {
-  text: '#5D4E37',
-  textStrong: '#493C29',
-  subtext: '#8B8378',
-  accent: '#8B7355',
-  page: '#FAF7F0',
-  sand: '#E5D6C3',
-  sandDeep: '#F1E7DA',
-};
 
 /**
  * Sanitize URL to prevent XSS attacks
@@ -50,6 +41,17 @@ function sanitizeUrl(url: string): string | null {
 }
 
 export default function PostContent({ content }: PostContentProps) {
+  const { palette: themePalette } = usePondTheme();
+  const palette = {
+    text: themePalette.text,
+    textStrong: themePalette.text,
+    subtext: themePalette.subtext,
+    accent: themePalette.accent,
+    page: themePalette.pageSoft,
+    sand: themePalette.sand,
+    sandDeep: themePalette.sandLight,
+  };
+
   // Custom styles for markdown rendering to match the app theme
   const markdownStyles = {
     body: {

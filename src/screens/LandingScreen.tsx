@@ -19,10 +19,23 @@ import { LOGO_IMAGE } from '../constants/assets';
 import { ScreenProps } from '../navigation/types';
 import Footer from '../components/Footer';
 import FloatingLogoMark from '../components/FloatingLogoMark';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-function GlowOrb({ size, left, top, delay }: { size: number; left: number; top: number; delay: number }) {
+function GlowOrb({
+  size,
+  left,
+  top,
+  delay,
+  color,
+}: {
+  size: number;
+  left: number;
+  top: number;
+  delay: number;
+  color: string;
+}) {
   const opacity = useSharedValue(0);
   const scale = useSharedValue(0.8);
 
@@ -46,7 +59,7 @@ function GlowOrb({ size, left, top, delay }: { size: number; left: number; top: 
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: '#E8DCC4',
+          backgroundColor: color,
         },
         animatedStyle,
       ]}
@@ -58,7 +71,9 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
   const Container = SafeAreaView;
   const { signInWithProvider, loading: authLoading } = useAuth();
   const toast = useToast();
+  const { palette, nightBlend } = usePondTheme();
   const [isSigningIn, setIsSigningIn] = React.useState(false);
+  const accentForeground = nightBlend >= 0.45 ? '#F5FBF8' : palette.page;
 
   const handleSignIn = async (provider: Provider) => {
     if (isSigningIn) return;
@@ -74,7 +89,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
   };
 
   return (
-    <Container style={{ flex: 1, backgroundColor: '#FAF7F0' }}>
+    <Container style={{ flex: 1, backgroundColor: palette.page }}>
       <View
         style={{
           position: 'absolute',
@@ -82,7 +97,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: '#FAF7F0',
+          backgroundColor: palette.page,
         }}
       >
         <View
@@ -92,15 +107,15 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
             left: 0,
             right: 0,
             height: '60%',
-            backgroundColor: '#F5EDE0',
+            backgroundColor: palette.surfaceMuted,
             opacity: 0.5,
           }}
         />
       </View>
 
-      <GlowOrb size={200} left={-50} top={100} delay={0} />
-      <GlowOrb size={150} left={SCREEN_WIDTH - 100} top={200} delay={300} />
-      <GlowOrb size={100} left={50} top={500} delay={600} />
+      <GlowOrb size={200} left={-50} top={100} delay={0} color={palette.glow} />
+      <GlowOrb size={150} left={SCREEN_WIDTH - 100} top={200} delay={300} color={palette.glow} />
+      <GlowOrb size={100} left={50} top={500} delay={600} color={palette.glow} />
 
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 50, paddingTop: 60, paddingHorizontal: 32 }}>
         <Animated.View entering={FadeIn.delay(200).duration(800)} style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -109,7 +124,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
             style={{
               fontSize: 20,
               fontWeight: '500',
-              color: '#6B5B4F',
+              color: palette.textSoft,
               marginLeft: 10,
               letterSpacing: 1,
             }}
@@ -142,7 +157,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
               style={{
                 fontSize: 36,
                 fontWeight: '300',
-                color: '#5D4E37',
+                color: palette.text,
                 textAlign: 'center',
                 letterSpacing: 1,
                 marginBottom: 4,
@@ -154,7 +169,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
               style={{
                 fontSize: 36,
                 fontWeight: '500',
-                color: '#7A6B5A',
+                color: palette.textSoft,
                 textAlign: 'center',
                 letterSpacing: 1,
               }}
@@ -167,7 +182,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
             <Text
               style={{
                 fontSize: 16,
-                color: '#8B8378',
+                color: palette.subtext,
                 textAlign: 'center',
                 lineHeight: 26,
               }}
@@ -183,23 +198,23 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
               onPress={() => handleSignIn(Platform.OS === 'ios' ? 'apple' : 'google')}
               disabled={isSigningIn || authLoading}
               style={{
-                backgroundColor: '#8B7355',
+                backgroundColor: palette.accent,
                 paddingHorizontal: 48,
                 paddingVertical: 16,
                 borderRadius: 28,
                 minWidth: 280,
-                shadowColor: '#8B7355',
+                shadowColor: palette.accent,
                 shadowOffset: { width: 0, height: 4 },
                 shadowOpacity: 0.25,
                 shadowRadius: 12,
               }}
             >
               {isSigningIn ? (
-                <ActivityIndicator color="#FAF7F0" />
+                <ActivityIndicator color={accentForeground} />
               ) : (
                 <Text
                   style={{
-                    color: '#FAF7F0',
+                    color: accentForeground,
                     fontSize: 16,
                     fontWeight: '600',
                     textAlign: 'center',
@@ -233,9 +248,9 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 8,
-                  backgroundColor: '#FFF8EE',
+                  backgroundColor: palette.surface,
                   borderWidth: 1,
-                  borderColor: '#E5D6C3',
+                  borderColor: palette.border,
                   borderRadius: 999,
                   paddingHorizontal: 14,
                   paddingVertical: 8,
@@ -244,8 +259,8 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
                 <Text style={{ fontSize: 16 }}>{feature.icon}</Text>
                 <Text
                   style={{
-                  fontSize: 13,
-                    color: '#7A6B5A',
+                    fontSize: 13,
+                    color: palette.textSoft,
                     letterSpacing: 0.3,
                     fontWeight: '500',
                   }}
