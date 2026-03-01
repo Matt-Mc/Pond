@@ -11,6 +11,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import PostCard from '../components/PostCard';
 import { ScreenProps } from '../navigation/types';
 import { Button, ButtonText } from '../../components/ui/button';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 const POSTS_PER_PAGE = 10;
 
@@ -22,6 +23,7 @@ if (Platform.OS === 'android') {
 
 export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const { user } = useAuth();
+  const { palette } = usePondTheme();
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -307,7 +309,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
         className="flex-1"
         contentContainerStyle={{ alignItems: 'center' }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B7355" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
         }
       >
         <View className="w-full max-w-3xl px-4 py-6">
@@ -326,7 +328,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
                   exiting={FadeOut.duration(200)}
                   className="flex-row items-center gap-2 px-4 py-2"
                 >
-                  <ActivityIndicator size="small" color="#8B7355" />
+                  <ActivityIndicator size="small" color={palette.accent} />
                   <Text className="text-pond-subtext text-sm font-medium">Checking...</Text>
                 </Animated.View>
               ) : noNewPosts ? (
@@ -385,7 +387,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
               {hasMore && (
                 <View className="py-6 items-center">
                   {loadingMore ? (
-                    <ActivityIndicator size="large" color="#8B7355" />
+                    <ActivityIndicator size="large" color={palette.accent} />
                   ) : (
                     <Button
                       onPress={handleLoadMore}

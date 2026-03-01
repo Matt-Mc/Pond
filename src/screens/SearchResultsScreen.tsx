@@ -4,6 +4,7 @@ import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { ScreenProps } from '../navigation/types';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 interface SearchResult {
   id: string;
@@ -14,6 +15,7 @@ interface SearchResult {
 
 export default function SearchResultsScreen({ navigation, route }: ScreenProps<'SearchResults'>) {
   const { query: searchQuery } = route.params;
+  const { palette } = usePondTheme();
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -127,7 +129,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
                         <Text
                           className="font-heading font-semibold text-base"
                           style={{
-                            color: pressed || hovered ? '#8B7355' : '#5D4E37',
+                            color: pressed || hovered ? palette.accent : palette.text,
                             textDecorationLine: pressed || hovered ? 'underline' : 'none',
                           }}
                         >

@@ -2,8 +2,11 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { ScreenProps } from '../navigation/types';
 import PublicPageShell from '../components/PublicPageShell';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse'>) {
+  const { palette } = usePondTheme();
+
   return (
     <PublicPageShell
       title="Terms of Use"
@@ -13,16 +16,16 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
         <View
           style={{
             alignSelf: 'flex-start',
-            backgroundColor: '#FFF8EE',
+            backgroundColor: palette.surface,
             borderWidth: 1,
-            borderColor: '#E5D6C3',
+            borderColor: palette.border,
             borderRadius: 999,
             paddingHorizontal: 12,
             paddingVertical: 6,
             marginBottom: 8,
           }}
         >
-          <Text style={{ color: '#7A6B5A', fontSize: 12, fontWeight: '600' }}>
+          <Text style={{ color: palette.textSoft, fontSize: 12, fontWeight: '600' }}>
             Last Updated: October 31, 2025
           </Text>
         </View>

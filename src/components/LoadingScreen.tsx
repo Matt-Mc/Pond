@@ -10,6 +10,7 @@ import {
   ModalBody 
 } from '../../components/ui/modal';
 import FloatingLogoMark from './FloatingLogoMark';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 interface LoadingScreenProps {
     visible: boolean;
@@ -28,6 +29,7 @@ const QUOTES = [
 
 export default function LoadingScreen({ visible, message = "Loading..." }: LoadingScreenProps) {
     const [quote, setQuote] = useState(QUOTES[0]);
+    const { palette } = usePondTheme();
 
     useEffect(() => {
         if (visible) {
@@ -46,7 +48,7 @@ export default function LoadingScreen({ visible, message = "Loading..." }: Loadi
             <ModalBackdrop />
             <ModalContent
                 className="border-0 p-0"
-                style={{ backgroundColor: 'rgba(250, 247, 240, 0.97)' }}
+                style={{ backgroundColor: palette.page }}
             >
                 <ModalBody className="items-center justify-center">
                     <Animated.View entering={FadeIn.duration(300)}>
@@ -56,7 +58,7 @@ export default function LoadingScreen({ visible, message = "Loading..." }: Loadi
                     <View className="mt-8 items-center">
                         <Text
                             style={{
-                                color: '#8B7355',
+                                color: palette.accent,
                                 fontSize: 30,
                                 fontStyle: 'italic',
                                 fontWeight: '600',
@@ -68,7 +70,7 @@ export default function LoadingScreen({ visible, message = "Loading..." }: Loadi
                         </Text>
                         <Text
                             style={{
-                                color: '#8B8378',
+                                color: palette.subtext,
                                 fontSize: 16,
                                 fontWeight: '500',
                             }}

@@ -7,10 +7,12 @@ import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/ToastContext';
 import LoadingFrog from '../components/LoadingFrog';
 import { ScreenProps } from '../navigation/types';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
   const { user } = useAuth();
   const toast = useToast();
+  const { palette } = usePondTheme();
   const [friends, setFriends] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -113,14 +115,14 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
           keyExtractor={item => item.id}
           contentContainerStyle={{ padding: 16 }}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B7355" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
           }
         />
       ) : (
         <ScrollView
           contentContainerStyle={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B7355" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
           }
         >
           <Text className="text-4xl mb-4">🐸</Text>

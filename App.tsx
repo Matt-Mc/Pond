@@ -33,11 +33,13 @@ import {
 } from '@expo-google-fonts/manrope';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import FloatingLogoMark from './src/components/FloatingLogoMark';
+import { PondThemeProvider, usePondTheme } from './src/lib/theme/PondThemeContext';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AppContent() {
   const { user, loading } = useAuth();
+  const { palette, isDarkStatusBar } = usePondTheme();
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
   const [processingOAuth, setProcessingOAuth] = useState(false);
 
@@ -102,7 +104,7 @@ function AppContent() {
       <View
         style={{
           flex: 1,
-          backgroundColor: '#FAF7F0',
+          backgroundColor: palette.page,
           alignItems: 'center',
           justifyContent: 'center',
           paddingHorizontal: 32,
@@ -115,7 +117,7 @@ function AppContent() {
             right: 0,
             bottom: 0,
             height: '55%',
-            backgroundColor: '#F5EDE0',
+            backgroundColor: palette.surfaceMuted,
             opacity: 0.55,
           }}
         />
@@ -124,14 +126,14 @@ function AppContent() {
           style={{
             fontSize: 36,
             fontWeight: '700',
-            color: '#6B5B4F',
+            color: palette.textSoft,
             marginTop: 12,
           }}
         >
           pond.
         </Text>
-        <ActivityIndicator size="large" color="#8B7355" className="mt-8" />
-        <Text style={{ color: '#8B8378', marginTop: 16, fontSize: 16 }}>
+        <ActivityIndicator size="large" color={palette.accent} className="mt-8" />
+        <Text style={{ color: palette.subtext, marginTop: 16, fontSize: 16 }}>
           Signing you in...
         </Text>
       </View>
@@ -169,7 +171,7 @@ function AppContent() {
       </NavigationContainer>
 
       <InstallPWA />
-      <StatusBar style="light" />
+      <StatusBar style={isDarkStatusBar ? 'dark' : 'light'} />
     </>
   );
 }
@@ -177,11 +179,13 @@ function AppContent() {
 export default function App() {
   return (
     <GluestackUIProvider mode="light">
-      <ToastProvider>
-        <AuthProvider>
-          <AppContent />
-        </AuthProvider>
-      </ToastProvider>
+      <PondThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <AppContent />
+          </AuthProvider>
+        </ToastProvider>
+      </PondThemeProvider>
     </GluestackUIProvider>
   );
 }

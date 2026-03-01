@@ -7,6 +7,7 @@ import { Notification } from '../types/database';
 import { useToast } from '../lib/ToastContext';
 import LoadingFrog from '../components/LoadingFrog';
 import { ScreenProps } from '../navigation/types';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 type NotificationSection = {
     key: 'unread' | 'read';
@@ -105,6 +106,7 @@ function getPreviewText(notification: Notification) {
 export default function NotificationsScreen({ navigation }: ScreenProps<'Notifications'>) {
     const { user } = useAuth();
     const toast = useToast();
+    const { palette } = usePondTheme();
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -254,7 +256,7 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
                     className="flex-1"
                     contentContainerStyle={{ alignItems: 'center', paddingBottom: 24, flexGrow: 1 }}
                     refreshControl={
-                        <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#8B7355" />
+                        <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={palette.accent} />
                     }
                 >
                     {notifications.length === 0 ? (

@@ -9,6 +9,7 @@ import { useToast } from '../lib/ToastContext';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Textarea, TextareaInput } from '@/components/ui/textarea';
 import { Pressable } from '@/components/ui/pressable';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 interface CreatePostBoxProps {
   onPostCreated: (postId?: string) => void;
@@ -16,6 +17,7 @@ interface CreatePostBoxProps {
 
 export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   const toast = useToast();
+  const { palette } = usePondTheme();
   const [content, setContent] = useState('');
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -499,7 +501,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
           <View className="flex-row gap-2 items-center">
             {isPosting && imageUris.length > 0 && (
               <View className="flex-row items-center gap-2 py-2 mr-2">
-                <ActivityIndicator size="small" color="#8B7355" />
+                <ActivityIndicator size="small" color={palette.accent} />
                 <Text className="text-sm text-pond-subtext font-medium">
                   Uploading images...
                 </Text>

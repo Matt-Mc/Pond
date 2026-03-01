@@ -21,10 +21,12 @@ import PostingHistoryChart from '../components/PostingHistoryChart';
 import { getContributionData } from '../lib/postingHistory';
 import { ContributionDay } from '../types/database';
 import { ScreenProps } from '../navigation/types';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   const { user } = useAuth();
   const toast = useToast();
+  const { palette } = usePondTheme();
   const { width } = useWindowDimensions();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -478,7 +480,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                     <Text
                       className="text-xs uppercase tracking-wider"
                       style={{
-                        color: pressed || hovered ? '#8B7355' : '#8B8378',
+                        color: pressed || hovered ? palette.accent : palette.subtext,
                         textDecorationLine: pressed || hovered ? 'underline' : 'none',
                       }}
                     >
@@ -567,7 +569,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                             multiline
                             textAlignVertical="top"
                             placeholder="Post content..."
-                            placeholderTextColor="#B9AB97"
+                            placeholderTextColor={palette.subtextLight}
                           />
 
                           {/* Image editing UI would go here - simplified for brevity */}
@@ -581,7 +583,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                             <TouchableOpacity
                               onPress={() => handleSaveEdit(post.id)}
                               className="flex-1 bg-pond-accent px-3 py-2 rounded-full"
-                              style={{ backgroundColor: '#8B7355' }}
+                              style={{ backgroundColor: palette.accent }}
                             >
                               <Text className="text-white text-sm font-semibold text-center">Save Changes</Text>
                             </TouchableOpacity>
