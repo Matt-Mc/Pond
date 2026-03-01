@@ -1,22 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, RefreshControl, Platform, TouchableOpacity, Pressable, LayoutAnimation, UIManager, Image, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Platform, LayoutAnimation, UIManager, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
-
-import { supabase, ensureConnection } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import { PostWithProfile, ReactionGroup } from '../types/database';
 import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
-import { networkManager } from '../lib/networkManager';
-import { useLazyRefresh } from '../lib/useLazyRefresh';
-import Animated, { FadeInDown, FadeIn, FadeOut } from 'react-native-reanimated';
-import ScalePressable from '../components/ScalePressable';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import PostCard from '../components/PostCard';
-
-import { LOGO_IMAGE } from '../constants/assets';
 import { ScreenProps } from '../navigation/types';
 import { Button, ButtonText } from '../../components/ui/button';
 
@@ -29,8 +21,7 @@ if (Platform.OS === 'android') {
 }
 
 export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
-  const { user, networkStatus } = useAuth();
-  const { ensureFresh } = useLazyRefresh();
+  const { user } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,7 +29,6 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
-  const [newlyCreatedPostId, setNewlyCreatedPostId] = useState<string | null>(null);
   const [showRefreshButton, setShowRefreshButton] = useState(false);
   const [refreshingFeed, setRefreshingFeed] = useState(false);
   const [noNewPosts, setNoNewPosts] = useState(false);
@@ -50,29 +40,9 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const onNavigateToNotifications = () => navigation.navigate('Notifications');
 
   const fetchPosts = useCallback(async (forceRefresh: boolean = false, currentOffset: number = 0, shouldAnimate: boolean = false) => {
+    if (!user) return;
+
     try {
-      // Ensure session is fresh before fetching posts
-      const { success } = await ensureFresh();
-      if (!success) {
-        console.log('Session refresh failed - skipping post fetch');
-        setLoading(false);
-        return;
-      }
-
-      // Check if we're online before attempting to fetch
-      if (!networkManager.isOnline()) {
-        console.log('Device is offline - skipping post fetch');
-        setLoading(false);
-        return;
-      }
-
-      // Get current user
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-
-      if (userError || !user) {
-        throw new Error('Not authenticated');
-      }
-
       // Get user's profile settings
       const { data: settingsData, error: settingsError } = await supabase
         .from('profile_settings')
@@ -182,16 +152,14 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
       // Update state with merged posts
       setPosts(finalPosts);
 
-      // Fetch reactions for all posts (using the authenticated user from this function)
+      // Fetch reactions for all posts
       await fetchReactions(finalPosts.map(p => p.id), user.id);
     } catch (error: any) {
       console.error('Error fetching posts:', error);
-      // If not authenticated, AuthContext will handle sign out automatically
-      // Don't show error for auth issues - user will see login screen
     } finally {
       setLoading(false);
     }
-  }, [posts, ensureFresh]);
+  }, [posts, user]);
 
   const fetchReactions = async (postIds: string[], userId: string) => {
     const reactionsMap: Record<string, ReactionGroup[]> = {};
@@ -209,10 +177,8 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const handleAddReaction = async (postId: string, emoji: string) => {
     if (!user) return;
 
-    // Get user display name
     const userName = user.user_metadata?.display_name || 'You';
 
-    // Optimistically update UI immediately
     setPostReactions(prev => ({
       ...prev,
       [postId]: optimisticallyAddReaction(
@@ -223,10 +189,8 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
       ),
     }));
 
-    // Perform database update in background
     const success = await addReaction(postId, user.id, emoji);
 
-    // If failed, revert by fetching actual state
     if (!success) {
       const reactions = await getPostReactions(postId, user.id);
       setPostReactions(prev => ({
@@ -239,7 +203,6 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const handleRemoveReaction = async (postId: string, emoji: string) => {
     if (!user) return;
 
-    // Optimistically update UI immediately
     setPostReactions(prev => ({
       ...prev,
       [postId]: optimisticallyRemoveReaction(
@@ -249,10 +212,8 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
       ),
     }));
 
-    // Perform database update in background
     const success = await removeReaction(postId, user.id, emoji);
 
-    // If failed, revert by fetching actual state
     if (!success) {
       const reactions = await getPostReactions(postId, user.id);
       setPostReactions(prev => ({
@@ -264,55 +225,23 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
 
   useEffect(() => {
     fetchPosts(false, 0);
-  }, []); // Initial load only
+  }, []);
 
   // Show refresh button after 1 minute
   useEffect(() => {
     const timer = setTimeout(() => {
       setShowRefreshButton(true);
-    }, 1 * 60 * 1000); // 1 minute
+    }, 1 * 60 * 1000);
 
     return () => clearTimeout(timer);
-  }, [posts]); // Reset timer when posts change
-
-  // Add page visibility detection to refresh data when tab becomes visible
-  useEffect(() => {
-    if (Platform.OS === 'web') {
-      const handleVisibilityChange = async () => {
-        if (document.visibilityState === 'visible') {
-          console.log('Tab visible - ensuring connection before refreshing');
-
-          // Ensure Supabase client is connected and session is valid
-          const connected = await ensureConnection();
-
-          if (connected) {
-            console.log('Connection verified - fetching posts');
-            // Now safe to fetch data with refreshed token
-            setOffset(0);
-            setHasMore(true);
-            fetchPosts(true, 0);
-          } else {
-            console.log('Connection check failed - skipping data fetch');
-          }
-        }
-      };
-
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-      return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }
-  }, [fetchPosts]);
-
-  // Posts are already filtered by time range at the database level
-  const getFilteredPosts = () => {
-    return posts;
-  };
+  }, [posts]);
 
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     setOffset(0);
     setHasMore(true);
     setShowRefreshButton(false);
-    await fetchPosts(true, 0); // Force refresh from database
+    await fetchPosts(true, 0);
     setRefreshing(false);
   }, [fetchPosts]);
 
@@ -328,32 +257,28 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
 
     setRefreshingFeed(false);
 
-    // Check if we got new posts
     const newPostCount = posts.length;
     const newTopPostId = posts[0]?.id;
 
     if (newPostCount === currentPostCount && newTopPostId === currentTopPostId) {
-      // No new posts found
       setNoNewPosts(true);
       setTimeout(() => {
         setNoNewPosts(false);
         setShowRefreshButton(false);
-      }, 3000); // Hide message after 3 seconds
+      }, 3000);
     } else {
-      // New posts found, hide the button
       setShowRefreshButton(false);
     }
   };
 
   const handlePostCreated = (postId?: string) => {
-    // Refresh the feed after a new post is created
     if (postId) {
-      setNewlyCreatedPostId(postId);
+      // Could track this if needed
     }
     setOffset(0);
     setHasMore(true);
     setShowRefreshButton(false);
-    fetchPosts(true, 0, true); // Force refresh to show new post, with animation
+    fetchPosts(true, 0, true);
   };
 
   const handleLoadMore = async () => {
@@ -366,37 +291,10 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
     setLoadingMore(false);
   };
 
-  const formatTimestamp = (dateString: string): string => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 1) {
-      return 'Just now';
-    } else if (diffMins < 60) {
-      return `${diffMins}m ago`;
-    } else if (diffHours < 24) {
-      return `${diffHours}h ago`;
-    } else if (diffDays < 7) {
-      return `${diffDays}d ago`;
-    } else {
-      return date.toLocaleDateString();
-    }
-  };
-
-  const getDisplayName = (post: PostWithProfile): string => {
-    return post.profiles?.display_name || 'Anonymous';
-  };
-
   const Container = Platform.OS === 'web' ? View : SafeAreaView;
 
   return (
     <Container className="flex-1 bg-pond-page">
-
-
       <FeedHeader
         onNavigateToProfile={onNavigateToProfile}
         onNavigateToSettings={onNavigateToSettings}
@@ -409,7 +307,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
         className="flex-1"
         contentContainerStyle={{ alignItems: 'center' }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B7355" />
         }
       >
         <View className="w-full max-w-3xl px-4 py-6">
@@ -428,7 +326,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
                   exiting={FadeOut.duration(200)}
                   className="flex-row items-center gap-2 px-4 py-2"
                 >
-                  <ActivityIndicator size="small" color="#3A6B58" />
+                  <ActivityIndicator size="small" color="#8B7355" />
                   <Text className="text-pond-subtext text-sm font-medium">Checking...</Text>
                 </Animated.View>
               ) : noNewPosts ? (
@@ -452,7 +350,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
                     style={{ paddingHorizontal: 24, minWidth: 'auto' }}
                   >
                     <ButtonText className="text-sm font-medium">
-                      🔄 Check for New Posts
+                      Check for New Posts
                     </ButtonText>
                   </Button>
                 </Animated.View>
@@ -462,17 +360,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
             <View className="border-b border-pond-sand-subtle my-10" />
           )}
 
-          {/* Show offline message if not connected */}
-          {!networkStatus.isConnected || networkStatus.isInternetReachable === false ? (
-            <View className="py-10 px-6 bg-pond-surface rounded-3xl border border-pond-border-light shadow-soft">
-              <Text className="text-pond-text text-center text-lg mb-2 font-heading font-semibold">
-                You're offline
-              </Text>
-              <Text className="text-pond-subtext text-center text-base leading-relaxed">
-                Connect to the internet to see your feed
-              </Text>
-            </View>
-          ) : loading ? (
+          {loading ? (
             <View className="py-8">
               <Text className="text-pond-subtext text-center text-base">
                 Loading posts...
@@ -480,10 +368,8 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
             </View>
           ) : posts.length > 0 ? (
             <>
-              {getFilteredPosts().map((post, index) => (
-                <View
-                  key={post.id}
-                >
+              {posts.map((post) => (
+                <View key={post.id}>
                   <PostCard
                     post={post}
                     currentUserId={user?.id}
@@ -499,7 +385,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
               {hasMore && (
                 <View className="py-6 items-center">
                   {loadingMore ? (
-                    <ActivityIndicator size="large" color="#3A6B58" />
+                    <ActivityIndicator size="large" color="#8B7355" />
                   ) : (
                     <Button
                       onPress={handleLoadMore}

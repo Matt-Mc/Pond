@@ -354,7 +354,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
       <ScrollView
         className="flex-1"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B7355" />
         }
       >
         <View className="w-full max-w-3xl mx-auto px-4 py-6">

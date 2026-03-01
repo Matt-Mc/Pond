@@ -52,7 +52,7 @@ CREATE TABLE public.posts (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL,
   content text NOT NULL,
-  image_url ARRAY CHECK (image_url IS NULL OR array_length(image_url, 1) <= 5),
+  image_url text[] CHECK (image_url IS NULL OR cardinality(image_url) <= 5),
   created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
   updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
   CONSTRAINT posts_pkey PRIMARY KEY (id),
@@ -66,6 +66,9 @@ CREATE TABLE public.profile_settings (
   created_at timestamp with time zone DEFAULT now(),
   updated_at timestamp with time zone DEFAULT now(),
   hide_discord_button boolean DEFAULT false,
+  notifications_enabled boolean DEFAULT true,
+  notify_friend_requests boolean DEFAULT true,
+  notify_comments boolean DEFAULT true,
   CONSTRAINT profile_settings_pkey PRIMARY KEY (id),
   CONSTRAINT profile_settings_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
@@ -213,6 +216,7 @@ ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE friendships ENABLE ROW LEVEL SECURITY;
 ALTER TABLE post_reactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profile_settings ENABLE ROW LEVEL SECURITY;
 
 -- Profiles Policies
 CREATE POLICY "Public profiles are viewable by everyone"
@@ -314,12 +318,29 @@ CREATE POLICY "Only admins can delete admin users"
         SELECT 1 FROM admin_users WHERE user_id = auth.uid()
     ));
 
+-- Profile Settings Policies
+CREATE POLICY "Users can view their own profile settings"
+    ON profile_settings FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can insert their own profile settings"
+    ON profile_settings FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update their own profile settings"
+    ON profile_settings FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
 -- ============================================================================
 -- STORAGE BUCKETS (Supabase specific)
 -- ============================================================================
 
 -- Note: Storage buckets are typically created via Supabase dashboard or API
--- This is documentation of the expected bucket structure:
+-- Below are the SECURITY POLICIES that should be applied to the buckets.
 
 -- Bucket: post-images
 --   - Public: false
@@ -333,11 +354,69 @@ CREATE POLICY "Only admins can delete admin users"
 --   - Allowed MIME types: image/jpeg, image/png, image/webp
 --   - Path structure: {userId}/{filename}
 
--- Storage policies would need to be configured to:
--- 1. Allow users to upload to their own userId folder
--- 2. Allow authenticated users to read all files
--- 3. Allow users to delete only their own files
+-- ============================================================================
+-- STORAGE BUCKET SECURITY POLICIES
+-- ============================================================================
 
+-- -----------------------------------------------------------------------------
+-- Storage Policies for 'post-images' bucket
+-- -----------------------------------------------------------------------------
+
+-- Policy: Authenticated users can view all post images
+CREATE POLICY "Authenticated users can view post images"
+    ON storage.objects FOR SELECT
+    TO authenticated
+    USING (bucket_id = 'post-images');
+
+-- Policy: Users can upload to their own folder in post-images
+CREATE POLICY "Users can upload to their own post images folder"
+    ON storage.objects FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        bucket_id = 'post-images'
+        AND (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+-- Policy: Users can delete only their own post images
+CREATE POLICY "Users can delete their own post images"
+    ON storage.objects FOR DELETE
+    TO authenticated
+    USING (
+        bucket_id = 'post-images'
+        AND (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+-- -----------------------------------------------------------------------------
+-- Storage Policies for 'profile-pictures' bucket
+-- -----------------------------------------------------------------------------
+
+-- Policy: Authenticated users can view all profile pictures
+CREATE POLICY "Authenticated users can view profile pictures"
+    ON storage.objects FOR SELECT
+    TO authenticated
+    USING (bucket_id = 'profile-pictures');
+
+-- Policy: Users can upload to their own folder in profile-pictures
+CREATE POLICY "Users can upload to their own profile pictures folder"
+    ON storage.objects FOR INSERT
+    TO authenticated
+    WITH CHECK (
+        bucket_id = 'profile-pictures'
+        AND (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+-- Policy: Users can delete only their own profile pictures
+CREATE POLICY "Users can delete their own profile pictures"
+    ON storage.objects FOR DELETE
+    TO authenticated
+    USING (
+        bucket_id = 'profile-pictures'
+        AND (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+-- Note: If the above storage policies don't work via SQL, they need to be
+-- created via the Supabase dashboard at:
+-- https://app.supabase.com/project/{your-project-id}/storage/policies
 -- ============================================================================
 -- COMMENTS
 -- ============================================================================
@@ -360,6 +439,15 @@ COMMENT ON COLUMN invite_codes.max_uses IS 'Maximum number of times code can be 
 COMMENT ON COLUMN invite_codes.expires_at IS 'Expiration date for invite code (NULL = never expires)';
 COMMENT ON COLUMN user_referrals.invitee_id IS 'User who was invited (unique constraint - one invite per user)';
 COMMENT ON COLUMN user_referrals.signup_completed_at IS 'Timestamp when invitee completed signup';
+
+-- Profile settings comments
+COMMENT ON TABLE profile_settings IS 'User preferences for display and notifications';
+COMMENT ON COLUMN profile_settings.notifications_enabled IS 'Master switch for all notifications (default: true)';
+COMMENT ON COLUMN profile_settings.notify_friend_requests IS 'Receive notifications for friend requests (default: true)';
+COMMENT ON COLUMN profile_settings.notify_comments IS 'Receive notifications for comments on posts (default: true)';
+COMMENT ON COLUMN profile_settings.show_own_posts_in_feed IS 'Whether user wants to see their own posts in the feed';
+COMMENT ON COLUMN profile_settings.show_email IS 'Whether to show email in profile (privacy setting)';
+COMMENT ON COLUMN profile_settings.hide_discord_button IS 'Whether to hide Discord community button';
 
 -- ============================================================================
 -- INITIAL DATA (Optional)
@@ -672,3 +760,232 @@ CREATE TRIGGER on_new_comment
   AFTER INSERT ON post_comments
   FOR EACH ROW
   EXECUTE FUNCTION notify_new_comment();
+
+-- ============================================================================
+-- PROFILE SETTINGS UPDATE FOR NOTIFICATIONS
+-- ============================================================================
+
+-- Add notification settings to profile_settings table
+ALTER TABLE profile_settings ADD COLUMN IF NOT EXISTS notifications_enabled boolean DEFAULT true;
+ALTER TABLE profile_settings ADD COLUMN IF NOT EXISTS notify_friend_requests boolean DEFAULT true;
+ALTER TABLE profile_settings ADD COLUMN IF NOT EXISTS notify_comments boolean DEFAULT true;
+
+-- Trigger to update updated_at for profile_settings
+CREATE TRIGGER update_profile_settings_updated_at
+    BEFORE UPDATE ON profile_settings
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
+-- ============================================================================
+-- INVITE CODE RLS POLICIES
+-- ============================================================================
+
+-- Enable RLS on invite tables
+ALTER TABLE invite_codes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_referrals ENABLE ROW LEVEL SECURITY;
+
+-- Invite Codes Policies
+CREATE POLICY "Users can view their own invite codes"
+    ON invite_codes FOR SELECT
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+CREATE POLICY "Users can create their own invite codes"
+    ON invite_codes FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "Users can update their own invite codes"
+    ON invite_codes FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id);
+
+-- User Referrals Policies
+CREATE POLICY "Users can view referrals they're involved in"
+    ON user_referrals FOR SELECT
+    TO authenticated
+    USING (auth.uid() = inviter_id OR auth.uid() = invitee_id);
+
+CREATE POLICY "Users can view all referrals for leaderboard"
+    ON user_referrals FOR SELECT
+    TO authenticated
+    USING (true);  -- Allow viewing for leaderboard functionality
+
+-- ============================================================================
+-- MISSING RPC FUNCTIONS
+-- ============================================================================
+
+-- -----------------------------------------------------------------------------
+-- Function: count_user_friends
+-- Purpose: Count accepted friendships for a user
+-- Uses SECURITY DEFINER to bypass RLS restrictions for accurate counting
+-- Returns: Integer count of accepted friendships
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION count_user_friends(target_user_id uuid)
+RETURNS integer AS $$
+DECLARE
+    friend_count integer;
+BEGIN
+    -- Count friendships where user is either user_id_1 or user_id_2 and status is 'accepted'
+    SELECT COUNT(*)
+    INTO friend_count
+    FROM friendships
+    WHERE (user_id_1 = target_user_id OR user_id_2 = target_user_id)
+      AND status = 'accepted';
+
+    RETURN friend_count;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- -----------------------------------------------------------------------------
+-- Function: generate_invite_code
+-- Purpose: Generate a unique 8-character invite code for a user
+-- Uses SECURITY DEFINER to ensure unique code generation
+-- Returns: 8-character uppercase alphanumeric code (e.g., ABCD1234)
+-- Note: This function only generates the code string. The caller is responsible
+-- for inserting it into the invite_codes table.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION generate_invite_code(target_user_id uuid)
+RETURNS text AS $$
+DECLARE
+    new_code text;
+    max_attempts integer := 100;
+    attempt integer := 0;
+    code_exists boolean;
+BEGIN
+    -- Try to generate a unique code (with collision handling)
+    WHILE attempt < max_attempts LOOP
+        attempt := attempt + 1;
+
+        -- Generate 8-character code using random uppercase letters and numbers
+        -- Format: 4 letters + 4 numbers for readability (e.g., ABCD1234)
+        new_code := upper(substring(encode(gen_random_bytes(4), 'hex'), 1, 8));
+
+        -- Ensure we have at least some letters for readability
+        -- Replace numbers in first 4 positions with random letters
+        new_code := overlay(new_code placing chr(65 + (ascii(substr(new_code, 1, 1)) % 26)) FROM 1 FOR 1);
+        new_code := overlay(new_code placing chr(65 + (ascii(substr(new_code, 2, 1)) % 26)) FROM 2 FOR 1);
+        new_code := overlay(new_code placing chr(65 + (ascii(substr(new_code, 3, 1)) % 26)) FROM 3 FOR 1);
+        new_code := overlay(new_code placing chr(65 + (ascii(substr(new_code, 4, 1)) % 26)) FROM 4 FOR 1);
+
+        -- Check if this code already exists
+        SELECT EXISTS(SELECT 1 FROM invite_codes WHERE code = new_code)
+        INTO code_exists;
+
+        -- If code is unique, return it
+        IF NOT code_exists THEN
+            RETURN new_code;
+        END IF;
+    END LOOP;
+
+    -- If we couldn't generate a unique code after max_attempts, raise an error
+    RAISE EXCEPTION 'Failed to generate unique invite code after % attempts', max_attempts;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- -----------------------------------------------------------------------------
+-- Function: record_invite_referral
+-- Purpose: Record a successful referral and update invite code usage count
+-- Uses SECURITY DEFINER to bypass RLS (works for unconfirmed users)
+-- Returns: boolean (true if successful, false if referral already exists)
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION record_invite_referral(
+    p_invite_code_id uuid,
+    p_inviter_id uuid,
+    p_invitee_id uuid
+)
+RETURNS boolean AS $$
+BEGIN
+    -- Check if referral already exists (each user can only be invited once)
+    IF EXISTS (
+        SELECT 1 FROM user_referrals
+        WHERE invitee_id = p_invitee_id
+    ) THEN
+        RETURN false;
+    END IF;
+
+    -- Insert the new referral record
+    INSERT INTO user_referrals (inviter_id, invitee_id, invite_code_id)
+    VALUES (p_inviter_id, p_invitee_id, p_invite_code_id);
+
+    -- Update the invite code's usage count
+    UPDATE invite_codes
+    SET uses_count = uses_count + 1
+    WHERE id = p_invite_code_id;
+
+    RETURN true;
+EXCEPTION
+    WHEN unique_violation THEN
+        -- Handle race condition where two users try to use same code simultaneously
+        RETURN false;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- -----------------------------------------------------------------------------
+-- Function: get_invite_stats
+-- Purpose: Get invite statistics for a user
+-- Uses SECURITY DEFINER to bypass RLS and calculate accurate rankings
+-- Returns: Table with successful_signups count and invite_rank
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION get_invite_stats(target_user_id uuid)
+RETURNS TABLE (
+    successful_signups integer,
+    invite_rank integer
+) AS $$
+DECLARE
+    user_signup_count integer;
+    user_rank integer;
+BEGIN
+    -- Count successful signups for the target user
+    SELECT COUNT(*)
+    INTO user_signup_count
+    FROM user_referrals
+    WHERE inviter_id = target_user_id
+      AND signup_completed_at IS NOT NULL;
+
+    -- Calculate user's rank based on successful signups
+    -- Rank is determined by how many users have more successful signups
+    -- Rank 1 = most successful, higher numbers = less successful
+    SELECT COUNT(*) + 1
+    INTO user_rank
+    FROM (
+        SELECT inviter_id, COUNT(*) as signup_count
+        FROM user_referrals
+        WHERE signup_completed_at IS NOT NULL
+        GROUP BY inviter_id
+        HAVING COUNT(*) > user_signup_count
+    ) AS better_users;
+
+    -- Return the results
+    RETURN QUERY SELECT user_signup_count, user_rank;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- -----------------------------------------------------------------------------
+-- Function: get_top_inviters
+-- Purpose: Get top inviters for the leaderboard (database-side aggregation)
+-- Uses SECURITY DEFINER to bypass RLS for accurate leaderboard data
+-- Returns: Table of top inviters with profile information and signup counts
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION get_top_inviters(max_limit integer DEFAULT 10)
+RETURNS TABLE (
+    user_id uuid,
+    display_name text,
+    avatar_url text,
+    successful_signups bigint
+) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        p.id as user_id,
+        p.display_name,
+        p.avatar_url,
+        COUNT(ur.id) as successful_signups
+    FROM profiles p
+    INNER JOIN user_referrals ur ON p.id = ur.inviter_id
+    WHERE ur.signup_completed_at IS NOT NULL
+    GROUP BY p.id, p.display_name, p.avatar_url
+    ORDER BY successful_signups DESC
+    LIMIT max_limit;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;

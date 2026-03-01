@@ -127,7 +127,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
                         <Text
                           className="font-heading font-semibold text-base"
                           style={{
-                            color: pressed || hovered ? '#3A6B58' : '#2C3E50',
+                            color: pressed || hovered ? '#8B7355' : '#5D4E37',
                             textDecorationLine: pressed || hovered ? 'underline' : 'none',
                           }}
                         >

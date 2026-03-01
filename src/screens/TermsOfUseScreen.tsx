@@ -1,26 +1,31 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Platform } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text } from 'react-native';
 import { ScreenProps } from '../navigation/types';
+import PublicPageShell from '../components/PublicPageShell';
 
 export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse'>) {
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
-
   return (
-    <Container className="flex-1 bg-pond-page">
-      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
-        <View className="flex-row items-center">
-          <TouchableOpacity onPress={() => navigation.goBack()} className="mr-3">
-            <Text className="text-pond-accent text-base">← Back</Text>
-          </TouchableOpacity>
-          <Text className="text-xl font-heading font-bold text-pond-text">Terms of Use</Text>
+    <PublicPageShell
+      title="Terms of Use"
+      onBack={() => navigation.goBack()}
+    >
+      <View>
+        <View
+          style={{
+            alignSelf: 'flex-start',
+            backgroundColor: '#FFF8EE',
+            borderWidth: 1,
+            borderColor: '#E5D6C3',
+            borderRadius: 999,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            marginBottom: 8,
+          }}
+        >
+          <Text style={{ color: '#7A6B5A', fontSize: 12, fontWeight: '600' }}>
+            Last Updated: October 31, 2025
+          </Text>
         </View>
-      </View>
-
-      <ScrollView className="flex-1 px-4 py-6">
-        <View className="max-w-4xl mx-auto">
-          <Text className="text-pond-text text-3xl font-heading font-bold mb-6">Pond Terms of Use</Text>
-          <Text className="text-pond-subtext text-sm mb-4">Last Updated: October 31, 2025</Text>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Welcome to Pond</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
@@ -168,8 +173,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-subtext text-base mb-4">✓ You own your content, but grant us permission to display it</Text>
 
           <Text className="text-pond-text text-base font-bold mb-8">That's it! Enjoy Pond responsibly.</Text>
-        </View>
-      </ScrollView>
-    </Container>
+      </View>
+    </PublicPageShell>
   );
 }
