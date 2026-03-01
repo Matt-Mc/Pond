@@ -6,7 +6,6 @@ import { uploadPostImage } from '../lib/storage';
 import MarkdownToolbar from './MarkdownToolbar';
 import LazyImage from './LazyImage';
 import { useToast } from '../lib/ToastContext';
-import { useLazyRefresh } from '../lib/useLazyRefresh';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Textarea, TextareaInput } from '@/components/ui/textarea';
 import { Pressable } from '@/components/ui/pressable';
@@ -17,7 +16,6 @@ interface CreatePostBoxProps {
 
 export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
   const toast = useToast();
-  const { ensureFresh } = useLazyRefresh();
   const [content, setContent] = useState('');
   const [imageUris, setImageUris] = useState<string[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -99,14 +97,6 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
     setIsPosting(true);
 
     try {
-      // Ensure session is fresh before creating post
-      const { success } = await ensureFresh();
-      if (!success) {
-        toast.showError('Session expired. Please sign in again.');
-        setIsPosting(false);
-        return;
-      }
-
       // Get current user
       const { data: { user }, error: userError } = await supabase.auth.getUser();
 
@@ -509,7 +499,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
           <View className="flex-row gap-2 items-center">
             {isPosting && imageUris.length > 0 && (
               <View className="flex-row items-center gap-2 py-2 mr-2">
-                <ActivityIndicator size="small" color="#3A6B58" />
+                <ActivityIndicator size="small" color="#8B7355" />
                 <Text className="text-sm text-pond-subtext font-medium">
                   Uploading images...
                 </Text>

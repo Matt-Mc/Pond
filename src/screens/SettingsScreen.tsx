@@ -21,7 +21,7 @@ import { Switch } from '@/components/ui/switch';
 import { FormControl, FormControlLabel, FormControlLabelText } from '@/components/ui/form-control';
 
 export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
-  const { user, signOut, updatePassword } = useAuth();
+  const { user, signOut } = useAuth();
   const toast = useToast();
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [originalDisplayName, setOriginalDisplayName] = useState(user?.user_metadata?.display_name || '');
@@ -35,10 +35,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [showPasswordChange, setShowPasswordChange] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [isExportingData, setIsExportingData] = useState(false);
   const [isAdminUser, setIsAdminUser] = useState(false);
 
@@ -92,7 +88,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
       if (profileError) {
         console.error('Profile load error:', profileError);
-        // Don't throw - allow settings to load even if profile fails
       } else {
         if (profileData?.avatar_url) {
           setAvatarUrl(profileData.avatar_url);
@@ -115,7 +110,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
       if (settingsError) {
         console.error('Settings load error:', settingsError);
-        // Don't throw - use defaults if settings fail
       } else {
         if (settingsData?.show_own_posts_in_feed !== undefined) {
           setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
@@ -143,12 +137,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
     setIsSaving(true);
     try {
-      // Run all updates in parallel to ensure atomicity
-      // Using Promise.allSettled to capture individual failures
-
-      // Build array of update promises
       const updates: Promise<any>[] = [
-        // Update profile in database (public info)
         supabase
           .from('profiles')
           .update({
@@ -158,7 +147,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
             updated_at: new Date().toISOString(),
           })
           .eq('id', user.id) as any,
-        // Update settings in database (private info)
         supabase
           .from('profile_settings')
           .update({
@@ -172,7 +160,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
           .eq('user_id', user.id) as any
       ];
 
-      // Only update auth metadata if display name actually changed
       if (displayName !== originalDisplayName) {
         updates.push(
           supabase.auth.updateUser({
@@ -184,9 +171,8 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
       const results = await Promise.allSettled(updates);
       const profileResult = results[0];
       const settingsResult = results[1];
-      const metadataResult = results[2]; // May be undefined if display name didn't change
+      const metadataResult = results[2];
 
-      // Check results
       const profileError = profileResult.status === 'rejected'
         ? profileResult.reason
         : (profileResult.value as any).error;
@@ -197,55 +183,21 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
         ? metadataResult.reason
         : metadataResult ? (metadataResult.value as any).error : null;
 
-      // Log all results for debugging
-      console.log('Profile result:', profileResult);
-      console.log('Settings result:', settingsResult);
-      if (metadataResult) {
-        console.log('Metadata result:', metadataResult);
-      } else {
-        console.log('Metadata update skipped (display name unchanged)');
-      }
-
-      // If all required updates failed, throw error (metadata is optional)
       if (profileError && settingsError) {
-        console.error('All updates failed:');
-        console.error('Profile error:', profileError);
-        console.error('Settings error:', settingsError);
-        if (metadataError) {
-          console.error('Metadata error:', metadataError);
-        }
         throw new Error('Failed to update profile and settings');
       }
 
-      // If any failed, warn user but don't fail completely if at least one succeeded
       if (profileError || settingsError || metadataError) {
         const failedUpdates: string[] = [];
-        if (profileError) {
-          failedUpdates.push('profile database');
-          console.error('Profile update error:', profileError);
-        }
-        if (settingsError) {
-          failedUpdates.push('settings database');
-          console.error('Settings update error:', settingsError);
-        }
-        if (metadataError) {
-          failedUpdates.push('authentication metadata');
-          console.error('Metadata update error:', metadataError);
-        }
+        if (profileError) failedUpdates.push('profile database');
+        if (settingsError) failedUpdates.push('settings database');
+        if (metadataError) failedUpdates.push('authentication metadata');
 
-        const errorMessage = `Profile saved with warnings: ${failedUpdates.join(', ')} update failed. ${profileError?.message === 'Request timeout' || settingsError?.message === 'Request timeout' || metadataError?.message === 'Request timeout'
-          ? 'Request timed out - please check your connection and try again.'
-          : 'Some data may be inconsistent.'
-          }`;
-
-        toast.showWarning(errorMessage);
+        toast.showWarning(`Profile saved with warnings: ${failedUpdates.join(', ')} update failed.`);
         return;
       }
 
-      // All succeeded
-      // Update original display name for future comparisons
       setOriginalDisplayName(displayName);
-
       toast.showSuccess('Profile settings saved successfully!');
     } catch (error) {
       console.error('Error saving profile:', error);
@@ -257,14 +209,12 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
   const pickImage = async () => {
     try {
-      // Request permission
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
         toast.showWarning('Sorry, we need camera roll permissions to upload a profile picture.');
         return;
       }
 
-      // Launch image picker
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
@@ -286,17 +236,14 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
     setIsUploading(true);
     try {
-      // Delete old profile picture if it exists
       if (avatarUrl) {
         try {
           await deleteProfileImage(avatarUrl, user.id);
         } catch (error) {
           console.error('Error deleting old profile picture:', error);
-          // Continue with upload even if deletion fails
         }
       }
 
-      // Upload new profile picture
       const publicUrl = await uploadProfileImage(uri, user.id);
       setAvatarUrl(publicUrl);
 
@@ -333,47 +280,12 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
     }
   };
 
-  const handleChangePassword = async () => {
-    if (!newPassword || !confirmNewPassword) {
-      toast.showError('Please fill in all password fields');
-      return;
-    }
-
-    if (newPassword.length < 6) {
-      toast.showError('Password must be at least 6 characters long');
-      return;
-    }
-
-    if (newPassword !== confirmNewPassword) {
-      toast.showError('Passwords do not match');
-      return;
-    }
-
-    setIsChangingPassword(true);
-    try {
-      await updatePassword(newPassword);
-
-      toast.showSuccess('Password changed successfully!');
-
-      // Reset form
-      setShowPasswordChange(false);
-      setNewPassword('');
-      setConfirmNewPassword('');
-    } catch (error: any) {
-      console.error('Error changing password:', error);
-      toast.showError('Failed to change password: ' + (error.message || 'Please try again.'));
-    } finally {
-      setIsChangingPassword(false);
-    }
-  };
-
   const handleDownloadData = async () => {
     if (!user?.id) return;
 
     setIsExportingData(true);
     try {
       await downloadUserDataAsJson(user.id, displayName || 'user');
-
       toast.showSuccess('Your data has been downloaded successfully!');
     } catch (error) {
       console.error('Error downloading data:', error);
@@ -392,17 +304,14 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
     if (!confirmed) return;
 
     try {
-      // Clear localStorage (settings, PWA dismissals, etc.)
       if (typeof localStorage !== 'undefined') {
         localStorage.clear();
       }
 
-      // Clear sessionStorage (session-specific data)
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.clear();
       }
 
-      // Clear service worker caches (PWA offline data)
       if (Platform.OS === 'web' && 'caches' in window) {
         const cacheNames = await caches.keys();
         await Promise.all(cacheNames.map(name => caches.delete(name)));
@@ -410,7 +319,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
       toast.showSuccess('Cache cleared! Reloading app...');
 
-      // Reload the app after a short delay
       setTimeout(() => {
         if (Platform.OS === 'web') {
           window.location.reload();
@@ -423,8 +331,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   };
 
   const handleDeleteAccount = () => {
-    // TODO: Implement account deletion with confirmation
-    console.log('Delete account');
     if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
       toast.showInfo('Account deletion coming soon!');
     }
@@ -438,7 +344,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
       if (error) throw error;
 
-      // Check if user has any verified TOTP factors
       const totpFactors = data?.totp || [];
       const hasVerifiedFactor = totpFactors.some(factor => factor.status === 'verified');
 
@@ -453,13 +358,11 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   const handleStart2FAEnrollment = async () => {
     setIsEnrolling2FA(true);
     try {
-      // First, clean up any unverified factors (from previous cancelled attempts)
       const { data: existingFactors, error: listError } = await supabase.auth.mfa.listFactors();
 
       if (!listError && existingFactors?.totp) {
         const unverifiedFactors = existingFactors.totp.filter(factor => factor.status === 'unverified');
 
-        // Remove all unverified factors
         for (const factor of unverifiedFactors) {
           try {
             await supabase.auth.mfa.unenroll({ factorId: factor.id });
@@ -469,7 +372,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
         }
       }
 
-      // Now enroll a new factor
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
         friendlyName: `${displayName || 'User'}'s Authenticator`,
@@ -513,10 +415,8 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
       if (verifyError) throw verifyError;
 
-      // Success!
       toast.showSuccess('Two-factor authentication has been enabled successfully!');
 
-      // Reset state and refresh 2FA status
       setShow2FASetup(false);
       setVerificationCode('');
       setTotpUri(null);
@@ -541,12 +441,10 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
     setIsDisabling2FA(true);
     try {
-      // Get all factors
       const { data: factorsData, error: listError } = await supabase.auth.mfa.listFactors();
 
       if (listError) throw listError;
 
-      // Unenroll all TOTP factors
       const totpFactors = factorsData?.totp || [];
 
       for (const factor of totpFactors) {
@@ -567,7 +465,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   };
 
   const handleCancel2FASetup = async () => {
-    // Unenroll the unverified factor to avoid half-configured state
     if (factorId) {
       try {
         await supabase.auth.mfa.unenroll({ factorId });
@@ -576,14 +473,12 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
       }
     }
 
-    // Reset UI state
     setShow2FASetup(false);
     setVerificationCode('');
     setTotpUri(null);
     setTotpSecret(null);
     setFactorId(null);
 
-    // Refresh 2FA status
     await check2FAStatus();
   };
 
@@ -611,10 +506,8 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
               {/* Profile Picture */}
               <Text className="text-pond-text font-medium mb-3">Profile Picture</Text>
               <View className="flex-row items-center mb-4">
-                {/* Avatar Display */}
                 <Avatar avatarUrl={avatarUrl} displayName={displayName} size="lg" className="mr-4" />
 
-                {/* Upload/Remove Buttons */}
                 <View className="flex-1">
                   <TouchableOpacity
                     onPress={pickImage}
@@ -703,7 +596,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                   <Switch
                     value={showEmail}
                     onValueChange={setShowEmail}
-                    trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                    trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
                     thumbColor={'#fff'}
                   />
                 </View>
@@ -721,7 +614,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                   <Switch
                     value={showOwnPostsInFeed}
                     onValueChange={setShowOwnPostsInFeed}
-                    trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                    trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
                     thumbColor={'#fff'}
                   />
                 </View>
@@ -739,12 +632,11 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                   <Switch
                     value={notificationsEnabled}
                     onValueChange={setNotificationsEnabled}
-                    trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                    trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
                     thumbColor={'#fff'}
                   />
                 </View>
 
-                {/* Individual Toggles (disabled if global is off) */}
                 <View className={`pl-4 border-l-2 border-pond-sand/30 ${!notificationsEnabled ? 'opacity-50' : ''}`}>
                   <View className="flex-row items-center justify-between mb-4">
                     <View className="flex-1 mr-4">
@@ -755,7 +647,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                       value={notifyFriendRequests}
                       onValueChange={setNotifyFriendRequests}
                       disabled={!notificationsEnabled}
-                      trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                      trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
                       thumbColor={'#fff'}
                     />
                   </View>
@@ -769,7 +661,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                       value={notifyComments}
                       onValueChange={setNotifyComments}
                       disabled={!notificationsEnabled}
-                      trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                      trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
                       thumbColor={'#fff'}
                     />
                   </View>
@@ -794,84 +686,19 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
             </View>
           </View>
 
-
           {/* Security Section */}
           <View className="mb-8">
             <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Security</Text>
 
             <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
-              <TouchableOpacity
-                onPress={() => setShowPasswordChange(!showPasswordChange)}
-                className="py-3 border-b border-pond-sand/30"
-              >
-                <Text className="text-pond-text text-base">Change Password</Text>
-              </TouchableOpacity>
-
-              {showPasswordChange && (
-                <View className="py-4 border-b border-pond-sand/30">
-                  <FormControl className="mb-4">
-                    <FormControlLabel>
-                      <FormControlLabelText className="text-pond-text font-medium">New Password</FormControlLabelText>
-                    </FormControlLabel>
-                    <Input className="border-pond-sand bg-pond-page">
-                      <InputField
-                        placeholder="Enter new password"
-                        value={newPassword}
-                        onChangeText={setNewPassword}
-                        secureTextEntry
-                        editable={!isChangingPassword}
-                        className="text-pond-text"
-                      />
-                    </Input>
-                  </FormControl>
-
-                  <FormControl className="mb-4">
-                    <FormControlLabel>
-                      <FormControlLabelText className="text-pond-text font-medium">Confirm New Password</FormControlLabelText>
-                    </FormControlLabel>
-                    <Input className="border-pond-sand bg-pond-page">
-                      <InputField
-                        placeholder="Confirm new password"
-                        value={confirmNewPassword}
-                        onChangeText={setConfirmNewPassword}
-                        secureTextEntry
-                        editable={!isChangingPassword}
-                        className="text-pond-text"
-                      />
-                    </Input>
-                  </FormControl>
-
-                  <View className="flex-row gap-2">
-                    <Button
-                      onPress={handleChangePassword}
-                      isDisabled={isChangingPassword}
-                      className="flex-1 bg-primary-500 rounded-full"
-                    >
-                      {isChangingPassword ? (
-                        <View className="flex-row items-center justify-center">
-                          <LoadingFrog size={20} showQuote={false} message="" />
-                          <ButtonText className="text-white font-medium text-sm ml-2">Changing...</ButtonText>
-                        </View>
-                      ) : (
-                        <ButtonText className="text-white font-medium text-sm">Update Password</ButtonText>
-                      )}
-                    </Button>
-
-                    <Button
-                      onPress={() => {
-                        setShowPasswordChange(false);
-                        setNewPassword('');
-                        setConfirmNewPassword('');
-                      }}
-                      isDisabled={isChangingPassword}
-                      variant="outline"
-                      className="flex-1 border-outline-200 rounded-full"
-                    >
-                      <ButtonText className="text-pond-text font-medium text-sm">Cancel</ButtonText>
-                    </Button>
-                  </View>
-                </View>
-              )}
+              {/* Connected Account Info */}
+              <View className="py-3 border-b border-pond-sand/30">
+                <Text className="text-pond-text text-base font-medium">Connected Account</Text>
+                <Text className="text-pond-subtext text-sm mt-1">
+                  Your account is connected via {user?.app_metadata?.provider === 'apple' ? 'Apple' : 'Google'}. 
+                  Manage your account security through your provider.
+                </Text>
+              </View>
 
               {/* Two-Factor Authentication */}
               <TouchableOpacity
@@ -906,7 +733,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                       }
                     }}
                     disabled={isEnrolling2FA || isDisabling2FA || isLoading2FA}
-                    trackColor={{ false: '#E1E5E2', true: '#3A6B58' }}
+                    trackColor={{ false: '#E5D6C3', true: '#8B7355' }}
                     thumbColor={'#fff'}
                   />
                 </View>
@@ -1037,8 +864,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
               </TouchableOpacity>
             </View>
           </View>
-
-
 
           {/* Danger Zone */}
           <View className="mb-12">

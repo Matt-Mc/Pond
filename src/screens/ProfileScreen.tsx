@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
 import LoadingFrog from '../components/LoadingFrog';
-import { supabase, ensureConnection } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import { Post, ReactionGroup } from '../types/database';
 import { deletePostImage, uploadPostImage } from '../lib/storage';
 import ImageGallery from '../components/ImageGallery';
@@ -196,24 +196,14 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
     if (Platform.OS === 'web' && user) {
       const handleVisibilityChange = async () => {
         if (document.visibilityState === 'visible') {
-          console.log('Tab visible - ensuring connection before refreshing');
-
-          // Ensure Supabase client is connected and session is valid
-          const connected = await ensureConnection();
-
-          if (connected) {
-            console.log('Connection verified - fetching profile data');
-            // Now safe to fetch data with refreshed token
-            await Promise.all([
-              fetchUserPosts(),
-              fetchFriendsCount(),
-              fetchPendingRequestsCount(),
-              loadProfileData(),
-              fetchContributionData(),
-            ]);
-          } else {
-            console.log('Connection check failed - skipping data fetch');
-          }
+          console.log('Tab visible - refreshing profile data');
+          await Promise.all([
+            fetchUserPosts(),
+            fetchFriendsCount(),
+            fetchPendingRequestsCount(),
+            loadProfileData(),
+            fetchContributionData(),
+          ]);
         }
       };
 
@@ -488,7 +478,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                     <Text
                       className="text-xs uppercase tracking-wider"
                       style={{
-                        color: pressed || hovered ? '#3A6B58' : '#5D6D7E',
+                        color: pressed || hovered ? '#8B7355' : '#8B8378',
                         textDecorationLine: pressed || hovered ? 'underline' : 'none',
                       }}
                     >
@@ -577,7 +567,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                             multiline
                             textAlignVertical="top"
                             placeholder="Post content..."
-                            placeholderTextColor="#8B9D96"
+                            placeholderTextColor="#B9AB97"
                           />
 
                           {/* Image editing UI would go here - simplified for brevity */}
@@ -591,7 +581,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                             <TouchableOpacity
                               onPress={() => handleSaveEdit(post.id)}
                               className="flex-1 bg-pond-accent px-3 py-2 rounded-full"
-                              style={{ backgroundColor: '#3A6B58' }}
+                              style={{ backgroundColor: '#8B7355' }}
                             >
                               <Text className="text-white text-sm font-semibold text-center">Save Changes</Text>
                             </TouchableOpacity>

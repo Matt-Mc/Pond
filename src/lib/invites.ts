@@ -262,49 +262,26 @@ export async function getUserInviteStats(userId: string): Promise<InviteStats> {
 /**
  * Get top inviters for the leaderboard
  * Returns users with the most successful invites
+ * Uses optimized database-side aggregation via RPC function
  */
 export async function getTopInviters(limit: number = 10): Promise<TopInviter[]> {
   try {
-    // Get all referrals with completed signups
+    // Call the optimized RPC function that performs aggregation at database level
     const { data, error } = await supabase
-      .from('user_referrals')
-      .select(`
-        inviter_id,
-        profiles!inviter_id (
-          display_name,
-          avatar_url
-        )
-      `)
-      .not('signup_completed_at', 'is', null);
+      .rpc('get_top_inviters', { max_limit: limit });
 
     if (error) {
       console.error('Error fetching top inviters:', error);
       throw error;
     }
 
-    // Group by inviter and count
-    const inviterMap = new Map<string, TopInviter>();
-
-    (data || []).forEach((referral: any) => {
-      const inviterId = referral.inviter_id;
-      if (!inviterMap.has(inviterId)) {
-        inviterMap.set(inviterId, {
-          user_id: inviterId,
-          display_name: referral.profiles?.display_name || 'Unknown User',
-          avatar_url: referral.profiles?.avatar_url || null,
-          successful_signups: 0,
-        });
-      }
-      const inviter = inviterMap.get(inviterId);
-      if (inviter) {
-        inviter.successful_signups++;
-      }
-    });
-
-    // Convert to array, sort by successful signups, and limit
-    return Array.from(inviterMap.values())
-      .sort((a, b) => b.successful_signups - a.successful_signups)
-      .slice(0, limit);
+    // Transform the data to match the TopInviter interface
+    return (data || []).map((item: any) => ({
+      user_id: item.user_id,
+      display_name: item.display_name || 'Unknown User',
+      avatar_url: item.avatar_url,
+      successful_signups: item.successful_signups,
+    }));
   } catch (error) {
     console.error('Error in getTopInviters:', error);
     return [];

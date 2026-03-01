@@ -1,145 +1,269 @@
+// Primary landing design: Water
 import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Platform, Image, Pressable } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Platform, Image, ActivityIndicator, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Footer from '../components/Footer';
-import Animated, { FadeInDown, FadeInUp, useSharedValue, useAnimatedStyle, withRepeat, withSequence, withTiming, Easing } from 'react-native-reanimated';
-import WaveBackground from '../components/WaveBackground';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeInUp,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  withDelay,
+  Easing,
+} from 'react-native-reanimated';
+import { Provider } from '@supabase/supabase-js';
+import { useAuth } from '../lib/AuthContext';
+import { useToast } from '../lib/ToastContext';
 import { LOGO_IMAGE } from '../constants/assets';
 import { ScreenProps } from '../navigation/types';
-import { useAuth } from '../lib/AuthContext';
-import { useGoogleOneTap } from '../lib/useGoogleOneTap';
-import { useToast } from '../lib/ToastContext';
+import Footer from '../components/Footer';
+import FloatingLogoMark from '../components/FloatingLogoMark';
 
-export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
-  const translateY = useSharedValue(0);
-  const { user, loading } = useAuth();
-  const toast = useToast();
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-  // Initialize Google One Tap for web (only when not authenticated)
-  useGoogleOneTap({
-    onError: (error) => {
-      console.error('Google One Tap error:', error);
-      // Don't show toast for common non-error cases
-      if (!error.message.includes('not displayed') && !error.message.includes('skipped')) {
-        toast.showError('Google sign-in failed. Please try again.');
-      }
-    },
-    disabled: !!user || loading, // Disable if user is authenticated or still loading
-  });
+function GlowOrb({ size, left, top, delay }: { size: number; left: number; top: number; delay: number }) {
+  const opacity = useSharedValue(0);
+  const scale = useSharedValue(0.8);
 
-  React.useEffect(() => {
-    translateY.value = withRepeat(
-      withSequence(
-        withTiming(-10, { duration: 2000, easing: Easing.inOut(Easing.quad) }),
-        withTiming(0, { duration: 2000, easing: Easing.inOut(Easing.quad) })
-      ),
-      -1,
-      true
-    );
+  useEffect(() => {
+    opacity.value = withDelay(delay, withTiming(0.6, { duration: 1500 }));
+    scale.value = withDelay(delay, withTiming(1, { duration: 2000, easing: Easing.out(Easing.cubic) }));
   }, []);
 
-  const animatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ translateY: translateY.value }],
-    };
-  });
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ scale: scale.value }],
+  }));
 
   return (
-    <Container className="flex-1 bg-pond-page">
-      {/* Header */}
-      <View className="absolute top-0 left-0 right-0 z-50 py-6 px-8 flex-row items-center justify-between">
-        <View className="flex-row items-center">
-          <Image source={LOGO_IMAGE} style={{ width: 32, height: 32 }} resizeMode="contain" />
-          <Text className="text-xl font-heading font-bold text-pond-text ml-3">pond.</Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('SignIn', { inviteCode: undefined })}
-          className="bg-pond-accent px-6 py-2 rounded-full hover:bg-pond-accent-hover transition-colors shadow-soft"
-        >
-          <Text className="text-white text-sm font-medium">Login</Text>
-        </TouchableOpacity>
+    <Animated.View
+      style={[
+        {
+          position: 'absolute',
+          left,
+          top,
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: '#E8DCC4',
+        },
+        animatedStyle,
+      ]}
+    />
+  );
+}
+
+export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
+  const Container = SafeAreaView;
+  const { signInWithProvider, loading: authLoading } = useAuth();
+  const toast = useToast();
+  const [isSigningIn, setIsSigningIn] = React.useState(false);
+
+  const handleSignIn = async (provider: Provider) => {
+    if (isSigningIn) return;
+    setIsSigningIn(true);
+
+    try {
+      await signInWithProvider(provider);
+    } catch (error) {
+      console.error(`Sign in with ${provider} failed:`, error);
+      toast.showError('Sign in failed. Please try again.');
+      setIsSigningIn(false);
+    }
+  };
+
+  return (
+    <Container style={{ flex: 1, backgroundColor: '#FAF7F0' }}>
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: '#FAF7F0',
+        }}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: '60%',
+            backgroundColor: '#F5EDE0',
+            opacity: 0.5,
+          }}
+        />
       </View>
 
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} className="flex-1">
-        <View className="w-full max-w-3xl mx-auto px-6 pt-24 pb-12 items-center">
+      <GlowOrb size={200} left={-50} top={100} delay={0} />
+      <GlowOrb size={150} left={SCREEN_WIDTH - 100} top={200} delay={300} />
+      <GlowOrb size={100} left={50} top={500} delay={600} />
 
-          {/* Main Hero Card */}
-          <View className="w-full bg-pond-surface p-12 md:p-16 rounded-[3rem] shadow-soft-lg border border-pond-sand/60 items-center relative overflow-hidden">
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 50, paddingTop: 60, paddingHorizontal: 32 }}>
+        <Animated.View entering={FadeIn.delay(200).duration(800)} style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Image source={LOGO_IMAGE} style={{ width: 28, height: 28 }} resizeMode="contain" />
+          <Text
+            style={{
+              fontSize: 20,
+              fontWeight: '500',
+              color: '#6B5B4F',
+              marginLeft: 10,
+              letterSpacing: 1,
+            }}
+          >
+            pond
+          </Text>
+        </Animated.View>
+      </View>
 
-            {/* Animated Logo with Waves */}
-            <View className="mb-10 relative z-10">
-              <WaveBackground>
-                <Animated.View
-                  entering={FadeInDown.delay(200).springify()}
-                  style={animatedStyle}
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          paddingHorizontal: 32,
+          paddingTop: 100,
+          paddingBottom: 120,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={{ maxWidth: 400, alignSelf: 'center', width: '100%' }}>
+          <Animated.View
+            entering={FadeIn.delay(300).duration(1000)}
+            style={{ alignItems: 'center', marginBottom: 40 }}
+          >
+            <FloatingLogoMark size={280} />
+          </Animated.View>
+
+          <Animated.View entering={FadeInDown.delay(400).duration(800)} style={{ alignItems: 'center', marginBottom: 28 }}>
+            <Text
+              style={{
+                fontSize: 36,
+                fontWeight: '300',
+                color: '#5D4E37',
+                textAlign: 'center',
+                letterSpacing: 1,
+                marginBottom: 4,
+              }}
+            >
+              Take it slow
+            </Text>
+            <Text
+              style={{
+                fontSize: 36,
+                fontWeight: '500',
+                color: '#7A6B5A',
+                textAlign: 'center',
+                letterSpacing: 1,
+              }}
+            >
+              Connect deeply
+            </Text>
+          </Animated.View>
+
+          <Animated.View entering={FadeInUp.delay(500).duration(800)} style={{ marginBottom: 36 }}>
+            <Text
+              style={{
+                fontSize: 16,
+                color: '#8B8378',
+                textAlign: 'center',
+                lineHeight: 26,
+              }}
+            >
+              A peaceful space for meaningful moments with friends.{'\n'}
+              Five thoughtful posts each day.{'\n'}
+              No rush, just presence.
+            </Text>
+          </Animated.View>
+
+          <Animated.View entering={FadeInUp.delay(600).duration(800)} style={{ alignItems: 'center' }}>
+            <TouchableOpacity
+              onPress={() => handleSignIn(Platform.OS === 'ios' ? 'apple' : 'google')}
+              disabled={isSigningIn || authLoading}
+              style={{
+                backgroundColor: '#8B7355',
+                paddingHorizontal: 48,
+                paddingVertical: 16,
+                borderRadius: 28,
+                minWidth: 280,
+                shadowColor: '#8B7355',
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.25,
+                shadowRadius: 12,
+              }}
+            >
+              {isSigningIn ? (
+                <ActivityIndicator color="#FAF7F0" />
+              ) : (
+                <Text
+                  style={{
+                    color: '#FAF7F0',
+                    fontSize: 16,
+                    fontWeight: '600',
+                    textAlign: 'center',
+                    letterSpacing: 0.5,
+                  }}
                 >
-                  <Image source={LOGO_IMAGE} style={{ width: 180, height: 180 }} resizeMode="contain" />
-                </Animated.View>
-              </WaveBackground>
-            </View>
+                  Begin your journey
+                </Text>
+              )}
+            </TouchableOpacity>
+          </Animated.View>
 
-            {/* Typography */}
-            <Animated.View entering={FadeInDown.delay(400).springify()} className="items-center z-10">
-              <Text className="font-heading font-bold text-pond-text text-center text-4xl md:text-5xl leading-tight mb-4">
-                Slow down.
-              </Text>
-              <Text className="font-heading italic text-pond-accent text-center text-4xl md:text-5xl leading-tight mb-8">
-                Connect deeply.
-              </Text>
-
-              <Text className="text-pond-subtext text-center text-lg md:text-xl font-medium max-w-lg leading-relaxed mb-12">
-                A quiet space for your closest friends. No algorithms, no ads, just life at your own pace.
-              </Text>
-            </Animated.View>
-
-            {/* CTA Button */}
-            <Animated.View entering={FadeInUp.delay(600).springify()} className="z-10">
-              <Pressable
-                onPress={() => navigation.navigate('SignIn', { inviteCode: undefined })}
-                style={({ pressed, hovered }: any) => ({
-                  backgroundColor: '#3A6B58',
-                  borderRadius: 9999,
-                  paddingHorizontal: 48,
-                  paddingVertical: 20,
-                  boxShadow: hovered
-                    ? '0 0 40px rgba(58, 107, 88, 0.3)'
-                    : '0 0 20px rgba(58, 107, 88, 0.15)',
-                  transform: pressed ? 'scale(0.98)' : 'scale(1)',
-                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                })}
+          <Animated.View
+            entering={FadeInUp.delay(700).duration(800)}
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              marginTop: 40,
+              gap: 12,
+            }}
+          >
+            {[
+              { text: '5 posts daily', icon: '🕰️' },
+              { text: '100 friends', icon: '👥' },
+              { text: 'No algorithms', icon: '🌿' },
+            ].map((feature, index) => (
+              <View
+                key={index}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  backgroundColor: '#FFF8EE',
+                  borderWidth: 1,
+                  borderColor: '#E5D6C3',
+                  borderRadius: 999,
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                }}
               >
-                <Text className="text-white text-xl font-semibold tracking-wide">Join the Pond</Text>
-              </Pressable>
-            </Animated.View>
-
-          </View>
-
-          {/* Minimal Footer Info */}
-          <View className="mt-8 flex-row justify-center gap-8 opacity-60 flex-wrap">
-            <View className="flex-row items-center">
-              <Text className="text-xl mr-2">🕰️</Text>
-              <Text className="text-pond-subtext text-sm font-medium">5 Posts Daily</Text>
-            </View>
-            <View className="flex-row items-center">
-              <Text className="text-xl mr-2">🤝</Text>
-              <Text className="text-pond-subtext text-sm font-medium">Real Friends</Text>
-            </View>
-            <View className="flex-row items-center">
-              <Text className="text-xl mr-2">🍃</Text>
-              <Text className="text-pond-subtext text-sm font-medium">Algorithm Free</Text>
-            </View>
-          </View>
-
-        </View>
-
-        <View className="pb-8">
-          <Footer
-            onNavigateToPrivacyPolicy={() => navigation.navigate('PrivacyPolicy')}
-            onNavigateToTermsOfUse={() => navigation.navigate('TermsOfUse')}
-          />
+                <Text style={{ fontSize: 16 }}>{feature.icon}</Text>
+                <Text
+                  style={{
+                  fontSize: 13,
+                    color: '#7A6B5A',
+                    letterSpacing: 0.3,
+                    fontWeight: '500',
+                  }}
+                >
+                  {feature.text}
+                </Text>
+              </View>
+            ))}
+          </Animated.View>
         </View>
       </ScrollView>
+
+      <View style={{ position: 'absolute', bottom: 20, left: 0, right: 0, zIndex: 10 }}>
+        <Footer
+          onNavigateToPrivacyPolicy={() => navigation.navigate('PrivacyPolicy')}
+          onNavigateToTermsOfUse={() => navigation.navigate('TermsOfUse')}
+        />
+      </View>
     </Container>
   );
 }

@@ -51,7 +51,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
   if (isAdminUser === null) {
     return (
       <View className="flex-1 bg-pond-page items-center justify-center">
-        <ActivityIndicator size="large" color="#3A6B58" />
+        <ActivityIndicator size="large" color="#8B7355" />
         <Text className="text-pond-subtext mt-4 font-body">Checking permissions...</Text>
       </View>
     );
@@ -88,7 +88,7 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor="#3A6B58"
+            tintColor="#8B7355"
           />
         }
       >

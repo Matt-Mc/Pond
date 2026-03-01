@@ -21,7 +21,7 @@ export default function ReactionTooltip({ userNames, totalCount }: ReactionToolt
         backgroundColor: 'rgba(44, 62, 80, 0.95)',
         borderWidth: 1,
         borderColor: 'rgba(44, 62, 80, 0.8)',
-        shadowColor: '#2C3E50',
+        shadowColor: '#5D4E37',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.15,
         shadowRadius: 8,

@@ -140,8 +140,8 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
 
   // Color mapping
   const getColorForLevel = (level: number): string => {
-    if (level === 0) return '#E8E6E1'; // pond-sand (no posts)
-    return '#3A6B58'; // pond-accent (posted)
+    if (level === 0) return '#E5D6C3';
+    return '#8B7355';
   };
 
   const getCellColor = (day: CalendarDay): string => {
@@ -316,7 +316,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
         >
           <Text
             className="text-2xl font-bold"
-            style={{ color: isCurrentMonth(currentMonth) ? '#8B9D96' : '#3A6B58' }}
+            style={{ color: isCurrentMonth(currentMonth) ? '#B9AB97' : '#8B7355' }}
           >
             →
           </Text>
@@ -359,7 +359,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
                       borderRadius: 4,
                       backgroundColor: cellColor,
                       borderWidth: today ? 2 : 0,
-                      borderColor: today ? '#3A6B58' : 'transparent',
+                      borderColor: today ? '#8B7355' : 'transparent',
                       justifyContent: 'center',
                       alignItems: 'center',
                       opacity: opacity,
@@ -368,7 +368,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
                     <Text
                       className="text-xs"
                       style={{
-                        color: day.level > 0 ? '#ffffff' : '#8B9D96',
+                        color: day.level > 0 ? '#ffffff' : '#B9AB97',
                         fontWeight: today ? 'bold' : 'normal',
                         display: day.inCurrentMonth ? 'flex' : 'none'
                       }}

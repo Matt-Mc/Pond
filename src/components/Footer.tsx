@@ -3,8 +3,8 @@ import { View, Text } from 'react-native';
 import { Pressable } from '../../components/ui/pressable';
 
 interface FooterProps {
-  onNavigateToPrivacyPolicy: () => void;
-  onNavigateToTermsOfUse: () => void;
+  onNavigateToPrivacyPolicy?: () => void;
+  onNavigateToTermsOfUse?: () => void;
 }
 
 export default function Footer({ onNavigateToPrivacyPolicy, onNavigateToTermsOfUse }: FooterProps) {

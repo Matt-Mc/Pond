@@ -180,14 +180,14 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
           keyExtractor={item => item.id}
           contentContainerStyle={{ padding: 16 }}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B7355" />
           }
         />
       ) : (
         <ScrollView
           contentContainerStyle={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3A6B58" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B7355" />
           }
         >
           <Text className="text-4xl mb-4">📭</Text>

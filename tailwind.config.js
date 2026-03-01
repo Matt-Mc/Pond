@@ -21,41 +21,41 @@ module.exports = {
       colors: {
         // Pond custom color palette (preserved for backward compatibility)
         pond: {
-          // Existing colors (keep all)
-          page: '#FDFCF8',        // Warm paper background
-          surface: '#FFFFFF',     // Clean white for cards
-          text: '#2C3E50',        // Deep charcoal for readability
-          subtext: '#5D6D7E',     // Softer grey for secondary text
-          accent: '#3A6B58',      // Deep Sage/Forest Green (Primary Action)
-          'accent-hover': '#2C5243',
-          warm: '#D48C70',        // Terracotta (Secondary/Heart)
-          sand: '#E8E6E1',        // Borders/Dividers
+          // Main landing-page palette
+          page: '#FAF7F0',        // Warm cream background
+          surface: '#FFFCF6',     // Soft ivory cards
+          text: '#5D4E37',        // Warm cocoa text
+          subtext: '#8B8378',     // Muted taupe secondary text
+          accent: '#8B7355',      // Warm driftwood action color
+          'accent-hover': '#725D44',
+          warm: '#C9A489',        // Soft clay highlight
+          sand: '#E5D6C3',        // Warm dividers/borders
 
-          // NEW: Calmer variations
-          'page-soft': '#FFFEFB',        // Even lighter, for overlays
-          'surface-muted': '#FAFAF9',    // Softer than white
-          'text-soft': '#3E5061',        // Lighter text for less emphasis
-          'subtext-light': '#8A9BAC',    // Lighter secondary text
+          // Supporting neutrals
+          'page-soft': '#FFFCF7',
+          'surface-muted': '#F7F0E5',
+          'text-soft': '#6B5B4F',
+          'subtext-light': '#A89B8C',
 
-          // NEW: Gentle highlights (no red/amber)
-          'accent-light': '#E5F0EC',     // Very light sage
-          'accent-subtle': '#C8DDD5',    // Subtle accent for hover
-          'warm-light': '#F5EBE6',       // Very light terracotta
-          'warm-subtle': '#E8D5CC',      // Subtle warm accent
+          // Gentle highlights
+          'accent-light': '#F2E7D8',
+          'accent-subtle': '#DDC9AF',
+          'warm-light': '#F8EEE4',
+          'warm-subtle': '#E8D5C6',
 
-          // NEW: Softer borders
-          'sand-light': '#F3F2EF',       // Lighter sand
-          'sand-subtle': '#E0DED8',      // Barely visible dividers
-          'border': '#EAE8E3',           // Default border
-          'border-light': '#F5F4F1',     // Very subtle borders
+          // Softer borders
+          'sand-light': '#F1E7DA',
+          'sand-subtle': '#EADFD1',
+          'border': '#E5D6C3',
+          'border-light': '#F2E8DC',
 
-          // NEW: Calm notifications (replaces harsh colors)
-          'info': '#7BA3C0',             // Calm blue-grey
-          'info-light': '#EBF3F7',       // Light info background
-          'success': '#6B9080',          // Muted sage
-          'success-light': '#E8F1ED',    // Light success
-          'warning': '#C9A96E',          // Muted gold (not alarming)
-          'warning-light': '#F7F2E8',    // Light warning
+          // Utility colors
+          'info': '#8EA8B6',
+          'info-light': '#EEF4F7',
+          'success': '#8DA37A',
+          'success-light': '#EEF4E8',
+          'warning': '#C4A26B',
+          'warning-light': '#F8F1E6',
         },
         // Gluestack UI color system
         primary: {
