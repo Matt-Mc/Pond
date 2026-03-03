@@ -8,6 +8,8 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   isAuthenticated: boolean;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signUpWithEmail: (email: string, password: string) => Promise<{ requiresEmailConfirmation: boolean }>;
   signInWithProvider: (provider: Provider) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -58,6 +60,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const signInWithEmail = useCallback(async (email: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (error) {
+      throw new Error(`Failed to sign in: ${error.message}`);
+    }
+  }, []);
+
+  const signUpWithEmail = useCallback(async (email: string, password: string) => {
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+    });
+
+    if (error) {
+      throw new Error(`Failed to create account: ${error.message}`);
+    }
+
+    return {
+      requiresEmailConfirmation: !data.session,
+    };
+  }, []);
+
   const signInWithProvider = useCallback(async (provider: Provider) => {
     const redirectUrl = Platform.OS === 'web' 
       ? `${window.location.origin}/`
@@ -89,6 +117,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     session,
     loading,
     isAuthenticated: !!user,
+    signInWithEmail,
+    signUpWithEmail,
     signInWithProvider,
     signOut,
   };
