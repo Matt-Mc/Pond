@@ -9,6 +9,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './src/navigation/types';
 import LandingScreen from './src/screens/LandingScreen';
+import LoginScreen from './src/screens/LoginScreen';
 import FeedScreen from './src/screens/FeedScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
@@ -42,6 +43,10 @@ function AppContent() {
   const { palette, isDarkStatusBar } = usePondTheme();
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
   const [processingOAuth, setProcessingOAuth] = useState(false);
+  const initialPublicRoute =
+    typeof window !== 'undefined' && window.location.pathname === '/login'
+      ? 'Login'
+      : 'Landing';
 
   const [fontsLoaded] = useFonts({
     Merriweather_400Regular,
@@ -95,6 +100,12 @@ function AppContent() {
     }
   }, []);
 
+  useEffect(() => {
+    if (user && typeof window !== 'undefined' && window.location.pathname === '/login') {
+      window.history.replaceState({}, '', '/');
+    }
+  }, [user]);
+
   if (!fontsLoaded) {
     return null;
   }
@@ -143,11 +154,15 @@ function AppContent() {
   return (
     <>
       <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
+        <Stack.Navigator
+          screenOptions={{ headerShown: false, animation: 'fade' }}
+          initialRouteName={user ? 'Feed' : initialPublicRoute}
+        >
           {!user ? (
             // Auth Group
             <Stack.Group>
               <Stack.Screen name="Landing" component={LandingScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="Login" component={LoginScreen} options={{ title: "pond" }} />
               <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ title: "pond" }} />
               <Stack.Screen name="TermsOfUse" component={TermsOfUseScreen} options={{ title: "pond" }} />
             </Stack.Group>
