@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
+import EmojiPicker, { type EmojiType } from 'rn-emoji-keyboard';
 import { ReactionGroup } from '../types/database';
 import ReactionUsersModal from './ReactionUsersModal';
 import ReactionTooltip from './ReactionTooltip';
-import { Modal, ModalBackdrop, ModalContent, ModalHeader, ModalBody } from '@/components/ui/modal';
 import { Pressable } from '@/components/ui/pressable';
 
 interface PostReactionsProps {
@@ -12,8 +12,6 @@ interface PostReactionsProps {
   onAddReaction: (emoji: string) => void;
   onRemoveReaction: (emoji: string) => void;
 }
-
-const AVAILABLE_EMOJIS = ['❤️', '👍', '😂', '😮', '😢', '🔥', '🎉', '👏', '👀', '💯', '🙏', '✨', '💀', '🤔', '😍', '🤣'];
 
 export default function PostReactions({
   postId,
@@ -86,29 +84,48 @@ export default function PostReactions({
         </Pressable>
       </View>
 
-      <Modal isOpen={showEmojiPicker} onClose={() => setShowEmojiPicker(false)} size="sm">
-        <ModalBackdrop />
-        <ModalContent className="bg-pond-surface border-pond-border-light rounded-3xl max-w-sm">
-          <ModalHeader className="border-b border-pond-sand-subtle pb-4">
-            <Text className="text-pond-text text-lg font-heading font-semibold text-center flex-1">
-              React to this post
-            </Text>
-          </ModalHeader>
-          <ModalBody className="py-6">
-            <View className="flex-row flex-wrap gap-3 justify-center px-2">
-              {AVAILABLE_EMOJIS.map((emoji) => (
-                <Pressable
-                  key={emoji}
-                  onPress={() => handlePickerEmojiPress(emoji)}
-                  className="w-14 h-14 items-center justify-center rounded-2xl bg-pond-surface-muted hover:bg-pond-accent-light transition-all duration-gentle active:scale-95"
-                >
-                  <Text className="text-3xl">{emoji}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </ModalBody>
-        </ModalContent>
-      </Modal>
+      <EmojiPicker
+        open={showEmojiPicker}
+        onClose={() => setShowEmojiPicker(false)}
+        onEmojiSelected={(emoji: EmojiType) => handlePickerEmojiPress(emoji.emoji)}
+        enableRecentlyUsed
+        enableSearchBar
+        expandable={false}
+        defaultHeight={420}
+        selectedEmojis={
+          reactions
+            .filter((reaction) => reaction.userHasReacted)
+            .map((reaction) => reaction.emoji)
+        }
+        theme={{
+          backdrop: 'rgba(31, 24, 16, 0.45)',
+          knob: '#D9C6A6',
+          container: '#FFF7E8',
+          header: '#3B3124',
+          skinTonesContainer: '#F3E4CB',
+          category: {
+            icon: '#8D7B67',
+            iconActive: '#5B7F4A',
+            container: '#FFF7E8',
+            containerActive: '#E7F0DA',
+          },
+          search: {
+            background: '#F6EBD9',
+            text: '#3B3124',
+            placeholder: '#8D7B67',
+            icon: '#8D7B67',
+          },
+          customButton: {
+            icon: '#8D7B67',
+            iconPressed: '#3B3124',
+            background: '#F6EBD9',
+            backgroundPressed: '#E7F0DA',
+          },
+          emoji: {
+            selected: '#E7F0DA',
+          },
+        }}
+      />
 
       <ReactionUsersModal
         visible={showUsersModal}
