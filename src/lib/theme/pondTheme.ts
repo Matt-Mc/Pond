@@ -335,13 +335,18 @@ export function buildPondCssVars(palette: PondThemePalette): Record<string, stri
   variables['--color-background-50'] = variables['--pond-page'];
   variables['--color-background-0'] = variables['--pond-surface'];
   variables['--color-background-muted'] = variables['--pond-surface-muted'];
+  variables['--color-background-300'] = variables['--pond-border'];
   variables['--color-typography-800'] = variables['--pond-text'];
+  variables['--color-typography-900'] = variables['--pond-text'];
   variables['--color-typography-600'] = variables['--pond-text-soft'];
   variables['--color-typography-500'] = variables['--pond-subtext'];
   variables['--color-outline-200'] = variables['--pond-border'];
+  variables['--color-outline-400'] = variables['--pond-border'];
   variables['--color-outline-100'] = variables['--pond-border-light'];
   variables['--color-primary-500'] = variables['--pond-accent'];
   variables['--color-primary-600'] = variables['--pond-accent-hover'];
+  variables['--color-primary-700'] = variables['--pond-accent-hover'];
+  variables['--color-indicator-primary'] = variables['--pond-accent'];
 
   return variables;
 }

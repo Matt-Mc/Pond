@@ -426,7 +426,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         </View>
       )}
 
-      <Textarea className="border-pond-sand bg-pond-page/50 rounded-xl mb-3">
+      <Textarea className="border-pond-border bg-pond-surface-muted rounded-xl mb-3">
         <TextareaInput
           ref={textInputRef}
           placeholder="Share your thoughts... (Take your time, this is slow social)"
