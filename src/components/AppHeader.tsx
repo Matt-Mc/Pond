@@ -41,40 +41,13 @@ export default function AppHeader({
   currentScreen,
   showSearch = true
 }: AppHeaderProps) {
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-
-  const loadProfileData = useCallback(async () => {
-    if (!user?.id) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('avatar_url')
-        .eq('id', user.id)
-        .single();
-
-      if (error) throw error;
-      if (data?.avatar_url) {
-        setAvatarUrl(data.avatar_url);
-      }
-    } catch (error) {
-      console.error('Error loading profile data:', error);
-    }
-  }, [user?.id]);
-
-  // Load profile data
-  useEffect(() => {
-    if (user) {
-      loadProfileData();
-    }
-  }, [user, loadProfileData]);
 
   const handleSignOut = async () => {
     try {
@@ -141,7 +114,7 @@ export default function AppHeader({
   }, [searchQuery, handleSearch]);
 
   // Get user's display name or email
-  const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
   return (
     <View className="bg-slate-800 border-b border-slate-700 py-3" style={{ zIndex: 100 }}>
@@ -152,7 +125,7 @@ export default function AppHeader({
             onPress={() => setShowProfileMenu(!showProfileMenu)}
             className="flex-row items-center relative"
           >
-            <Avatar avatarUrl={avatarUrl} displayName={displayName} size="sm" />
+            <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="sm" />
           </Pressable>
         </View>
 

@@ -2,12 +2,13 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Platform, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
-import { PostWithProfile, ReactionGroup } from '../types/database';
-import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
+import { PostCommentPreview, PostWithProfile, ReactionGroup } from '../types/database';
+import { getPostReactions, getPostReactionSummaries, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
 import PostCard from '../components/PostCard';
 import LoadingFrog from '../components/LoadingFrog';
 import { ScreenProps } from '../navigation/types';
+import { getPostCommentsBatch } from '../lib/comments';
 
 export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
     const { postId } = route.params;
@@ -16,6 +17,7 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [reactions, setReactions] = useState<ReactionGroup[]>([]);
+    const [commentPreview, setCommentPreview] = useState<PostCommentPreview | undefined>(undefined);
 
     const fetchPost = useCallback(async () => {
         if (!user?.id || !postId) return;
@@ -53,9 +55,12 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
 
             setPost(postWithProfile);
 
-            // Fetch reactions
-            const reactionsData = await getPostReactions(postId, user.id);
-            setReactions(reactionsData);
+            const [reactionMap, commentMap] = await Promise.all([
+                getPostReactionSummaries([postId]),
+                getPostCommentsBatch([postId]),
+            ]);
+            setReactions(reactionMap[postId] || []);
+            setCommentPreview(commentMap[postId]);
 
         } catch (err: any) {
             console.error('Error fetching post:', err);
@@ -138,6 +143,7 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
                         post={post}
                         currentUserId={user?.id}
                         reactions={reactions}
+                        commentPreview={commentPreview}
                         onAddReaction={handleAddReaction}
                         onRemoveReaction={handleRemoveReaction}
                         onNavigateToProfile={(userId) => navigation.navigate('UserProfile', { userId })}

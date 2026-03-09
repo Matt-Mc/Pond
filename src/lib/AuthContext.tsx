@@ -2,16 +2,21 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import { Session, User, Provider } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { Platform } from 'react-native';
+import { Profile } from '../types/database';
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
+  profile: Profile | null;
+  profileLoading: boolean;
   loading: boolean;
   isAuthenticated: boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<{ requiresEmailConfirmation: boolean }>;
   signInWithProvider: (provider: Provider) => Promise<void>;
   signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  setCachedProfile: (updates: Partial<Profile>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -19,7 +24,43 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const refreshProfile = useCallback(async () => {
+    const userId = user?.id;
+    if (!userId) {
+      setProfile(null);
+      setProfileLoading(false);
+      return;
+    }
+
+    setProfileLoading(true);
+
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, display_name, avatar_url, bio, created_at, updated_at')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error loading cached profile:', error.message);
+        return;
+      }
+
+      setProfile(data || null);
+    } catch (error) {
+      console.error('Unexpected error loading cached profile:', error);
+    } finally {
+      setProfileLoading(false);
+    }
+  }, [user?.id]);
+
+  const setCachedProfile = useCallback((updates: Partial<Profile>) => {
+    setProfile(prev => (prev ? { ...prev, ...updates } : prev));
+  }, []);
 
   useEffect(() => {
     // Get initial session
@@ -31,15 +72,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.error('Error getting initial session:', error.message);
           setUser(null);
           setSession(null);
+          setProfile(null);
         } else if (session) {
           setSession(session);
           setUser(session.user);
+          const { data: profileData, error: profileError } = await supabase
+            .from('profiles')
+            .select('id, display_name, avatar_url, bio, created_at, updated_at')
+            .eq('id', session.user.id)
+            .maybeSingle();
+
+          if (profileError) {
+            console.error('Error loading initial profile:', profileError.message);
+          } else {
+            setProfile(profileData || null);
+          }
         }
       } catch (error) {
         console.error('Unexpected error during auth initialization:', error);
         setUser(null);
         setSession(null);
+        setProfile(null);
       } finally {
+        setProfileLoading(false);
         setLoading(false);
       }
     };
@@ -51,6 +106,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       (_event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
+        if (!session?.user) {
+          setProfile(null);
+          setProfileLoading(false);
+        } else {
+          setProfileLoading(true);
+          void (async () => {
+            try {
+              const { data, error } = await supabase
+                .from('profiles')
+                .select('id, display_name, avatar_url, bio, created_at, updated_at')
+                .eq('id', session.user.id)
+                .maybeSingle();
+
+              if (error) {
+                console.error('Error refreshing auth profile:', error.message);
+                return;
+              }
+
+              setProfile(data || null);
+            } finally {
+              setProfileLoading(false);
+            }
+          })();
+        }
         setLoading(false);
       }
     );
@@ -115,12 +194,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value: AuthContextType = {
     user,
     session,
+    profile,
+    profileLoading,
     loading,
     isAuthenticated: !!user,
     signInWithEmail,
     signUpWithEmail,
     signInWithProvider,
     signOut,
+    refreshProfile,
+    setCachedProfile,
   };
 
   return (

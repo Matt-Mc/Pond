@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, TextInput, useWindowDimensions } from 'react-native';
 import Avatar from '../components/Avatar';
 import LazyImage from '../components/LazyImage';
@@ -7,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../lib/AuthContext';
 import LoadingFrog from '../components/LoadingFrog';
 import { supabase } from '../lib/supabase';
-import { Post, ReactionGroup } from '../types/database';
+import { Post, PostCommentPreview, ReactionGroup } from '../types/database';
 import { deletePostImage, uploadPostImage } from '../lib/storage';
 import ImageGallery from '../components/ImageGallery';
 import { showConfirm } from '../lib/alerts';
@@ -15,7 +15,8 @@ import { useToast } from '../lib/ToastContext';
 import PostReactions from '../components/PostReactions';
 import PostContent from '../components/PostContent';
 import PostCard from '../components/PostCard';
-import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
+import { getPostReactions, getPostReactionSummaries, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
+import { getPostCommentsBatch } from '../lib/comments';
 import { getFriendsCount } from '../lib/friendships';
 import PostingHistoryChart from '../components/PostingHistoryChart';
 import { getContributionData } from '../lib/postingHistory';
@@ -24,7 +25,7 @@ import { ScreenProps } from '../navigation/types';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
-  const { user } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const toast = useToast();
   const { palette } = usePondTheme();
   const { width } = useWindowDimensions();
@@ -36,12 +37,12 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   const [newImageUris, setNewImageUris] = useState<string[]>([]);
   const [friendsCount, setFriendsCount] = useState(0);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [bio, setBio] = useState<string | null>(null);
   const [showEmail, setShowEmail] = useState(true);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
+  const [postComments, setPostComments] = useState<Record<string, PostCommentPreview>>({});
   const [contributionData, setContributionData] = useState<ContributionDay[]>([]);
   const [activeTab, setActiveTab] = useState<'posts' | 'activity' | 'network'>('posts');
+  const lastLightweightRefreshRef = useRef(0);
 
   const MAX_IMAGES = 5;
   const MAX_FRIENDS = 100;
@@ -53,7 +54,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   // Detect if user is on mobile (width < 768px, typical mobile breakpoint)
   const isMobile = width < 768;
 
-  const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
   const email = user?.email || '';
   const joinedDate = user?.created_at ? new Date(user.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Recently';
 
@@ -72,19 +73,17 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
         throw error;
       }
 
-      setPosts(data || []);
+      const nextPosts = data || [];
+      setPosts(nextPosts);
 
-      // Fetch reactions for all posts
-      if (data && data.length > 0) {
-        const reactionsMap: Record<string, ReactionGroup[]> = {};
-        await Promise.all(
-          data.map(async (post) => {
-            const reactions = await getPostReactions(post.id, user.id);
-            reactionsMap[post.id] = reactions;
-          })
-        );
-        setPostReactions(reactionsMap);
-      }
+      const postIds = nextPosts.map(post => post.id);
+      const [reactionsMap, commentsMap] = await Promise.all([
+        getPostReactionSummaries(postIds),
+        getPostCommentsBatch(postIds),
+      ]);
+
+      setPostReactions(reactionsMap);
+      setPostComments(commentsMap);
     } catch (error: any) {
       console.error('Error fetching user posts:', error);
       toast.showError('Failed to load posts: ' + error.message);
@@ -124,27 +123,10 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
     }
   }, [user?.id]);
 
-  const loadProfileData = useCallback(async () => {
+  const loadProfileSettings = useCallback(async () => {
     if (!user?.id) return;
 
     try {
-      // Load profile data (public info)
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
-        .select('avatar_url, bio')
-        .eq('id', user.id)
-        .single();
-
-      if (profileError) throw profileError;
-
-      if (profileData?.avatar_url) {
-        setAvatarUrl(profileData.avatar_url);
-      }
-      if (profileData?.bio) {
-        setBio(profileData.bio);
-      }
-
-      // Load settings data (private info)
       const { data: settingsData, error: settingsError } = await supabase
         .from('profile_settings')
         .select('show_email')
@@ -179,8 +161,9 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
           fetchUserPosts(),
           fetchFriendsCount(),
           fetchPendingRequestsCount(),
-          loadProfileData(),
+          loadProfileSettings(),
           fetchContributionData(),
+          refreshProfile(),
         ]);
       } catch (error: any) {
         console.error('Error loading profile screen data:', error);
@@ -191,20 +174,24 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
     if (user) {
       loadData();
     }
-  }, [user?.id]);
+  }, [user?.id, fetchUserPosts, fetchFriendsCount, fetchPendingRequestsCount, loadProfileSettings, fetchContributionData, refreshProfile]);
 
   // Add page visibility detection to refresh data when tab becomes visible
   useEffect(() => {
     if (Platform.OS === 'web' && user) {
       const handleVisibilityChange = async () => {
         if (document.visibilityState === 'visible') {
-          console.log('Tab visible - refreshing profile data');
+          const now = Date.now();
+          if (now - lastLightweightRefreshRef.current < 60_000) {
+            return;
+          }
+
+          lastLightweightRefreshRef.current = now;
           await Promise.all([
-            fetchUserPosts(),
             fetchFriendsCount(),
             fetchPendingRequestsCount(),
-            loadProfileData(),
-            fetchContributionData(),
+            loadProfileSettings(),
+            refreshProfile(),
           ]);
         }
       };
@@ -212,7 +199,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
       document.addEventListener('visibilitychange', handleVisibilityChange);
       return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
     }
-  }, [user?.id, fetchUserPosts, fetchFriendsCount, fetchPendingRequestsCount, loadProfileData, fetchContributionData]);
+  }, [user?.id, fetchFriendsCount, fetchPendingRequestsCount, loadProfileSettings, refreshProfile]);
 
   const handleDeletePost = async (postId: string, imageUrls?: string | string[]) => {
     if (!user) return;
@@ -451,13 +438,13 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
 
           {/* PROFILE HERO */}
           <View className="items-center mb-8">
-            <Avatar avatarUrl={avatarUrl} displayName={displayName} size="xl" className="mb-4 shadow-soft" />
+            <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="xl" className="mb-4 shadow-soft" />
             <Text className="text-3xl font-heading font-bold text-pond-text mb-1">{displayName}</Text>
             {showEmail && <Text className="text-pond-subtext text-sm mb-2">{email}</Text>}
 
-            {bio ? (
+            {profile?.bio ? (
               <Text className="text-pond-text text-center text-base max-w-md mx-auto mb-4 leading-6 font-body">
-                {bio}
+                {profile.bio}
               </Text>
             ) : (
               <Text className="text-pond-subtext text-center text-sm italic mb-4">
@@ -544,13 +531,14 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                           profiles: {
                             id: user?.id || '',
                             display_name: displayName,
-                            avatar_url: avatarUrl || undefined,
+                            avatar_url: profile?.avatar_url || undefined,
                             created_at: '',
                             updated_at: ''
                           }
                         }}
                         currentUserId={user?.id}
                         reactions={postReactions[post.id] || []}
+                        commentPreview={postComments[post.id]}
                         onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
                         onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
                         onNavigateToProfile={() => { }}

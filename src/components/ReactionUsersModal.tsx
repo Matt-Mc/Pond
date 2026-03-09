@@ -79,7 +79,7 @@ export default function ReactionUsersModal({
                 >
                   {user.avatar_url ? (
                     <Avatar
-                      uri={user.avatar_url}
+                      avatarUrl={user.avatar_url}
                       displayName={user.display_name || ''}
                       size="sm"
                       className="mr-3"

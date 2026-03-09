@@ -1,6 +1,14 @@
 import { supabase } from './supabase';
 import { Reaction, ReactionGroup } from '../types/database';
 
+interface ReactionSummaryRow {
+  post_id: string;
+  emoji: string;
+  count: number | string;
+  user_has_reacted: boolean;
+  recent_user_names: string[] | null;
+}
+
 export async function getPostReactions(
   postId: string,
   currentUserId: string
@@ -66,6 +74,39 @@ export async function getPostReactions(
   }, {} as Record<string, ReactionGroup>);
 
   return Object.values(grouped);
+}
+
+export async function getPostReactionSummaries(
+  postIds: string[]
+): Promise<Record<string, ReactionGroup[]>> {
+  if (postIds.length === 0) {
+    return {};
+  }
+
+  const { data, error } = await supabase.rpc('get_post_reaction_summaries', {
+    p_post_ids: postIds,
+  });
+
+  if (error) {
+    console.error('Error fetching batched reactions:', error);
+    return {};
+  }
+
+  return (data || []).reduce((acc: Record<string, ReactionGroup[]>, row: ReactionSummaryRow) => {
+    if (!acc[row.post_id]) {
+      acc[row.post_id] = [];
+    }
+
+    acc[row.post_id].push({
+      emoji: row.emoji,
+      count: Number(row.count),
+      userHasReacted: row.user_has_reacted,
+      users: [],
+      recentUserNames: row.recent_user_names || [],
+    });
+
+    return acc;
+  }, {});
 }
 
 export async function addReaction(

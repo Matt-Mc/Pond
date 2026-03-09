@@ -3,9 +3,9 @@ import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Platform } fr
 import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
-import { supabase, ensureConnection } from '../lib/supabase';
-import { Post, ReactionGroup, ContributionDay } from '../types/database';
-import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
+import { supabase } from '../lib/supabase';
+import { Post, PostCommentPreview, ReactionGroup, ContributionDay } from '../types/database';
+import { getPostReactions, getPostReactionSummaries, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { checkFriendshipStatus, sendFriendRequest, cancelFriendRequest, acceptFriendRequest, removeFriend, FriendshipStatus } from '../lib/friendships';
 import { useToast } from '../lib/ToastContext';
 import PostCard from '../components/PostCard';
@@ -14,6 +14,7 @@ import { getContributionData } from '../lib/postingHistory';
 import { ScreenProps } from '../navigation/types';
 import LoadingFrog from '../components/LoadingFrog';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
+import { getPostCommentsBatch } from '../lib/comments';
 
 export default function UserProfileScreen({ navigation, route }: ScreenProps<'UserProfile'>) {
   const { userId } = route.params;
@@ -28,6 +29,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
   const [requestDirection, setRequestDirection] = useState<'sent' | 'received' | null>(null);
   const [friendshipId, setFriendshipId] = useState<string | null>(null);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
+  const [postComments, setPostComments] = useState<Record<string, PostCommentPreview>>({});
   const [contributionData, setContributionData] = useState<ContributionDay[]>([]);
   const [friendsCount, setFriendsCount] = useState(0);
 
@@ -76,21 +78,20 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
           .order('created_at', { ascending: false });
 
         if (postsError) throw postsError;
-        setPosts(postsData || []);
+        const nextPosts = postsData || [];
+        setPosts(nextPosts);
 
-        // Fetch reactions for posts
-        if (postsData && postsData.length > 0) {
-          const reactionsMap: Record<string, ReactionGroup[]> = {};
-          await Promise.all(
-            postsData.map(async (post) => {
-              const reactions = await getPostReactions(post.id, user.id);
-              reactionsMap[post.id] = reactions;
-            })
-          );
-          setPostReactions(reactionsMap);
-        }
+        const postIds = nextPosts.map(post => post.id);
+        const [reactionsMap, commentsMap] = await Promise.all([
+          getPostReactionSummaries(postIds),
+          getPostCommentsBatch(postIds),
+        ]);
+        setPostReactions(reactionsMap);
+        setPostComments(commentsMap);
       } else {
         setPosts([]);
+        setPostReactions({});
+        setPostComments({});
       }
 
       // Fetch contribution history
@@ -458,6 +459,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
                 currentUserId={user?.id || ''}
                 onNavigateToProfile={() => { }} // Already on profile
                 reactions={postReactions[post.id] || []}
+                commentPreview={postComments[post.id]}
                 onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
                 onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
               />

@@ -36,6 +36,14 @@ export interface InviteStats {
   invite_rank: number;
 }
 
+export interface ValidatedInviteCode {
+  id: string;
+  code: string;
+  uses_count: number;
+  max_uses: number | null;
+  expires_at: string | null;
+}
+
 export interface TopInviter {
   user_id: string;
   display_name: string;
@@ -109,7 +117,7 @@ export async function getOrCreateInviteCode(userId: string): Promise<InviteCode 
  */
 export async function validateInviteCode(code: string): Promise<{
   valid: boolean;
-  inviteCode?: InviteCode;
+  inviteCode?: ValidatedInviteCode;
   error?: string;
 }> {
   try {
@@ -118,32 +126,29 @@ export async function validateInviteCode(code: string): Promise<{
     }
 
     const { data, error } = await supabase
-      .from('invite_codes')
-      .select('*')
-      .eq('code', code.toUpperCase().trim())
-      .eq('is_active', true)
-      .maybeSingle();
+      .rpc('validate_invite_code', { p_code: code });
 
     if (error) {
       console.error('Error validating invite code:', error);
       throw error;
     }
 
-    if (!data) {
-      return { valid: false, error: 'Invalid invite code' };
+    const result = data?.[0];
+
+    if (!result?.valid) {
+      return { valid: false, error: result?.error || 'Invalid invite code' };
     }
 
-    // Check if code has expired
-    if (data.expires_at && new Date(data.expires_at) < new Date()) {
-      return { valid: false, error: 'This invite code has expired' };
-    }
-
-    // Check if code has reached max uses
-    if (data.max_uses !== null && data.uses_count >= data.max_uses) {
-      return { valid: false, error: 'This invite code has reached its maximum uses' };
-    }
-
-    return { valid: true, inviteCode: data };
+    return {
+      valid: true,
+      inviteCode: {
+        id: result.invite_code_id,
+        code: result.code,
+        uses_count: result.uses_count || 0,
+        max_uses: result.max_uses,
+        expires_at: result.expires_at,
+      },
+    };
   } catch (error) {
     console.error('Error in validateInviteCode:', error);
     return { valid: false, error: 'Failed to validate invite code' };
@@ -192,17 +197,7 @@ export async function recordReferral(
 export async function getUserReferrals(userId: string): Promise<UserReferralWithProfile[]> {
   try {
     const { data, error } = await supabase
-      .from('user_referrals')
-      .select(`
-        *,
-        profiles!invitee_id (
-          display_name,
-          avatar_url
-        )
-      `)
-      .eq('inviter_id', userId)
-      .not('signup_completed_at', 'is', null)
-      .order('invited_at', { ascending: false });
+      .rpc('get_user_referrals', { target_user_id: userId });
 
     if (error) {
       console.error('Error fetching user referrals:', error);
@@ -217,7 +212,10 @@ export async function getUserReferrals(userId: string): Promise<UserReferralWith
       invite_code_id: referral.invite_code_id,
       invited_at: referral.invited_at,
       signup_completed_at: referral.signup_completed_at,
-      invitee_profile: referral.profiles || undefined,
+      invitee_profile: {
+        display_name: referral.invitee_display_name || 'Unknown User',
+        avatar_url: referral.invitee_avatar_url || null,
+      },
     }));
   } catch (error) {
     console.error('Error in getUserReferrals:', error);
