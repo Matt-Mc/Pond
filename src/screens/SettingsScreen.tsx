@@ -22,7 +22,7 @@ import { FormControl, FormControlLabel, FormControlLabelText } from '@/component
 import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
-  const { user, signOut } = useAuth();
+  const { user, signOut, refreshProfile, setCachedProfile } = useAuth();
   const toast = useToast();
   const { palette } = usePondTheme();
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
@@ -201,6 +201,13 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
       }
 
       setOriginalDisplayName(displayName);
+      setCachedProfile({
+        display_name: displayName,
+        bio,
+        avatar_url: avatarUrl || undefined,
+        updated_at: new Date().toISOString(),
+      });
+      await refreshProfile();
       toast.showSuccess('Profile settings saved successfully!');
     } catch (error) {
       console.error('Error saving profile:', error);

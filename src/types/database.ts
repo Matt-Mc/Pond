@@ -29,6 +29,11 @@ export interface ProfileSettings {
   updated_at: string;
 }
 
+export type NotificationSettings = Pick<
+  ProfileSettings,
+  'notifications_enabled' | 'notify_friend_requests' | 'notify_comments'
+>;
+
 export type NotificationType =
   | 'friend_request_received'
   | 'friend_request_accepted'
@@ -105,4 +110,9 @@ export interface Comment {
   user_avatar_url?: string;
   content: string;
   created_at: string;
+}
+
+export interface PostCommentPreview {
+  comments: Comment[];
+  totalCount: number;
 }

@@ -5,7 +5,7 @@ import PostContent from './PostContent';
 import ImageGallery from './ImageGallery';
 import PostReactions from './PostReactions';
 import CommentSection from './CommentSection';
-import { PostWithProfile, ReactionGroup } from '../types/database';
+import { PostCommentPreview, PostWithProfile, ReactionGroup } from '../types/database';
 import ScalePressable from './ScalePressable';
 import { showConfirm } from '../lib/alerts';
 import { Button, ButtonText } from '../../components/ui/button';
@@ -15,6 +15,7 @@ interface PostCardProps {
     post: PostWithProfile;
     currentUserId?: string;
     reactions: ReactionGroup[];
+    commentPreview?: PostCommentPreview;
     onAddReaction: (emoji: string) => void;
     onRemoveReaction: (emoji: string) => void;
     onNavigateToProfile: (userId: string) => void;
@@ -26,6 +27,7 @@ export default function PostCard({
     post,
     currentUserId,
     reactions,
+    commentPreview,
     onAddReaction,
     onRemoveReaction,
     onNavigateToProfile,
@@ -94,7 +96,7 @@ export default function PostCard({
                             <Button
                                 onPress={() => onEdit(post)}
                                 size="xs"
-                                variant="ghost"
+                                variant="outline"
                                 className="rounded-full px-3 py-1.5 bg-pond-surface-muted hover:bg-pond-sand-light"
                             >
                                 <ButtonText className="text-xs font-medium text-pond-subtext">Edit</ButtonText>
@@ -104,7 +106,7 @@ export default function PostCard({
                             <Button
                                 onPress={handleDelete}
                                 size="xs"
-                                variant="ghost"
+                                variant="outline"
                                 className="rounded-full px-3 py-1.5 bg-pond-surface-muted hover:bg-pond-warm-light"
                             >
                                 <ButtonText className="text-xs font-medium text-pond-warm">Delete</ButtonText>
@@ -140,6 +142,7 @@ export default function PostCard({
                     postId={post.id}
                     postOwnerId={post.user_id}
                     onNavigateToProfile={onNavigateToProfile}
+                    initialPreview={commentPreview}
                 />
             </View>
         </View>

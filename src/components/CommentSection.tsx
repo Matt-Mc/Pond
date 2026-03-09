@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, Platform, Pressable } from 'react-native';
 import Avatar from './Avatar';
-import { Comment } from '../types/database';
+import { Comment, PostCommentPreview } from '../types/database';
 import { getComments, addComment, deleteComment } from '../lib/comments';
 import { useAuth } from '../lib/AuthContext';
-import { supabase } from '../lib/supabase';
 import { Input, InputField } from '../../components/ui/input';
 import { Button, ButtonText } from '../../components/ui/button';
 import { Pressable as GluestackPressable } from '../../components/ui/pressable';
@@ -13,49 +12,39 @@ interface CommentSectionProps {
     postId: string;
     postOwnerId: string;
     onNavigateToProfile?: (userId: string) => void;
+    initialPreview?: PostCommentPreview;
 }
 
 const VISIBLE_COMMENTS_COUNT = 3;
 
-export default function CommentSection({ postId, postOwnerId, onNavigateToProfile }: CommentSectionProps) {
-    const { user } = useAuth();
-    const [comments, setComments] = useState<Comment[]>([]);
+export default function CommentSection({ postId, postOwnerId, onNavigateToProfile, initialPreview }: CommentSectionProps) {
+    const { user, profile } = useAuth();
+    const [comments, setComments] = useState<Comment[]>(initialPreview?.comments || []);
+    const [totalCount, setTotalCount] = useState(initialPreview?.totalCount || 0);
     const [newComment, setNewComment] = useState('');
     const [showAllComments, setShowAllComments] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [userProfile, setUserProfile] = useState<{ display_name: string; avatar_url?: string } | null>(null);
+    const [isLoadingFullComments, setIsLoadingFullComments] = useState(false);
+    const [hasLoadedFullComments, setHasLoadedFullComments] = useState(
+        (initialPreview?.comments?.length || 0) >= (initialPreview?.totalCount || 0)
+    );
 
-    // Load comments and user profile on mount
     useEffect(() => {
-        loadComments();
-        if (user) {
-            loadUserProfile();
-        }
-    }, [postId, user?.id]);
-
-    const loadUserProfile = async () => {
-        if (!user) return;
-
-        const { data } = await supabase
-            .from('profiles')
-            .select('display_name, avatar_url')
-            .eq('id', user.id)
-            .single();
-
-        if (data) {
-            setUserProfile({
-                display_name: data.display_name || 'Anonymous',
-                avatar_url: data.avatar_url || undefined,
-            });
-        }
-    };
+        setComments(initialPreview?.comments || []);
+        setTotalCount(initialPreview?.totalCount || 0);
+        setShowAllComments(false);
+        setHasLoadedFullComments((initialPreview?.comments?.length || 0) >= (initialPreview?.totalCount || 0));
+    }, [initialPreview, postId]);
 
     const loadComments = async () => {
         const loadedComments = await getComments(postId);
         // Sort by created_at ascending (oldest first)
-        setComments(loadedComments.sort((a, b) =>
+        const sortedComments = loadedComments.sort((a, b) =>
             new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-        ));
+        );
+        setComments(sortedComments);
+        setTotalCount(sortedComments.length);
+        setHasLoadedFullComments(true);
     };
 
     const handleSubmitComment = async () => {
@@ -63,8 +52,8 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
 
         setIsSubmitting(true);
         try {
-            const displayName = userProfile?.display_name || 'Anonymous';
-            const avatarUrl = userProfile?.avatar_url;
+            const displayName = profile?.display_name || user.user_metadata?.display_name || 'Anonymous';
+            const avatarUrl = profile?.avatar_url || undefined;
 
             const comment = await addComment(
                 postId,
@@ -76,6 +65,7 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
 
             if (comment) {
                 setComments(prev => [...prev, comment]);
+                setTotalCount(prev => prev + 1);
                 setNewComment('');
                 // Auto-expand if we just added a comment that's beyond the visible limit
                 if (comments.length >= VISIBLE_COMMENTS_COUNT) {
@@ -93,7 +83,18 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
         const success = await deleteComment(postId, commentId);
         if (success) {
             setComments(prev => prev.filter(c => c.id !== commentId));
+            setTotalCount(prev => Math.max(prev - 1, 0));
         }
+    };
+
+    const handleShowAllComments = async () => {
+        if (!showAllComments && !hasLoadedFullComments && totalCount > comments.length) {
+            setIsLoadingFullComments(true);
+            await loadComments();
+            setIsLoadingFullComments(false);
+        }
+
+        setShowAllComments(true);
     };
 
     const formatTimestamp = (dateString: string): string => {
@@ -121,23 +122,29 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
         ? comments
         : comments.slice(-VISIBLE_COMMENTS_COUNT);
 
-    const hiddenCount = comments.length - VISIBLE_COMMENTS_COUNT;
+    const hiddenCount = Math.max(totalCount - VISIBLE_COMMENTS_COUNT, 0);
 
     return (
         <View className="mt-4 pt-4 border-t border-pond-border-light">
             {/* Comments List */}
-            {comments.length > 0 && (
+            {totalCount > 0 && (
                 <View className="mb-3">
                     {/* Show all comments button */}
                     {!showAllComments && hiddenCount > 0 && (
                         <GluestackPressable
-                            onPress={() => setShowAllComments(true)}
+                            onPress={() => { void handleShowAllComments(); }}
                             className="mb-3 self-start rounded-full border border-pond-accent-subtle bg-pond-accent-light px-3 py-1.5"
                         >
                             <Text className="text-pond-accent text-xs font-semibold">
-                                View all {comments.length} comments
+                                View all {totalCount} comments
                             </Text>
                         </GluestackPressable>
+                    )}
+
+                    {isLoadingFullComments && (
+                        <Text className="mb-3 text-xs font-medium text-pond-subtext">
+                            Loading comments...
+                        </Text>
                     )}
 
                     {/* Comment items */}
@@ -235,8 +242,8 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
             {user && (
                 <View className="flex-row items-center rounded-2xl border border-pond-border bg-pond-surface px-2 py-2 shadow-soft-xs">
                     <Avatar
-                        avatarUrl={userProfile?.avatar_url}
-                        displayName={userProfile?.display_name || 'You'}
+                        avatarUrl={profile?.avatar_url}
+                        displayName={profile?.display_name || user.user_metadata?.display_name || 'You'}
                         size="sm"
                         className="mr-2"
                     />

@@ -135,7 +135,7 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
             </View>
             <View className="items-center">
               <Text className="text-3xl font-heading font-bold text-pond-text">
-                {stats.pending_invites || 0}
+                {stats.invite_rank || 0}
               </Text>
               <Text className="text-pond-subtext text-xs mt-1">Rank</Text>
             </View>

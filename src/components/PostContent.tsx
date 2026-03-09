@@ -1,6 +1,7 @@
 import React from 'react';
-import { Text, View, Platform, Linking } from 'react-native';
+import { Text, View, Platform } from 'react-native';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
+import { openExternalUrl } from '../lib/externalUrls';
 
 // Conditionally import Markdown only for native platforms
 let Markdown: any = null;
@@ -181,8 +182,8 @@ export default function PostContent({ content }: PostContentProps) {
           key={node.key}
           style={styles.link}
           onPress={() => {
-            if (Platform.OS !== 'web' && href) {
-              Linking.openURL(href);
+            if (href) {
+              void openExternalUrl(href);
             }
           }}
         >
@@ -269,9 +270,7 @@ export default function PostContent({ content }: PostContentProps) {
                   key={partKey++}
                   style={{ color: palette.accent, textDecorationLine: 'underline' }}
                   onPress={() => {
-                    if (typeof window !== 'undefined' && href) {
-                      window.open(href, '_blank');
-                    }
+                    void openExternalUrl(href);
                   }}
                 >
                   {linkMatch[1]}

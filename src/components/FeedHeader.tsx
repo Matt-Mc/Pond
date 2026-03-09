@@ -30,40 +30,13 @@ interface SearchResult {
 }
 
 export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch, onNavigateToNotifications }: FeedHeaderProps) {
-  const { user, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showResults, setShowResults] = useState(false);
-
-  const loadProfileData = useCallback(async () => {
-    if (!user?.id) return;
-
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('avatar_url')
-        .eq('id', user.id)
-        .single();
-
-      if (error) throw error;
-      if (data?.avatar_url) {
-        setAvatarUrl(data.avatar_url);
-      }
-    } catch (error) {
-      console.error('Error loading profile data:', error);
-    }
-  }, [user?.id]);
-
-  // Load profile data
-  useEffect(() => {
-    if (user) {
-      loadProfileData();
-    }
-  }, [user, loadProfileData]);
 
   const handleSignOut = async () => {
     try {
@@ -130,7 +103,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   }, [searchQuery, handleSearch]);
 
   // Get user's display name or email
-  const displayName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
+  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
   return (
     <View className="bg-pond-surface/98 border-b border-pond-sand-subtle py-3 backdrop-blur-sm" style={{ zIndex: 100 }}>
@@ -141,7 +114,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
           onPress={onNavigateToProfile}
           className="flex-row items-center relative"
         >
-          <Avatar avatarUrl={avatarUrl} displayName={displayName} size="sm" />
+          <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="sm" />
         </Pressable>
 
         {/* Search bar */}

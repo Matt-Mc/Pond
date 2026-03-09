@@ -1,17 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, RefreshControl, Platform, LayoutAnimation, UIManager, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
-import { supabase } from '../lib/supabase';
-import { PostWithProfile, ReactionGroup } from '../types/database';
-import { getPostReactions, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
+import { PostCommentPreview, PostWithProfile, ReactionGroup } from '../types/database';
+import { getPostReactions, getPostReactionSummaries, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { useAuth } from '../lib/AuthContext';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import PostCard from '../components/PostCard';
 import { ScreenProps } from '../navigation/types';
 import { Button, ButtonText } from '../../components/ui/button';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
+import { getFeedPage } from '../lib/feed';
+import { getPostCommentsBatch } from '../lib/comments';
 
 const POSTS_PER_PAGE = 10;
 
@@ -31,9 +32,11 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
+  const [postComments, setPostComments] = useState<Record<string, PostCommentPreview>>({});
   const [showRefreshButton, setShowRefreshButton] = useState(false);
   const [refreshingFeed, setRefreshingFeed] = useState(false);
   const [noNewPosts, setNoNewPosts] = useState(false);
+  const postsRef = useRef<PostWithProfile[]>([]);
 
   const onNavigateToProfile = () => navigation.navigate('Profile');
   const onNavigateToSettings = () => navigation.navigate('Settings');
@@ -41,110 +44,39 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const onNavigateToSearch = (query: string) => navigation.navigate('SearchResults', { query });
   const onNavigateToNotifications = () => navigation.navigate('Notifications');
 
-  const fetchPosts = useCallback(async (forceRefresh: boolean = false, currentOffset: number = 0, shouldAnimate: boolean = false) => {
-    if (!user) return;
+  useEffect(() => {
+    postsRef.current = posts;
+  }, [posts]);
+
+  const mergePosts = (existingPosts: PostWithProfile[], newPosts: PostWithProfile[]) => {
+    const postMap = new Map<string, PostWithProfile>();
+
+    existingPosts.forEach(post => postMap.set(post.id, post));
+    newPosts.forEach(post => postMap.set(post.id, post));
+
+    return Array.from(postMap.values()).sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  };
+
+  const fetchPosts = useCallback(async (
+    forceRefresh: boolean = false,
+    currentOffset: number = 0,
+    shouldAnimate: boolean = false
+  ): Promise<PostWithProfile[]> => {
+    if (!user) return [];
 
     try {
-      // Get user's profile settings
-      const { data: settingsData, error: settingsError } = await supabase
-        .from('profile_settings')
-        .select('show_own_posts_in_feed')
-        .eq('user_id', user.id)
-        .single();
+      const fetchedPosts = await getFeedPage(currentOffset, POSTS_PER_PAGE);
+      const shouldMerge = currentOffset > 0 && postsRef.current.length > 0 && !forceRefresh;
+      const finalPosts = shouldMerge
+        ? mergePosts(postsRef.current, fetchedPosts)
+        : fetchedPosts;
+      const targetPostIds = shouldMerge
+        ? fetchedPosts.map(post => post.id)
+        : finalPosts.map(post => post.id);
 
-      if (settingsError) {
-        console.error('Error fetching profile settings:', settingsError);
-      }
-
-      const showOwnPosts = settingsData?.show_own_posts_in_feed || false;
-
-      // Get list of accepted friends
-      const { data: friendshipsData, error: friendshipsError } = await supabase
-        .from('friendships')
-        .select('user_id_1, user_id_2')
-        .eq('status', 'accepted')
-        .or(`user_id_1.eq.${user.id},user_id_2.eq.${user.id}`);
-
-      if (friendshipsError) {
-        throw friendshipsError;
-      }
-
-      // Extract friend IDs (the other user in each friendship)
-      let userIdsToFetch = friendshipsData?.map(friendship =>
-        friendship.user_id_1 === user.id ? friendship.user_id_2 : friendship.user_id_1
-      ) || [];
-
-      // Include own posts if setting is enabled OR if user has no friends (better onboarding)
-      const hasFriends = userIdsToFetch.length > 0;
-      if (showOwnPosts || !hasFriends) {
-        userIdsToFetch = [...userIdsToFetch, user.id];
-      }
-
-      // Fetch posts with pagination
-      let postsData;
-      if (userIdsToFetch.length > 0) {
-        const { data, error: postsError } = await supabase
-          .from('posts')
-          .select('*')
-          .in('user_id', userIdsToFetch)
-          .order('created_at', { ascending: false })
-          .range(currentOffset, currentOffset + POSTS_PER_PAGE - 1);
-
-        if (postsError) {
-          throw postsError;
-        }
-
-        postsData = data;
-
-        // Check if there are more posts to load
-        setHasMore(data.length === POSTS_PER_PAGE);
-      } else {
-        // No friends and not showing own posts, show empty feed
-        postsData = [];
-      }
-
-      // Fetch profiles for all unique user IDs
-      const userIds = [...new Set(postsData?.map(post => post.user_id) || [])];
-
-      let profilesData = [];
-      if (userIds.length > 0) {
-        const { data, error: profilesError } = await supabase
-          .from('profiles')
-          .select('*')
-          .in('id', userIds);
-
-        if (profilesError) {
-          throw profilesError;
-        }
-
-        profilesData = data || [];
-      }
-
-      // Map profiles to posts
-      const newPostsWithProfiles = postsData?.map(post => ({
-        ...post,
-        profiles: profilesData?.find(profile => profile.id === post.user_id) || null,
-      })) || [];
-
-      // Merge with existing posts when loading more
-      let finalPosts: PostWithProfile[];
-      if (currentOffset > 0 && posts.length > 0 && !forceRefresh) {
-        // When loading more, append new posts to existing ones
-        const postMap = new Map<string, PostWithProfile>();
-
-        // Add existing posts
-        posts.forEach(post => postMap.set(post.id, post));
-
-        // Add new posts (will overwrite if duplicate)
-        (newPostsWithProfiles as PostWithProfile[]).forEach(post => postMap.set(post.id, post));
-
-        // Convert back to array and sort by creation date (newest first)
-        finalPosts = Array.from(postMap.values()).sort(
-          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
-      } else {
-        finalPosts = newPostsWithProfiles as PostWithProfile[];
-      }
+      setHasMore(fetchedPosts.length === POSTS_PER_PAGE);
 
       // Animate layout changes if requested
       if (shouldAnimate) {
@@ -154,27 +86,22 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
       // Update state with merged posts
       setPosts(finalPosts);
 
-      // Fetch reactions for all posts
-      await fetchReactions(finalPosts.map(p => p.id), user.id);
+      const [reactionsMap, commentsMap] = await Promise.all([
+        getPostReactionSummaries(targetPostIds),
+        getPostCommentsBatch(targetPostIds),
+      ]);
+
+      setPostReactions(prev => shouldMerge ? { ...prev, ...reactionsMap } : reactionsMap);
+      setPostComments(prev => shouldMerge ? { ...prev, ...commentsMap } : commentsMap);
+
+      return finalPosts;
     } catch (error: any) {
       console.error('Error fetching posts:', error);
+      return postsRef.current;
     } finally {
       setLoading(false);
     }
-  }, [posts, user]);
-
-  const fetchReactions = async (postIds: string[], userId: string) => {
-    const reactionsMap: Record<string, ReactionGroup[]> = {};
-
-    await Promise.all(
-      postIds.map(async (postId) => {
-        const reactions = await getPostReactions(postId, userId);
-        reactionsMap[postId] = reactions;
-      })
-    );
-
-    setPostReactions(reactionsMap);
-  };
+  }, [user]);
 
   const handleAddReaction = async (postId: string, emoji: string) => {
     if (!user) return;
@@ -227,7 +154,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
 
   useEffect(() => {
     fetchPosts(false, 0);
-  }, []);
+  }, [fetchPosts]);
 
   // Show refresh button after 1 minute
   useEffect(() => {
@@ -255,12 +182,12 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
 
     setOffset(0);
     setHasMore(true);
-    await fetchPosts(true, 0);
+    const refreshedPosts = await fetchPosts(true, 0);
 
     setRefreshingFeed(false);
 
-    const newPostCount = posts.length;
-    const newTopPostId = posts[0]?.id;
+    const newPostCount = refreshedPosts.length;
+    const newTopPostId = refreshedPosts[0]?.id;
 
     if (newPostCount === currentPostCount && newTopPostId === currentTopPostId) {
       setNoNewPosts(true);
@@ -376,6 +303,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
                     post={post}
                     currentUserId={user?.id}
                     reactions={postReactions[post.id] || []}
+                    commentPreview={postComments[post.id]}
                     onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
                     onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
                     onNavigateToProfile={onNavigateToUserProfile}

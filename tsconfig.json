@@ -11,5 +11,8 @@
         "./tailwind.config.js"
       ]
     }
-  }
+  },
+  "exclude": [
+    "pond"
+  ]
 }

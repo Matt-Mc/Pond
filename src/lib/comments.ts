@@ -1,5 +1,16 @@
 import { supabase } from './supabase';
-import { Comment } from '../types/database';
+import { Comment, PostCommentPreview } from '../types/database';
+
+interface CommentBatchRow {
+    post_id: string;
+    id: string;
+    user_id: string;
+    content: string;
+    created_at: string;
+    user_display_name: string;
+    user_avatar_url?: string | null;
+    comment_count: number | string;
+}
 
 /**
  * Get comments for a specific post with user profile info
@@ -120,4 +131,45 @@ export async function getCommentCount(postId: string): Promise<number> {
     }
 
     return count || 0;
+}
+
+export async function getPostCommentsBatch(
+    postIds: string[],
+    limitPerPost: number = 3
+): Promise<Record<string, PostCommentPreview>> {
+    if (postIds.length === 0) {
+        return {};
+    }
+
+    const { data, error } = await supabase.rpc('get_post_comments_batch', {
+        p_post_ids: postIds,
+        p_limit_per_post: limitPerPost,
+    });
+
+    if (error) {
+        console.error('Error fetching batched comments:', error);
+        return {};
+    }
+
+    const grouped = postIds.reduce<Record<string, PostCommentPreview>>((acc, postId) => {
+        acc[postId] = { comments: [], totalCount: 0 };
+        return acc;
+    }, {});
+
+    (data || []).forEach((row: CommentBatchRow) => {
+        const preview = grouped[row.post_id] || { comments: [], totalCount: 0 };
+        preview.totalCount = Number(row.comment_count || preview.totalCount);
+        preview.comments.push({
+            id: row.id,
+            post_id: row.post_id,
+            user_id: row.user_id,
+            user_display_name: row.user_display_name || 'Anonymous',
+            user_avatar_url: row.user_avatar_url || undefined,
+            content: row.content,
+            created_at: row.created_at,
+        });
+        grouped[row.post_id] = preview;
+    });
+
+    return grouped;
 }

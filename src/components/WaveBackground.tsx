@@ -69,6 +69,11 @@ export default function WaveBackground({ children, style, className }: WaveBackg
     opacity: 0.25,
   }));
 
+  const getWaveStyle = (gradient: string, fallbackColor: string) =>
+    Platform.OS === 'web'
+      ? ({ backgroundImage: gradient } as any)
+      : { backgroundColor: fallbackColor };
+
   return (
     <View className={className} style={[{ position: 'relative' }, style]}>
       {/* Wave layers behind */}
@@ -94,7 +99,10 @@ export default function WaveBackground({ children, style, className }: WaveBackg
               width: 320,
               height: 320,
               borderRadius: 160,
-              background: 'radial-gradient(circle, rgba(29, 78, 216, 0.4) 0%, rgba(30, 64, 175, 0.25) 40%, rgba(30, 64, 175, 0.1) 60%, transparent 75%)',
+              ...getWaveStyle(
+                'radial-gradient(circle, rgba(29, 78, 216, 0.4) 0%, rgba(30, 64, 175, 0.25) 40%, rgba(30, 64, 175, 0.1) 60%, transparent 75%)',
+                'rgba(29, 78, 216, 0.18)'
+              ),
             },
             wave3Style,
           ]}
@@ -107,7 +115,10 @@ export default function WaveBackground({ children, style, className }: WaveBackg
               width: 260,
               height: 260,
               borderRadius: 130,
-              background: 'radial-gradient(circle, rgba(37, 99, 235, 0.45) 0%, rgba(29, 78, 216, 0.3) 40%, rgba(29, 78, 216, 0.15) 60%, transparent 75%)',
+              ...getWaveStyle(
+                'radial-gradient(circle, rgba(37, 99, 235, 0.45) 0%, rgba(29, 78, 216, 0.3) 40%, rgba(29, 78, 216, 0.15) 60%, transparent 75%)',
+                'rgba(37, 99, 235, 0.18)'
+              ),
             },
             wave2Style,
           ]}
@@ -120,7 +131,10 @@ export default function WaveBackground({ children, style, className }: WaveBackg
               width: 200,
               height: 200,
               borderRadius: 100,
-              background: 'radial-gradient(circle, rgba(59, 130, 246, 0.5) 0%, rgba(37, 99, 235, 0.35) 40%, rgba(37, 99, 235, 0.2) 60%, transparent 75%)',
+              ...getWaveStyle(
+                'radial-gradient(circle, rgba(59, 130, 246, 0.5) 0%, rgba(37, 99, 235, 0.35) 40%, rgba(37, 99, 235, 0.2) 60%, transparent 75%)',
+                'rgba(59, 130, 246, 0.22)'
+              ),
             },
             wave1Style,
           ]}

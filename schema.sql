@@ -806,10 +806,7 @@ CREATE POLICY "Users can view referrals they're involved in"
     TO authenticated
     USING (auth.uid() = inviter_id OR auth.uid() = invitee_id);
 
-CREATE POLICY "Users can view all referrals for leaderboard"
-    ON user_referrals FOR SELECT
-    TO authenticated
-    USING (true);  -- Allow viewing for leaderboard functionality
+DROP POLICY IF EXISTS "Users can view all referrals for leaderboard" ON user_referrals;
 
 -- ============================================================================
 -- MISSING RPC FUNCTIONS
@@ -826,6 +823,10 @@ RETURNS integer AS $$
 DECLARE
     friend_count integer;
 BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication required';
+    END IF;
+
     -- Count friendships where user is either user_id_1 or user_id_2 and status is 'accepted'
     SELECT COUNT(*)
     INTO friend_count
@@ -835,7 +836,7 @@ BEGIN
 
     RETURN friend_count;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- -----------------------------------------------------------------------------
 -- Function: generate_invite_code
@@ -853,6 +854,10 @@ DECLARE
     attempt integer := 0;
     code_exists boolean;
 BEGIN
+    IF auth.uid() IS NULL OR auth.uid() <> target_user_id THEN
+        RAISE EXCEPTION 'Unauthorized invite code generation';
+    END IF;
+
     -- Try to generate a unique code (with collision handling)
     WHILE attempt < max_attempts LOOP
         attempt := attempt + 1;
@@ -881,7 +886,7 @@ BEGIN
     -- If we couldn't generate a unique code after max_attempts, raise an error
     RAISE EXCEPTION 'Failed to generate unique invite code after % attempts', max_attempts;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- -----------------------------------------------------------------------------
 -- Function: record_invite_referral
@@ -895,7 +900,38 @@ CREATE OR REPLACE FUNCTION record_invite_referral(
     p_invitee_id uuid
 )
 RETURNS boolean AS $$
+DECLARE
+    actual_inviter_id uuid;
+    invite_code invite_codes%ROWTYPE;
 BEGIN
+    IF auth.uid() IS NULL OR auth.uid() <> p_invitee_id THEN
+        RETURN false;
+    END IF;
+
+    SELECT *
+    INTO invite_code
+    FROM invite_codes
+    WHERE id = p_invite_code_id
+      AND is_active = true;
+
+    IF NOT FOUND THEN
+        RETURN false;
+    END IF;
+
+    IF invite_code.expires_at IS NOT NULL AND invite_code.expires_at < now() THEN
+        RETURN false;
+    END IF;
+
+    IF invite_code.max_uses IS NOT NULL AND invite_code.uses_count >= invite_code.max_uses THEN
+        RETURN false;
+    END IF;
+
+    actual_inviter_id := invite_code.user_id;
+
+    IF actual_inviter_id = p_invitee_id THEN
+        RETURN false;
+    END IF;
+
     -- Check if referral already exists (each user can only be invited once)
     IF EXISTS (
         SELECT 1 FROM user_referrals
@@ -906,7 +942,7 @@ BEGIN
 
     -- Insert the new referral record
     INSERT INTO user_referrals (inviter_id, invitee_id, invite_code_id)
-    VALUES (p_inviter_id, p_invitee_id, p_invite_code_id);
+    VALUES (actual_inviter_id, p_invitee_id, p_invite_code_id);
 
     -- Update the invite code's usage count
     UPDATE invite_codes
@@ -919,7 +955,7 @@ EXCEPTION
         -- Handle race condition where two users try to use same code simultaneously
         RETURN false;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- -----------------------------------------------------------------------------
 -- Function: get_invite_stats
@@ -927,6 +963,8 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- Uses SECURITY DEFINER to bypass RLS and calculate accurate rankings
 -- Returns: Table with successful_signups count and invite_rank
 -- -----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS get_invite_stats(uuid);
+
 CREATE OR REPLACE FUNCTION get_invite_stats(target_user_id uuid)
 RETURNS TABLE (
     successful_signups integer,
@@ -936,6 +974,10 @@ DECLARE
     user_signup_count integer;
     user_rank integer;
 BEGIN
+    IF auth.uid() IS NULL OR auth.uid() <> target_user_id THEN
+        RAISE EXCEPTION 'Unauthorized invite stats access';
+    END IF;
+
     -- Count successful signups for the target user
     SELECT COUNT(*)
     INTO user_signup_count
@@ -959,7 +1001,7 @@ BEGIN
     -- Return the results
     RETURN QUERY SELECT user_signup_count, user_rank;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- -----------------------------------------------------------------------------
 -- Function: get_top_inviters
@@ -967,6 +1009,8 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- Uses SECURITY DEFINER to bypass RLS for accurate leaderboard data
 -- Returns: Table of top inviters with profile information and signup counts
 -- -----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS get_top_inviters(integer);
+
 CREATE OR REPLACE FUNCTION get_top_inviters(max_limit integer DEFAULT 10)
 RETURNS TABLE (
     user_id uuid,
@@ -974,7 +1018,13 @@ RETURNS TABLE (
     avatar_url text,
     successful_signups bigint
 ) AS $$
+DECLARE
+    effective_limit integer := greatest(least(coalesce(max_limit, 10), 100), 1);
 BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication required';
+    END IF;
+
     RETURN QUERY
     SELECT
         p.id as user_id,
@@ -986,6 +1036,317 @@ BEGIN
     WHERE ur.signup_completed_at IS NOT NULL
     GROUP BY p.id, p.display_name, p.avatar_url
     ORDER BY successful_signups DESC
-    LIMIT max_limit;
+    LIMIT effective_limit;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- -----------------------------------------------------------------------------
+-- Function: validate_invite_code
+-- Purpose: Validate invite codes without exposing the full invite_codes table
+-- Returns: Minimal invite redemption payload
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION validate_invite_code(p_code text)
+RETURNS TABLE (
+    valid boolean,
+    invite_code_id uuid,
+    code text,
+    uses_count integer,
+    max_uses integer,
+    expires_at timestamp with time zone,
+    error text
+) AS $$
+DECLARE
+    invite_record invite_codes%ROWTYPE;
+BEGIN
+    IF p_code IS NULL OR btrim(p_code) = '' THEN
+        RETURN QUERY
+        SELECT false, NULL::uuid, NULL::text, NULL::integer, NULL::integer, NULL::timestamptz, 'Please enter an invite code';
+        RETURN;
+    END IF;
+
+    SELECT *
+    INTO invite_record
+    FROM invite_codes
+    WHERE code = upper(btrim(p_code))
+      AND is_active = true
+    LIMIT 1;
+
+    IF NOT FOUND THEN
+        RETURN QUERY
+        SELECT false, NULL::uuid, NULL::text, NULL::integer, NULL::integer, NULL::timestamptz, 'Invalid invite code';
+        RETURN;
+    END IF;
+
+    IF invite_record.expires_at IS NOT NULL AND invite_record.expires_at < now() THEN
+        RETURN QUERY
+        SELECT false, NULL::uuid, invite_record.code, invite_record.uses_count, invite_record.max_uses, invite_record.expires_at, 'This invite code has expired';
+        RETURN;
+    END IF;
+
+    IF invite_record.max_uses IS NOT NULL AND invite_record.uses_count >= invite_record.max_uses THEN
+        RETURN QUERY
+        SELECT false, NULL::uuid, invite_record.code, invite_record.uses_count, invite_record.max_uses, invite_record.expires_at, 'This invite code has reached its maximum uses';
+        RETURN;
+    END IF;
+
+    RETURN QUERY
+    SELECT true, invite_record.id, invite_record.code, invite_record.uses_count, invite_record.max_uses, invite_record.expires_at, NULL::text;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- -----------------------------------------------------------------------------
+-- Function: get_user_referrals
+-- Purpose: Return the current user's referral list with invitee profile fields
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION get_user_referrals(target_user_id uuid)
+RETURNS TABLE (
+    id uuid,
+    inviter_id uuid,
+    invitee_id uuid,
+    invite_code_id uuid,
+    invited_at timestamp with time zone,
+    signup_completed_at timestamp with time zone,
+    invitee_display_name text,
+    invitee_avatar_url text
+) AS $$
+BEGIN
+    IF auth.uid() IS NULL OR auth.uid() <> target_user_id THEN
+        RAISE EXCEPTION 'Unauthorized referral access';
+    END IF;
+
+    RETURN QUERY
+    SELECT
+        ur.id,
+        ur.inviter_id,
+        ur.invitee_id,
+        ur.invite_code_id,
+        ur.invited_at,
+        ur.signup_completed_at,
+        p.display_name,
+        p.avatar_url
+    FROM user_referrals ur
+    LEFT JOIN profiles p ON p.id = ur.invitee_id
+    WHERE ur.inviter_id = target_user_id
+      AND ur.signup_completed_at IS NOT NULL
+    ORDER BY ur.invited_at DESC;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- -----------------------------------------------------------------------------
+-- Function: get_feed_page
+-- Purpose: Return a feed page with author profile data and visibility rules applied
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION get_feed_page(p_offset integer, p_limit integer)
+RETURNS TABLE (
+    id uuid,
+    user_id uuid,
+    content text,
+    image_url text[],
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    profile_id uuid,
+    profile_display_name text,
+    profile_avatar_url text,
+    profile_bio text,
+    profile_created_at timestamp with time zone,
+    profile_updated_at timestamp with time zone
+) AS $$
+DECLARE
+    viewer_id uuid := auth.uid();
+    show_own_posts boolean := false;
+    effective_offset integer := greatest(coalesce(p_offset, 0), 0);
+    effective_limit integer := greatest(least(coalesce(p_limit, 10), 50), 1);
+BEGIN
+    IF viewer_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication required';
+    END IF;
+
+    SELECT coalesce(ps.show_own_posts_in_feed, false)
+    INTO show_own_posts
+    FROM profile_settings ps
+    WHERE ps.user_id = viewer_id;
+
+    RETURN QUERY
+    WITH friend_ids AS (
+        SELECT
+            CASE
+                WHEN f.user_id_1 = viewer_id THEN f.user_id_2
+                ELSE f.user_id_1
+            END AS friend_id
+        FROM friendships f
+        WHERE f.status = 'accepted'
+          AND (f.user_id_1 = viewer_id OR f.user_id_2 = viewer_id)
+    ),
+    allowed_users AS (
+        SELECT friend_id AS user_id FROM friend_ids
+        UNION
+        SELECT viewer_id WHERE show_own_posts OR NOT EXISTS (SELECT 1 FROM friend_ids)
+    )
+    SELECT
+        p.id,
+        p.user_id,
+        p.content,
+        p.image_url,
+        p.created_at,
+        p.updated_at,
+        pr.id,
+        pr.display_name,
+        pr.avatar_url,
+        pr.bio,
+        pr.created_at,
+        pr.updated_at
+    FROM posts p
+    INNER JOIN allowed_users au ON au.user_id = p.user_id
+    INNER JOIN profiles pr ON pr.id = p.user_id
+    ORDER BY p.created_at DESC
+    OFFSET effective_offset
+    LIMIT effective_limit;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- -----------------------------------------------------------------------------
+-- Function: get_post_reaction_summaries
+-- Purpose: Return grouped reaction data for a batch of post IDs
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION get_post_reaction_summaries(p_post_ids uuid[])
+RETURNS TABLE (
+    post_id uuid,
+    emoji text,
+    count bigint,
+    user_has_reacted boolean,
+    recent_user_names text[]
+) AS $$
+DECLARE
+    viewer_id uuid := auth.uid();
+BEGIN
+    IF viewer_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication required';
+    END IF;
+
+    RETURN QUERY
+    WITH ranked_reactions AS (
+        SELECT
+            pr.post_id,
+            pr.emoji,
+            pr.user_id,
+            pr.created_at,
+            coalesce(p.display_name, 'Anonymous') AS display_name,
+            row_number() OVER (
+                PARTITION BY pr.post_id, pr.emoji
+                ORDER BY pr.created_at DESC
+            ) AS recent_rank
+        FROM post_reactions pr
+        LEFT JOIN profiles p ON p.id = pr.user_id
+        WHERE pr.post_id = ANY(p_post_ids)
+    )
+    SELECT
+        rr.post_id,
+        rr.emoji,
+        COUNT(*)::bigint AS count,
+        bool_or(rr.user_id = viewer_id) AS user_has_reacted,
+        coalesce(
+            array_agg(rr.display_name ORDER BY rr.created_at DESC)
+                FILTER (WHERE rr.recent_rank <= 5),
+            ARRAY[]::text[]
+        ) AS recent_user_names
+    FROM ranked_reactions rr
+    GROUP BY rr.post_id, rr.emoji;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- -----------------------------------------------------------------------------
+-- Function: get_post_comments_batch
+-- Purpose: Return recent comment previews and comment counts for post batches
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION get_post_comments_batch(
+    p_post_ids uuid[],
+    p_limit_per_post integer DEFAULT 3
+)
+RETURNS TABLE (
+    post_id uuid,
+    id uuid,
+    user_id uuid,
+    content text,
+    created_at timestamp with time zone,
+    user_display_name text,
+    user_avatar_url text,
+    comment_count bigint
+) AS $$
+DECLARE
+    effective_limit integer := greatest(least(coalesce(p_limit_per_post, 3), 20), 1);
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Authentication required';
+    END IF;
+
+    RETURN QUERY
+    WITH comment_counts AS (
+        SELECT
+            c.post_id,
+            COUNT(*)::bigint AS comment_count
+        FROM post_comments c
+        WHERE c.post_id = ANY(p_post_ids)
+        GROUP BY c.post_id
+    ),
+    ranked_comments AS (
+        SELECT
+            c.post_id,
+            c.id,
+            c.user_id,
+            c.content,
+            c.created_at,
+            coalesce(p.display_name, 'Anonymous') AS user_display_name,
+            p.avatar_url AS user_avatar_url,
+            row_number() OVER (
+                PARTITION BY c.post_id
+                ORDER BY c.created_at DESC
+            ) AS recent_rank
+        FROM post_comments c
+        LEFT JOIN profiles p ON p.id = c.user_id
+        WHERE c.post_id = ANY(p_post_ids)
+    )
+    SELECT
+        rc.post_id,
+        rc.id,
+        rc.user_id,
+        rc.content,
+        rc.created_at,
+        rc.user_display_name,
+        rc.user_avatar_url,
+        coalesce(cc.comment_count, 0) AS comment_count
+    FROM ranked_comments rc
+    LEFT JOIN comment_counts cc ON cc.post_id = rc.post_id
+    WHERE rc.recent_rank <= effective_limit
+    ORDER BY rc.post_id, rc.created_at ASC;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+REVOKE EXECUTE ON FUNCTION count_user_friends(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION count_user_friends(uuid) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION generate_invite_code(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION generate_invite_code(uuid) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION record_invite_referral(uuid, uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION record_invite_referral(uuid, uuid, uuid) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION get_invite_stats(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION get_invite_stats(uuid) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION get_top_inviters(integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION get_top_inviters(integer) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION get_user_referrals(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION get_user_referrals(uuid) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION get_feed_page(integer, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION get_feed_page(integer, integer) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION get_post_reaction_summaries(uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION get_post_reaction_summaries(uuid[]) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION get_post_comments_batch(uuid[], integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION get_post_comments_batch(uuid[], integer) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION validate_invite_code(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION validate_invite_code(text) TO anon, authenticated;
