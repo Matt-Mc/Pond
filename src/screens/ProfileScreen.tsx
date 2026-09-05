@@ -297,7 +297,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   };
 
   const handleSaveEdit = async (postId: string) => {
-    if (editContent.trim().length === 0 && editImageUrls.length === 0 && newImageUris.length === 0) {
+    if (editContent.trim().length === 0 && editImageUrls.length === 0 && newImageUris.length === 0 && !posts.find(post => post.id === postId)?.event_title) {
       toast.showError('Post must have content or images');
       return;
     }

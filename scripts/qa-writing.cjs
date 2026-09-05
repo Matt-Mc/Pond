@@ -1,0 +1,147 @@
+const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const url = process.env.POND_PREVIEW_URL || 'http://localhost:8082';
+assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
+const out = path.resolve('.expo/qa-writing'); fs.mkdirSync(out, { recursive: true });
+const uid = '11111111-1111-4111-8111-111111111111', friendId = '22222222-2222-4222-8222-222222222222';
+const stamp = new Date().toISOString();
+const user = { id: uid, aud: 'authenticated', role: 'authenticated', email: 'alex@example.test', created_at: stamp, app_metadata: { provider: 'email' }, user_metadata: { display_name: 'Alex Reed' }, factors: [] };
+const profile = { id: uid, display_name: 'Alex Reed', bio: '', avatar_url: null, created_at: stamp, updated_at: stamp };
+const posts = Array.from({ length: 14 }, (_, i) => ({ id: 'post-' + i, user_id: friendId, content: 'A quiet moment ' + i,
+  image_url: [], created_at: new Date(Date.now() - (i + 1) * 3600000).toISOString(), updated_at: stamp,
+  profile_id: friendId, profile_display_name: 'Jamie Park', profile_avatar_url: null, profile_bio: '', profile_created_at: stamp, profile_updated_at: stamp }));
+
+async function fixtures(context) {
+  const state = { failPost: false, dailyCount: 0, writes: [], offsets: [], friends: 0 };
+  await context.addInitScript(({ user }) => {
+    if (!localStorage.getItem('pond.appearance.v1')) localStorage.setItem('pond.appearance.v1', JSON.stringify({ lighting: 'day', atmosphere: 'still' }));
+    localStorage.setItem('pwa-install-dismissed', String(Date.now() + 86400000));
+    if (!localStorage.getItem('sb-pond-preview-auth-token')) localStorage.setItem('sb-pond-preview-auth-token', JSON.stringify({ access_token: 'fixture', refresh_token: 'fixture', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user }));
+  }, { user });
+  await context.route('https://pond-preview.supabase.co/**', async route => {
+    const request = route.request(), u = new URL(request.url()), name = u.pathname.split('/').pop();
+    let data = [], status = 200, headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (request.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...headers, 'content-range': `0-0/${name === 'posts' ? state.dailyCount : 0}` } });
+    if (name === 'get_feed_page') { const { p_offset, p_limit } = request.postDataJSON(); state.offsets.push(p_offset); data = posts.slice(p_offset, p_offset + p_limit); }
+    else if (name === 'profiles') data = profile;
+    else if (name === 'user') data = user;
+    else if (name === 'count_user_friends') data = state.friends;
+    else if (name === 'posts' && request.method() === 'POST') {
+      state.writes.push(request.postDataJSON());
+      if (state.failPost) { status = 503; data = { message: 'Fixture offline' }; }
+      else { data = { id: 'published-' + state.writes.length }; state.dailyCount++; }
+    } else if (name === 'profile_settings') data = { show_own_posts_in_feed: true, show_email: false, notifications_enabled: true, notify_comments: true, notify_friend_requests: true };
+    else if (name === 'invite_codes') data = { id: 'invite', code: 'TESTPOND', user_id: uid, uses_count: 0, is_active: true, created_at: stamp };
+    else if (name === 'admin_users') data = null;
+    const single = request.headers().accept?.includes('vnd.pgrst.object');
+    if (single && Array.isArray(data)) data = data[0] || null;
+    await route.fulfill({ status, headers, body: JSON.stringify(data) });
+  });
+  await context.routeWebSocket('wss://pond-preview.supabase.co/**', () => {});
+  return state;
+}
+
+async function saved(page) { await page.getByText('Saved on this device', { exact: true }).waitFor(); }
+async function book(page, id = uid) {
+  return page.evaluate(id => new Promise((resolve, reject) => {
+    const open = indexedDB.open('pond-writing', 1);
+    open.onsuccess = () => { const req = open.result.transaction('drafts').objectStore('drafts').get('pond.drafts.v1:' + id); req.onsuccess = () => resolve(req.result ? JSON.parse(req.result) : null); req.onerror = reject; };
+    open.onerror = reject;
+  }), id);
+}
+
+async function run() {
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.POND_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const state = await fixtures(context), page = await context.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.setDefaultTimeout(20000);
+  await page.goto(url);
+  await page.getByRole('textbox', { name: 'Your post', exact: true }).waitFor({ timeout: 90000 });
+  await page.getByTestId('welcome-card').waitFor();
+  await page.getByRole('button', { name: 'Share a first moment', exact: true }).click();
+  assert.equal(await page.getByRole('textbox', { name: 'Your post', exact: true }).evaluate(el => el === document.activeElement), true);
+  await page.getByRole('button', { name: 'Dismiss getting started' }).click();
+  const editor = page.getByRole('textbox', { name: 'Your post', exact: true });
+  await editor.fill('A small moment worth keeping.');
+  await editor.press('Control+a');
+  await page.getByRole('button', { name: 'Bold', exact: true }).click();
+  assert.equal(await editor.locator('strong').innerText(), 'A small moment worth keeping.');
+  await saved(page);
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await page.getByTestId('post-preview').getByText('A small moment worth keeping.', { exact: true }).waitFor();
+  await page.screenshot({ path: path.join(out, 'preview-desktop.png') });
+  await page.reload(); await editor.waitFor();
+  assert.equal(await editor.locator('strong').innerText(), 'A small moment worth keeping.');
+  assert.equal(await page.getByTestId('welcome-card').count(), 0);
+  await page.getByRole('button', { name: 'Save for later', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Your post"]').textContent === '');
+  await editor.fill('A second thought'); await saved(page);
+  let snapshot = await book(page); assert.equal(snapshot.drafts.filter(d => d.content).length, 2);
+  await page.getByRole('button', { name: 'Drafts (2)', exact: true }).click();
+  await page.getByRole('button', { name: /A small moment worth keeping/ }).click();
+  await editor.locator('strong').waitFor();
+  // A failed publish must leave the draft and its formatting untouched.
+  state.failPost = true;
+  await page.getByRole('button', { name: 'Share moment', exact: true }).click();
+  await page.getByText('Your post could not be shared. Your writing is still here; try again when you’re ready.', { exact: true }).waitFor();
+  assert.equal(await editor.locator('strong').count(), 1);
+  state.failPost = false;
+  await page.getByRole('button', { name: 'Share moment', exact: true }).click();
+  await page.getByText('Your moment is in the pond.', { exact: true }).waitFor();
+  snapshot = await book(page);
+  assert.equal(snapshot.drafts.filter(d => d.content).length, 1);
+  assert.equal(snapshot.drafts.find(d => d.content).content, 'A second thought');
+  assert.match(state.writes[1].content, /\*\*A small moment worth keeping\.\*\*/);
+  // Save a real photo into the browser draft store and restore it on reload.
+  await editor.fill('A photograph for later');
+  const chooserPromise = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add photos', exact: true }).click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles(path.resolve('assets/icon.png'));
+  await page.getByRole('button', { name: 'Remove photo 1' }).waitFor(); await saved(page);
+  snapshot = await book(page); assert.match(snapshot.drafts.find(d => d.id === snapshot.activeId).imageUris[0], /^data:image\/jpeg;base64,/);
+  await page.reload(); await page.getByRole('button', { name: 'Remove photo 1' }).waitFor();
+  await page.screenshot({ path: path.join(out, 'composer-desktop.png') });
+  for (const width of [360, 390, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page overflow ' + width);
+    const box = await page.getByTestId('writing-space').boundingBox();
+    assert.ok(box.width <= width, 'composer overflow ' + width);
+    await page.screenshot({ path: path.join(out, 'composer-' + width + '.png') });
+  }
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.getByRole('button', { name: 'Load More', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark caught up', exact: true }).click();
+  await page.getByText('You’re all caught up.', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(id => localStorage.getItem('pond.catchup.v1:' + id), uid), posts[0].created_at);
+  await page.reload(); await page.getByText('You’re all caught up.', { exact: true }).waitFor();
+  assert.equal(await page.getByText('A quiet moment 0', { exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Browse older moments', exact: true }).click();
+  await page.getByText('A quiet moment 0', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'New for you', exact: true }).click();
+  await page.screenshot({ path: path.join(out, 'caught-up.png') });
+  // The next arrival is new, with the older-history boundary respected.
+  posts.unshift({ ...posts[0], id: 'new-arrival', content: 'A new hello', created_at: new Date().toISOString() });
+  await page.reload(); await page.getByText('A new hello', { exact: true }).waitFor();
+  assert.equal(await page.getByText('A quiet moment 0', { exact: true }).count(), 0);
+  // Night lighting and a full daily allowance keep drafts usable.
+  state.dailyCount = 5;
+  await page.evaluate(() => localStorage.setItem('pond.appearance.v1', JSON.stringify({ lighting: 'night', atmosphere: 'still' })));
+  await page.reload(); await editor.waitFor();
+  await page.getByText('Five moments shared today. Keep writing; your draft will be here tomorrow.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Share moment', exact: true }).isDisabled(), true);
+  await editor.fill('Still writing after five posts'); await saved(page);
+  await page.screenshot({ path: path.join(out, 'composer-night.png') });
+  // Another account on the same browser must not see this account's drafts.
+  await page.evaluate(id => { const key = 'sb-pond-preview-auth-token'; const session = JSON.parse(localStorage.getItem(key)); session.user.id = id; localStorage.setItem(key, JSON.stringify(session)); }, friendId);
+  await page.reload(); await editor.waitFor();
+  assert.equal((await editor.innerText()).trim(), '');
+  assert.ok((await book(page, uid)).drafts.some(d => d.content === 'Still writing after five posts'));
+  assert.deepEqual(errors, [], 'browser runtime errors');
+  console.log('PASS: onboarding, rich formatting, preview, multiple drafts, photo persistence, failed/successful publish, responsive layouts, catch-up, new arrivals, daily limit, night mode, account isolation. Screenshots: ' + out);
+  await browser.close();
+}
+if (require.main === module) run().catch(error => { console.error(error); process.exit(1); });
+module.exports = { fixtures, book, saved, uid };

@@ -1,6 +1,9 @@
 import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, RefreshControl, Platform, LayoutAnimation, UIManager, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, Platform, LayoutAnimation, UIManager, ActivityIndicator, Pressable } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import WelcomeCard from '../components/WelcomeCard';
+import { catchupPosts, parseCheckpoint, reachedCheckpoint } from '../lib/catchup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
@@ -44,6 +47,39 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const motionAllowed = useRef(motionScale > 0);
   motionAllowed.current = motionScale > 0;
   const postsRef = useRef<PostWithProfile[]>([]);
+  const [checkpoint, setCheckpoint] = useState<string | null>(null);
+  const [checkpointReady, setCheckpointReady] = useState(false);
+  const [checkpointError, setCheckpointError] = useState(false);
+  const [savingCheckpoint, setSavingCheckpoint] = useState(false);
+  const [allPosts, setAllPosts] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const [postVersion, setPostVersion] = useState(0);
+  const checkpointKey = `pond.catchup.v1:${user?.id}`;
+
+  const loadCheckpoint = useCallback(async () => {
+    setCheckpointError(false);
+    try {
+      setCheckpoint(parseCheckpoint(await AsyncStorage.getItem(checkpointKey)));
+      setCheckpointReady(true);
+    } catch { setCheckpointError(true); }
+  }, [checkpointKey]);
+  useEffect(() => { void loadCheckpoint(); }, [loadCheckpoint]);
+
+  const markCaughtUp = async () => {
+    // Use the newest fetched post, never the current clock: unseen arrivals stay new.
+    const through = posts[0]?.created_at;
+    if (!through || savingCheckpoint) return;
+    setSavingCheckpoint(true);
+    try {
+      await AsyncStorage.setItem(checkpointKey, through);
+      setCheckpoint(through); setAllPosts(false); setCheckpointError(false);
+    } catch { setCheckpointError(true); }
+    finally { setSavingCheckpoint(false); }
+  };
+  const newPosts = catchupPosts(posts, checkpoint);
+  const visiblePosts = allPosts ? posts : newPosts;
+  const endOfCatchup = reachedCheckpoint(posts, checkpoint, hasMore);
+  const canLoadMore = hasMore && (allPosts || !endOfCatchup);
 
   const onNavigateToProfile = () => navigation.navigate('Profile');
   const onNavigateToSettings = () => navigation.navigate('Settings');
@@ -219,6 +255,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   };
 
   const handlePostCreated = (postId?: string) => {
+    setPostVersion(version => version + 1);
     if (postId) {
       // Could track this if needed
     }
@@ -255,14 +292,33 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
         }
       >
         <View className="w-full max-w-3xl px-4 py-6">
-          <CreatePostBox onPostCreated={handlePostCreated} />
+          <WelcomeCard postVersion={postVersion} onProfile={() => navigation.navigate('Settings')}
+            onInvite={() => navigation.navigate('Invites')} onWrite={() => setFocusRequest(value => value + 1)} />
+          <CreatePostBox onPostCreated={handlePostCreated} focusRequest={focusRequest} />
+
+          <View style={{ marginBottom: 20, gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+              <Text style={{ color: palette.text, fontFamily: 'Manrope_600SemiBold', fontSize: 23 }}>Around the pond</Text>
+              <View style={{ flexDirection: 'row', backgroundColor: palette.surface, padding: 4, borderRadius: 24, borderWidth: 1, borderColor: palette.border }}>
+                {['New for you', 'All posts'].map((label, index) => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: allPosts === Boolean(index) }}
+                  onPress={() => setAllPosts(Boolean(index))} style={{ minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 20, backgroundColor: allPosts === Boolean(index) ? palette.surfaceMuted : 'transparent' }}>
+                  <Text style={{ color: allPosts === Boolean(index) ? palette.accent : palette.subtext, fontSize: 12 }}>{label}</Text>
+                </Pressable>)}
+              </View>
+            </View>
+            <Text style={{ color: palette.subtext, fontSize: 12 }}>{allPosts ? 'Every moment, in order.' : checkpoint ? 'Shared since you last marked your pond caught up.' : 'A few moments from your friends. Mark caught up when you’re ready.'}</Text>
+            {checkpointError && <View accessibilityRole="alert" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              <Text style={{ color: palette.danger, fontSize: 12 }}>Your reading progress couldn’t be {checkpointReady ? 'saved' : 'opened'}.</Text>
+              <Pressable accessibilityRole="button" onPress={checkpointReady ? markCaughtUp : loadCheckpoint} style={{ padding: 12 }}><Text style={{ color: palette.accent }}>Retry reading progress</Text></Pressable>
+            </View>}
+          </View>
 
           {/* Divider or Refresh Button */}
           {posts.length > 0 && showRefreshButton ? (
             <Animated.View
               entering={motionScale ? FadeIn.duration(800).delay(200) : undefined}
               exiting={motionScale ? FadeOut.duration(400) : undefined}
-              style={{ marginTop: 40, marginBottom: 40, alignItems: 'center' }}
+              style={{ marginBottom: 24, alignItems: 'center' }}
             >
               {refreshingFeed ? (
                 <Animated.View
@@ -301,7 +357,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
               )}
             </Animated.View>
           ) : (
-            <View className="border-b border-pond-sand-subtle my-10" />
+            null
           )}
 
           {feedError && (
@@ -313,7 +369,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
               </Button>
             </View>
           )}
-          {loading ? (
+          {loading || (!checkpointReady && !checkpointError) ? (
             <View className="py-8">
               <Text className="text-pond-subtext text-center text-base">
                 Loading posts...
@@ -321,7 +377,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
             </View>
           ) : posts.length > 0 ? (
             <>
-              {posts.map((post) => (
+              {visiblePosts.map((post) => (
                 <View key={post.id}>
                   <PostCard
                     post={post}
@@ -335,13 +391,15 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
                 </View>
               ))}
 
-              {!hasMore && <View className="items-center py-10">
+              {(!allPosts && endOfCatchup || allPosts && !hasMore) && <View className="items-center py-10">
                 <Text className="text-pond-accent text-xl mb-2">≈</Text>
-                <Text className="text-pond-text font-heading font-semibold">You’re all caught up.</Text>
-                <Text className="text-pond-subtext font-body text-sm mt-2">A little space for the rest of your day.</Text>
+                <Text className="text-pond-text font-heading font-semibold">{!allPosts && newPosts.length === 0 ? 'You’re all caught up.' : 'A little space for the rest of your day.'}</Text>
+                <Text className="text-pond-subtext font-body text-sm mt-2">{!allPosts && newPosts.length === 0 ? 'Older moments are always here when you want them.' : 'That’s the end of these moments. Take your time.'}</Text>
+                {newPosts.length > 0 && checkpointReady && <Button isDisabled={savingCheckpoint || Boolean(feedError)} onPress={markCaughtUp} variant="outline" className="mt-4 rounded-full"><ButtonText>{savingCheckpoint ? 'Saving your place…' : 'Mark caught up'}</ButtonText></Button>}
+                {!allPosts && <Pressable accessibilityRole="button" onPress={() => setAllPosts(true)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 }}><Text style={{ color: palette.accent }}>Browse older moments</Text></Pressable>}
               </View>}
               {/* Load More Button */}
-              {hasMore && (
+              {canLoadMore && (
                 <View className="py-6 items-center">
                   {loadingMore ? (
                     <ActivityIndicator size="large" color={palette.accent} />

@@ -29,7 +29,14 @@ export async function getFeedPage(
     throw error;
   }
 
-  return ((data || []) as FeedRow[]).map((row) => ({
+  const rows = (data || []) as FeedRow[];
+  if (!rows.length) return [];
+  const { data: events, error: eventError } = await supabase.from('posts')
+    .select('id,event_title,event_starts_at,event_ends_at,event_location,event_timezone,event_cancelled').in('id', rows.map(row => row.id));
+  if (eventError) throw eventError;
+  const eventById = new Map((events || []).map(event => [event.id, event]));
+  return rows.map((row) => ({
+    ...eventById.get(row.id),
     id: row.id,
     user_id: row.user_id,
     content: row.content,

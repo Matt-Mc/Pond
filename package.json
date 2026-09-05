@@ -11,6 +11,10 @@
     "build:pwa": "expo export --platform web && node scripts/inject-pwa.js && npx workbox-cli generateSW workbox-config.js",
     "typecheck": "tsc --noEmit",
     "test:appearance": "node --test scripts/test-appearance.cjs",
+    "test:writing": "node --test scripts/test-writing.cjs",
+    "test:events": "node --test scripts/test-events.cjs",
+    "qa:events": "node scripts/qa-events.cjs",
+    "qa:writing": "node scripts/qa-writing.cjs && node scripts/qa-writing-details.cjs",
     "qa:visual": "node scripts/qa-visual.cjs",
     "qa:pwa": "node scripts/qa-pwa.cjs"
   },
@@ -27,6 +31,10 @@
     "@react-navigation/native": "^7.1.25",
     "@react-navigation/native-stack": "^7.8.6",
     "@supabase/supabase-js": "^2.58.0",
+    "@tiptap/extension-placeholder": "3.31.3",
+    "@tiptap/markdown": "3.31.3",
+    "@tiptap/react": "3.31.3",
+    "@tiptap/starter-kit": "3.31.3",
     "expo": "~54.0.33",
     "expo-clipboard": "~8.0.8",
     "expo-file-system": "~19.0.21",
@@ -54,6 +62,7 @@
     "tailwind-variants": "^0.1.20"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.5.8",
     "@types/react": "~19.1.0",
     "babel-plugin-module-resolver": "^5.0.2",
     "babel-preset-expo": "~54.0.10",

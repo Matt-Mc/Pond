@@ -1,4 +1,13 @@
-export interface Post {
+export interface EventFields {
+  event_title?: string | null;
+  event_starts_at?: string | null;
+  event_ends_at?: string | null;
+  event_location?: string | null;
+  event_timezone?: string | null;
+  event_cancelled?: boolean;
+}
+
+export interface Post extends EventFields {
   id: string;
   user_id: string;
   content: string;
@@ -7,6 +16,9 @@ export interface Post {
   updated_at: string;
   profiles?: Profile;
 }
+
+export type RsvpStatus = 'going' | 'maybe' | 'not_going';
+export interface EventRsvp { post_id: string; user_id: string; status: RsvpStatus; }
 
 export interface Profile {
   id: string;

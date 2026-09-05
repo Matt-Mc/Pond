@@ -106,6 +106,71 @@
 :where(button, [role="button"], [role="radio"]) { min-height: 44px; }
 ::selection { background: rgb(var(--pond-accent-subtle)); color: rgb(var(--pond-text)); }
 html { background: rgb(var(--pond-page)); }
+
+/* The writing surface shares Pond's paper, ink and lighting palette. */
+.pond-editor-shell { min-width: 0; color: rgb(var(--pond-text)); }
+.pond-format-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px;
+  padding: 8px 14px; border-bottom: 1px solid rgb(var(--pond-border));
+  background: rgb(var(--pond-page-soft));
+}
+.pond-format-button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 6px; border: 0; border-radius: 9px;
+  background: transparent; color: rgb(var(--pond-subtext)); font-size: 17px;
+  font-family: 'Manrope_500Medium', sans-serif; cursor: pointer;
+}
+.pond-format-button:hover, .pond-format-button[aria-pressed="true"] {
+  background: rgb(var(--pond-accent-subtle)); color: rgb(var(--pond-accent));
+}
+.pond-format-button:disabled { opacity: .45; cursor: default; }
+.pond-format-divider { height: 18px; width: 1px; background: rgb(var(--pond-border)); margin: 0 6px; }
+.pond-editor {
+  min-height: 190px; padding: 22px; outline: none;
+  font-family: 'Manrope_400Regular', sans-serif; font-size: 17px; line-height: 1.8;
+  overflow-wrap: anywhere; cursor: text; caret-color: rgb(var(--pond-accent));
+}
+.pond-editor:focus-visible { box-shadow: inset 3px 0 0 rgb(var(--pond-accent-subtle)); }
+.pond-editor p { margin: 0 0 12px; }
+.pond-editor p:last-child { margin-bottom: 0; }
+.pond-editor p.is-editor-empty:first-child::before {
+  color: rgb(var(--pond-subtext)); content: attr(data-placeholder); float: left;
+  height: 0; pointer-events: none;
+}
+.pond-prose strong { font-weight: 700; font-family: 'Manrope_700Bold', sans-serif; }
+.pond-prose em { font-style: italic; }
+.pond-prose h1, .pond-prose h2, .pond-prose h3 {
+  font-family: 'Merriweather_400Regular', Georgia, serif; font-weight: 400;
+  margin: 16px 0 10px; line-height: 1.5;
+}
+.pond-prose h1 { font-size: 28px; }
+.pond-prose h2 { font-size: 23px; }
+.pond-prose h3 { font-size: 20px; }
+.pond-prose ul, .pond-prose ol { padding-left: 26px; margin: 10px 0; }
+.pond-prose ul { list-style: disc; }
+.pond-prose ol { list-style: decimal; }
+.pond-prose li p { margin-bottom: 4px; }
+.pond-prose blockquote { margin: 16px 0; padding: 8px 16px; border-left: 3px solid rgb(var(--pond-accent)); background: rgb(var(--pond-page-soft)); }
+.pond-prose a { color: rgb(var(--pond-accent)); text-decoration: underline; text-underline-offset: 3px; }
+.pond-prose code { background: rgb(var(--pond-surface-muted)); padding: 2px 5px; border-radius: 4px; font-family: monospace; }
+.pond-prose pre { white-space: pre-wrap; background: rgb(var(--pond-surface-muted)); padding: 12px; border-radius: 12px; }
+.pond-prose hr { border: 0; border-top: 1px solid rgb(var(--pond-border)); margin: 20px 0; }
+.pond-link-form {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 12px 20px; background: rgb(var(--pond-page-soft));
+  font-family: 'Manrope_400Regular', sans-serif; font-size: 13px;
+}
+.pond-link-form label { width: 100%; }
+.pond-link-form input { min-width: 0; flex: 1 1 180px; border: 1px solid rgb(var(--pond-border)); background: rgb(var(--pond-surface)); padding: 10px; border-radius: 8px; color: inherit; font-size: 16px; }
+.pond-link-form button { border: 0; background: transparent; color: rgb(var(--pond-accent)); padding: 10px; cursor: pointer; }
+.pond-link-form [role="alert"] { color: rgb(var(--pond-danger)); width: 100%; }
+.pond-editor-loading { min-height: 200px; padding: 24px; color: rgb(var(--pond-subtext)); }
+@media (max-width: 420px) {
+  .pond-format-bar { padding: 6px 10px; }
+  .pond-format-button { min-width: 44px; }
+  .pond-format-divider { margin: 0 3px; }
+  .pond-editor { padding: 18px; min-height: 170px; font-size: 16px; }
+}
 body { overscroll-behavior-y: none; }
 html[data-pond-motion="off"] *, html[data-pond-motion="off"] *::before, html[data-pond-motion="off"] *::after {
   animation-duration: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important;
