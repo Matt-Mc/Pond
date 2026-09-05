@@ -40,7 +40,8 @@ async function run() {
       await route.fulfill({ status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: JSON.stringify(data) });
     });
     const page = await context.newPage(), errors = []; page.on('pageerror', error => errors.push(error.message)); page.on('dialog', dialog => dialog.accept()); page.setDefaultTimeout(15000);
-    await page.goto(url); await page.getByRole('button', { name: 'Plan an event', exact: true }).waitFor({ timeout: 90000 });
+    await page.goto(url); await page.getByRole('button', { name: 'Start a post', exact: true }).click({ timeout: 90000 });
+    await page.getByRole('button', { name: 'Plan an event', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Dismiss getting started' }).click();
     await page.getByRole('button', { name: 'Plan an event', exact: true }).click();
     await page.getByRole('button', { name: 'Share event', exact: true }).click();

@@ -18,6 +18,6 @@ The feed retains its existing RPC contract and hydrates event fields with one ba
 - `npm run qa:events`: local browser fixtures for creation, reload, validation, host controls, failed requests, RSVP changes, calendar downloads, and mobile layout. Uses the local Expo preview at port 8082 by default.
 - `npm run typecheck`, existing writing/appearance checks, and a web export.
 
-Deploy the database migration before releasing the updated client, because feed hydration selects the new columns. Native sharing is implemented but requires device verification; browser tests use fixtures and never publish sample posts to the live service.
+The event feature requires the database migration. Ordinary posts continue to load before it is installed: feed hydration falls back only for missing event-column errors, while other failures remain visible. Native sharing is implemented but requires device verification; browser tests use fixtures and never publish sample posts to the live service.
 
 Deployment status (September 5, 2026): migration prepared and tested locally, but not applied. Automatic approval review requires explicit approval for the production access-rule and function-permission changes.

@@ -36,6 +36,8 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
   const drafts = useDrafts(userId);
   const { active } = drafts;
   const [preview, setPreview] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [editorFocus, setEditorFocus] = useState(0);
   const [eventError, setEventError] = useState('');
   const [shelfOpen, setShelfOpen] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
@@ -47,6 +49,8 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
   const savedDrafts = drafts.book.drafts.filter(hasDraftContent);
   const full = todayPostCount !== null && todayPostCount >= 5;
   const locked = isPosting || addingImages || !drafts.ready;
+  const expanded = opened || hasDraftContent(active);
+  const openWriter = () => { setOpened(true); setPreview(false); setEditorFocus(value => value + 1); };
 
   const refreshCount = React.useCallback(async () => {
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
@@ -60,7 +64,7 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
     const timer = setTimeout(() => { void refreshCount(); }, midnight.getTime() - Date.now() + 100);
     return () => clearTimeout(timer);
   }, [refreshCount, todayPostCount]);
-  React.useEffect(() => { if (focusRequest) { setPreview(false); setShelfOpen(false); } }, [focusRequest]);
+  React.useEffect(() => { if (focusRequest) { setOpened(true); setPreview(false); setShelfOpen(false); setEditorFocus(value => value + 1); } }, [focusRequest]);
 
   const quietly = (promise: Promise<void>) => { void promise.catch(() => {}); };
   const addImages = async (uris: string[]) => {
@@ -69,6 +73,7 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
       return;
     }
     busy.current = true; setAddingImages(true);
+    setOpened(true);
     const room = 5 - active.imageUris.length;
     try {
       if (uris.length > room) toast.showInfo('You can keep up to five photos in a post.');
@@ -139,16 +144,18 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
   } : {};
 
   return <View {...dropProps} testID="writing-space" style={{ backgroundColor: p.surface, borderRadius: 24, borderWidth: 1, borderColor: isDragging ? p.accent : p.border, marginBottom: 24, overflow: 'hidden' }}>
-    <View style={{ padding: 20, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View style={{ padding: expanded ? 20 : 16, paddingBottom: expanded ? 14 : 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Avatar avatarUrl={profile?.avatar_url} displayName={profile?.display_name || 'You'} size="sm" />
-      <View style={{ flex: 1 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Start a post" aria-expanded={expanded} disabled={locked} onPress={openWriter} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
         <Text style={{ color: p.text, fontFamily: 'Manrope_600SemiBold', fontSize: 17 }}>Share a moment</Text>
-        <Text style={{ color: p.subtext, fontSize: 12, marginTop: 3 }}>With your friends · At your own pace</Text>
-      </View>
+        <Text style={{ color: p.subtext, fontSize: 12, marginTop: 3 }}>{expanded ? 'With your friends · At your own pace' : 'What’s on your mind?'}</Text>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`Drafts (${savedDrafts.length})`} accessibilityState={{ expanded: shelfOpen, disabled: locked }} disabled={locked}
         onPress={() => setShelfOpen(!shelfOpen)} style={[actionStyle, { backgroundColor: shelfOpen ? p.surfaceMuted : 'transparent' }]}>
         <Text style={{ color: p.accent, fontSize: 13, fontFamily: 'Manrope_600SemiBold' }}>Drafts{savedDrafts.length ? ` ${savedDrafts.length}` : ''}</Text>
       </Pressable>
+      {expanded && !hasDraftContent(active) && <Pressable accessibilityRole="button" accessibilityLabel="Close composer" disabled={locked} style={actionStyle}
+        onPress={() => { setOpened(false); setShelfOpen(false); }}><Text style={{ color: p.subtext, fontSize: 18 }}>×</Text></Pressable>}
     </View>
     {drafts.loadError ? <View style={{ padding: 20 }}>
       <Text accessibilityRole="alert" style={{ color: p.danger }}>Your saved drafts couldn’t be opened. Retry to protect your writing.</Text>
@@ -169,10 +176,11 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
             }}><Text style={{ color: p.danger, fontSize: 18 }}>×</Text></Pressable>
           </View>)}
         </ScrollView>
-        <Pressable accessibilityRole="button" disabled={locked} style={actionStyle} onPress={() => { quietly(drafts.start()); setPreview(false); setShelfOpen(false); }}>
+        <Pressable accessibilityRole="button" disabled={locked} style={actionStyle} onPress={() => { quietly(drafts.start()); openWriter(); setShelfOpen(false); }}>
           <Text style={{ color: p.accent, fontWeight: '600' }}>+ Start another thought</Text>
         </Pressable>
       </View>}
+      {expanded && <>
       <View style={{ flexDirection: 'row', paddingHorizontal: 20, paddingBottom: 12, gap: 8 }}>
         {(['Moment', 'Event'] as const).map(label => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label === 'Event' ? 'Plan an event' : 'Write a moment'}
           aria-pressed={Boolean(active.event) === (label === 'Event')}
@@ -197,7 +205,7 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
       </View>
       <View style={{ display: preview ? 'none' : 'flex' }}>
         <PostEditor key={active.id} value={active.content} onChange={content => quietly(drafts.update({ content }))} disabled={locked}
-          focusRequest={focusRequest} onImages={uris => { void addImages(uris); }} />
+          focusRequest={editorFocus} onImages={uris => { void addImages(uris); }} />
       </View>
       {preview && <View testID="post-preview" style={{ padding: 20, minHeight: 170 }}>
         {active.content.trim() ? <PostContent content={active.content} /> : <Text style={{ color: p.subtext }}>{active.imageUris.length ? 'Your photos will appear below.' : 'Your words will appear here as your friends will see them.'}</Text>}
@@ -234,6 +242,7 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
         {drafts.status === 'error' ? <Pressable accessibilityRole="button" onPress={() => quietly(drafts.retry())} style={actionStyle}><Text style={{ color: p.accent }}>Retry save</Text></Pressable>
           : todayPostCount !== null && <Text style={{ color: p.subtext, fontSize: 11 }}>{Math.max(0, 5 - todayPostCount)} moments left today</Text>}
       </View>
+      </>}
     </>}
   </View>;
 }
