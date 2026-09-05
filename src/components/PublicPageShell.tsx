@@ -1,3 +1,4 @@
+import PondScreen, { PondScrollView } from './PondScreen';
 import React from 'react';
 import { Image, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,66 +10,21 @@ interface PublicPageShellProps {
   title: string;
   onBack: () => void;
   children: React.ReactNode;
+  variant?: 'hero' | 'quiet';
 }
 
 export default function PublicPageShell({
   title,
   onBack,
   children,
+  variant = 'quiet',
 }: PublicPageShellProps) {
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const Container = PondScreen;
   const { palette } = usePondTheme();
 
   return (
-    <Container style={{ flex: 1, backgroundColor: palette.page }}>
-      <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: palette.page,
-        }}
-      >
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: '60%',
-            backgroundColor: palette.surfaceMuted,
-            opacity: 0.55,
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            top: 110,
-            left: -40,
-            width: 180,
-            height: 180,
-            borderRadius: 90,
-            backgroundColor: palette.glow,
-            opacity: 0.65,
-          }}
-        />
-        <View
-          style={{
-            position: 'absolute',
-            top: 210,
-            right: -20,
-            width: 130,
-            height: 130,
-            borderRadius: 65,
-            backgroundColor: palette.glow,
-            opacity: 0.45,
-          }}
-        />
-      </View>
-
-      <ScrollView
+    <Container variant={variant} style={{ flex: 1, backgroundColor: palette.page }}>
+      <PondScrollView
         contentContainerStyle={{
           flexGrow: 1,
           paddingHorizontal: 20,
@@ -77,7 +33,7 @@ export default function PublicPageShell({
         }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: '100%', maxWidth: 900, alignSelf: 'center' }}>
+        <View style={{ width: '100%', maxWidth: variant === 'hero' ? 540 : 900, alignSelf: 'center' }}>
           <View
             style={{
               flexDirection: 'row',
@@ -130,7 +86,7 @@ export default function PublicPageShell({
           </View>
 
           <View style={{ alignItems: 'center', marginBottom: 20 }}>
-            <FloatingLogoMark size={150} />
+            <FloatingLogoMark size={variant === 'hero' ? 130 : 90} />
           </View>
 
           <View
@@ -161,7 +117,7 @@ export default function PublicPageShell({
             {children}
           </View>
         </View>
-      </ScrollView>
+      </PondScrollView>
     </Container>
   );
 }

@@ -1,143 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#3b82f6" />
-  <title>Offline - Pond</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      color: white;
-    }
-
-    .container {
-      text-align: center;
-      max-width: 500px;
-    }
-
-    .icon {
-      font-size: 80px;
-      margin-bottom: 20px;
-      opacity: 0.9;
-    }
-
-    h1 {
-      font-size: 32px;
-      font-weight: 700;
-      margin-bottom: 16px;
-    }
-
-    p {
-      font-size: 18px;
-      line-height: 1.6;
-      margin-bottom: 24px;
-      opacity: 0.9;
-    }
-
-    .retry-button {
-      background: white;
-      color: #667eea;
-      border: none;
-      padding: 14px 32px;
-      border-radius: 8px;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .retry-button:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
-    }
-
-    .retry-button:active {
-      transform: translateY(0);
-    }
-
-    .tips {
-      margin-top: 32px;
-      padding: 20px;
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 12px;
-      text-align: left;
-    }
-
-    .tips h2 {
-      font-size: 18px;
-      margin-bottom: 12px;
-    }
-
-    .tips ul {
-      list-style: none;
-      font-size: 14px;
-      opacity: 0.9;
-    }
-
-    .tips li {
-      margin-bottom: 8px;
-      padding-left: 24px;
-      position: relative;
-    }
-
-    .tips li:before {
-      content: "✓";
-      position: absolute;
-      left: 0;
-      font-weight: bold;
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="icon">🌊</div>
-    <h1>You're Offline</h1>
-    <p>
-      It looks like you've lost your internet connection.
-      Don't worry, your Pond will be here when you're back online!
-    </p>
-    <button class="retry-button" onclick="window.location.reload()">
-      Try Again
-    </button>
-
-    <div class="tips">
-      <h2>While You're Offline</h2>
-      <ul>
-        <li>Previously loaded content may still be available</li>
-        <li>New posts and updates require an internet connection</li>
-        <li>The app will automatically sync when you're back online</li>
-      </ul>
-    </div>
-  </div>
-
-  <script>
-    // Auto-retry when connection is restored
-    window.addEventListener('online', () => {
-      window.location.reload();
-    });
-
-    // Check connection status
-    function checkConnection() {
-      if (navigator.onLine) {
-        window.location.reload();
-      }
-    }
-
-    // Check every 5 seconds
-    setInterval(checkConnection, 5000);
-  </script>
-</body>
-</html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FFF9F1"><title>A quiet moment · Pond</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;font-family:system-ui,sans-serif;background:var(--page,#fff9f1);color:var(--text,#334c39)}
+body::before{content:"";position:fixed;inset:55% -20% -20%;border-radius:50% 45% 0 0;background:var(--water,#c9ddcf);z-index:-1}
+main{width:100%;max-width:480px;padding:36px 28px;border:1px solid var(--border,#d4dfce);border-radius:32px;background:var(--surface,#fffdf8);box-shadow:0 12px 48px #243d3010;text-align:center}
+img{width:96px;height:96px;object-fit:contain}h1{font-size:30px;letter-spacing:-.6px;margin:20px 0 12px}p{font-size:16px;line-height:1.7;margin:0 0 24px}
+button{min-height:48px;padding:12px 28px;border:0;border-radius:999px;background:#3f6248;color:white;font:600 16px system-ui;cursor:pointer}
+button:focus-visible{outline:3px solid var(--text,#334c39);outline-offset:4px}
+small{display:block;margin-top:24px;line-height:1.6}
+</style>
+</head><body><main>
+<img src="/icon-192.png" alt="Pond">
+<h1>A quiet moment.</h1>
+<p>You’re offline. Your friends will be here when you reconnect.</p>
+<button onclick="window.location.href='/'">Try again</button>
+<small>Previously loaded pages may still be available.<br>Posting and updates need an internet connection.</small>
+</main><script>
+try {
+ const lighting=JSON.parse(localStorage.getItem('pond.appearance.v1')||'{}').lighting||'automatic';
+ const night=lighting==='night'||(lighting==='automatic'&&(new Date().getHours()<6||new Date().getHours()>=20));
+ if(night){const s=document.documentElement.style;Object.entries({'--page':'#0e2336','--surface':'#163044','--text':'#e7f1ee','--border':'#2f5368','--water':'#204b50'}).forEach(([k,v])=>s.setProperty(k,v));document.querySelector('meta[name="theme-color"]').content='#0e2336'}
+} catch {}
+window.addEventListener('online',()=>window.location.href='/');
+</script></body></html>

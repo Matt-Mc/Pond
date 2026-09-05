@@ -21,6 +21,19 @@ module.exports = {
       colors: {
         // Pond custom color palette (preserved for backward compatibility)
         pond: {
+          action: 'rgb(var(--pond-action)/<alpha-value>)',
+          'action-hover': 'rgb(var(--pond-action-hover)/<alpha-value>)',
+          'on-accent': 'rgb(var(--pond-on-accent)/<alpha-value>)',
+          focus: 'rgb(var(--pond-focus)/<alpha-value>)',
+          danger: 'rgb(var(--pond-danger)/<alpha-value>)',
+          'danger-light': 'rgb(var(--pond-danger-light)/<alpha-value>)',
+          overlay: 'rgb(var(--pond-overlay)/<alpha-value>)',
+          info: 'rgb(var(--pond-info)/<alpha-value>)',
+          'info-light': 'rgb(var(--pond-info-light)/<alpha-value>)',
+          success: 'rgb(var(--pond-success)/<alpha-value>)',
+          'success-light': 'rgb(var(--pond-success-light)/<alpha-value>)',
+          warning: 'rgb(var(--pond-warning)/<alpha-value>)',
+          'warning-light': 'rgb(var(--pond-warning-light)/<alpha-value>)',
           // Main landing-page palette
           page: 'rgb(var(--pond-page)/<alpha-value>)',
           surface: 'rgb(var(--pond-surface)/<alpha-value>)',
@@ -235,13 +248,13 @@ module.exports = {
       },
       boxShadow: {
         // NEW: Soft shadow system (calm and subtle)
-        'soft-xs': '0 1px 3px rgba(44, 62, 80, 0.04)',
-        'soft-sm': '0 2px 6px rgba(44, 62, 80, 0.06)',
-        'soft': '0 4px 12px rgba(44, 62, 80, 0.08)',
-        'soft-md': '0 6px 16px rgba(44, 62, 80, 0.10)',
-        'soft-lg': '0 10px 24px rgba(44, 62, 80, 0.12)',
-        'soft-xl': '0 16px 32px rgba(44, 62, 80, 0.14)',
-        'inner-soft': 'inset 0 1px 3px rgba(44, 62, 80, 0.05)',
+        'soft-xs': '0 1px 3px rgb(var(--pond-shadow) / 0.04)',
+        'soft-sm': '0 2px 6px rgb(var(--pond-shadow) / 0.06)',
+        'soft': '0 4px 12px rgb(var(--pond-shadow) / 0.08)',
+        'soft-md': '0 6px 16px rgb(var(--pond-shadow) / 0.10)',
+        'soft-lg': '0 10px 24px rgb(var(--pond-shadow) / 0.12)',
+        'soft-xl': '0 16px 32px rgb(var(--pond-shadow) / 0.14)',
+        'inner-soft': 'inset 0 1px 3px rgb(var(--pond-shadow) / 0.05)',
 
         // Keep existing soft-1 through soft-4 for backward compatibility
         'soft-1': '0px 0px 10px rgba(38, 38, 38, 0.1)',

@@ -13,6 +13,7 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
   const { signInWithEmail, signUpWithEmail, signInWithProvider, loading: authLoading } = useAuth();
   const toast = useToast();
   const [authMode, setAuthMode] = useState<AuthMode>('login');
+  const [formError, setFormError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -21,7 +22,7 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
 
   const isSignupMode = authMode === 'signup';
   const isBusy = authLoading || isEmailSubmitting || isGoogleSigningIn;
-  const accentForeground = nightBlend >= 0.45 ? '#F5FBF8' : palette.page;
+  const accentForeground = palette.onAccent;
   const pageTitle = isSignupMode ? 'Create your account' : 'Welcome back';
 
   const navigateToLanding = () => {
@@ -33,15 +34,17 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
   };
 
   const handleEmailAuth = async () => {
+    if (isBusy) return;
+    setFormError(null);
     const normalizedEmail = email.trim();
 
     if (!normalizedEmail || !password) {
-      toast.showError('Enter both your email and password.');
+      setFormError('Enter both your email and password.');
       return;
     }
 
     if (isSignupMode && password !== confirmPassword) {
-      toast.showError('Your passwords do not match.');
+      setFormError('Your passwords do not match.');
       return;
     }
 
@@ -70,7 +73,7 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
         : isSignupMode
           ? 'Account creation failed. Please try again.'
           : 'Email sign in failed. Please try again.';
-      toast.showError(message);
+      setFormError(message);
       setIsEmailSubmitting(false);
     }
   };
@@ -88,7 +91,7 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
   };
 
   return (
-    <PublicPageShell title={pageTitle} onBack={navigateToLanding}>
+    <PublicPageShell variant="hero" title={pageTitle} onBack={navigateToLanding}>
       <View>
         <Text
           style={{
@@ -161,6 +164,7 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
           </TouchableOpacity>
         </View>
 
+        {formError && <Text accessibilityRole="alert" style={{ color: palette.danger, backgroundColor: palette.dangerLight, padding: 14, borderRadius: 12, marginBottom: 16, lineHeight: 22 }}>{formError}</Text>}
         <View style={{ marginBottom: 16 }}>
           <Text
             style={{
@@ -184,6 +188,8 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
             }}
           >
             <TextInput
+              accessibilityLabel="Email"
+              editable={!isBusy}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -223,6 +229,8 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
             }}
           >
             <TextInput
+              accessibilityLabel="Password"
+              editable={!isBusy}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -267,6 +275,8 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
               }}
             >
               <TextInput
+                accessibilityLabel="Confirm password"
+                editable={!isBusy}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 secureTextEntry
@@ -292,7 +302,7 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
           }}
           disabled={isBusy}
           style={{
-            backgroundColor: palette.accent,
+            backgroundColor: palette.action,
             borderRadius: 999,
             minHeight: 54,
             alignItems: 'center',

@@ -372,15 +372,15 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
       style={{
         position: 'relative',
         borderWidth: isDragging ? 2 : 1,
-        borderColor: isDragging ? '#C8DDD5' : '#F5F4F1',
+        borderColor: isDragging ? palette.accent : palette.border,
       }}
     >
-      <View className="flex-row justify-between items-center mb-3">
+      <View className="flex-row flex-wrap gap-3 justify-between items-center mb-3">
         <View className="flex-row items-center gap-2">
           <Text className="text-pond-text font-heading font-semibold text-base">
             What's on your mind?
           </Text>
-          {todayPostCount !== null && todayPostCount > 0 && (
+          {todayPostCount !== null && (
             <View className="px-3 py-1.5 rounded-full bg-pond-sand-light border border-pond-sand-subtle">
               <Text className="text-xs font-medium text-pond-subtext">
                 {todayPostCount >= MAX_DAILY_POSTS
@@ -393,10 +393,10 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
         </View>
         <Pressable
           onPress={() => setShowAdvanced(!showAdvanced)}
-          className={`px-3 py-1 border rounded-full ${showAdvanced ? 'bg-pond-accent border-pond-accent' : 'bg-pond-page border-pond-sand'}`}
+          className={`px-3 py-1 border rounded-full ${showAdvanced ? 'bg-pond-action border-pond-accent' : 'bg-pond-page border-pond-sand'}`}
         >
           <Text className={`text-xs font-semibold ${showAdvanced ? 'text-white' : 'text-pond-subtext'}`}>
-            Advanced {showAdvanced ? '✓' : ''}
+            Formatting {showAdvanced ? '✓' : ''}
           </Text>
         </Pressable>
       </View>
@@ -409,9 +409,9 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: 'rgba(58, 107, 88, 0.06)',
+            backgroundColor: palette.accentLight,
             borderWidth: 2,
-            borderColor: '#C8DDD5',
+            borderColor: palette.accent,
             borderStyle: 'dashed',
             borderRadius: 24,
             alignItems: 'center',
@@ -420,7 +420,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
             pointerEvents: 'none',
           }}
         >
-          <View className="bg-pond-accent/80 px-6 py-4 rounded-2xl">
+          <View className="bg-pond-action/80 px-6 py-4 rounded-2xl">
             <Text className="text-white text-lg font-medium">📷 Drop images here</Text>
           </View>
         </View>
@@ -468,7 +468,7 @@ export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
                 />
                 <Pressable
                   onPress={() => removeImage(index)}
-                  className="absolute top-2 right-2 bg-white/90 w-7 h-7 items-center justify-center border border-pond-sand rounded-full shadow-soft-xs"
+                  className="absolute top-2 right-2 bg-pond-surface w-11 h-11 items-center justify-center border border-pond-sand rounded-full shadow-soft-xs"
                 >
                   <Text className="text-pond-text text-xs font-bold">✕</Text>
                 </Pressable>

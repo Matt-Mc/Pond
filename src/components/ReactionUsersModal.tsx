@@ -85,7 +85,7 @@ export default function ReactionUsersModal({
                       className="mr-3"
                     />
                   ) : (
-                    <View className="w-10 h-10 rounded-full bg-pond-accent/20 items-center justify-center mr-3">
+                    <View className="w-10 h-10 rounded-full bg-pond-action/20 items-center justify-center mr-3">
                       <Text className="text-pond-accent text-lg font-medium">
                         {(user.display_name || 'U')[0].toUpperCase()}
                       </Text>

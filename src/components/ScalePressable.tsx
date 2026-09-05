@@ -1,3 +1,4 @@
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 import React from 'react';
 import { Pressable, PressableProps, ViewStyle, StyleProp } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -28,11 +29,12 @@ export default function ScalePressable({
     className,
     ...props
 }: ScalePressableProps) {
+    const { motionScale } = usePondTheme();
     const pressed = useSharedValue(false);
 
     const animatedStyle = useAnimatedStyle(() => {
         return {
-            transform: [{ scale: withSpring(pressed.value ? scale : 1, { damping: 15, stiffness: 300 }) }],
+            transform: [{ scale: motionScale ? withSpring(pressed.value ? 1 - (1 - scale) * motionScale : 1, { damping: 15, stiffness: 300 }) : 1 }],
         };
     });
 

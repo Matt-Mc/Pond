@@ -1,3 +1,4 @@
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, RefreshControl, Platform } from 'react-native';
 import Avatar from '../components/Avatar';
@@ -308,7 +309,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
     }
   };
 
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const Container = PondScreen;
 
   if (loading) {
     return (
@@ -320,17 +321,17 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
 
   if (!profile && !loading) {
     return (
-      <Container className="flex-1 bg-pond-page">
+      <Container variant="content" className="flex-1 bg-pond-page">
         <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
-          <TouchableOpacity onPress={onBack} className="flex-row items-center">
+          <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
             <Text className="text-pond-accent text-lg mr-2">←</Text>
             <Text className="text-pond-accent text-base">Back</Text>
           </TouchableOpacity>
         </View>
         <View className="flex-1 items-center justify-center p-8">
           <Text className="text-pond-text text-lg text-center mb-4">User not found</Text>
-          <TouchableOpacity onPress={onBack} className="bg-pond-accent px-6 py-3 rounded-full">
-            <Text className="text-pond-page font-bold">Go Back</Text>
+          <TouchableOpacity onPress={onBack} className="bg-pond-action px-6 py-3 rounded-full">
+            <Text className="text-pond-on-accent font-bold">Go Back</Text>
           </TouchableOpacity>
         </View>
       </Container>
@@ -345,7 +346,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
   const isOwnProfile = user?.id === userId;
 
   return (
-    <Container className="flex-1 bg-pond-page">
+    <Container variant="content" className="flex-1 bg-pond-page">
       {/* Header with back button */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
@@ -354,7 +355,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
         </TouchableOpacity>
       </View>
 
-      <ScrollView
+      <PondScrollView
         className="flex-1"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
@@ -384,8 +385,8 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
                 className={`px-6 py-2 rounded-full ${friendshipStatus === 'accepted'
                   ? 'border border-pond-sand bg-pond-surface'
                   : friendshipStatus === 'pending' && requestDirection === 'received'
-                    ? 'bg-pond-accent border border-pond-accent'
-                    : 'bg-pond-accent border border-pond-accent'
+                    ? 'bg-pond-action border border-pond-accent'
+                    : 'bg-pond-action border border-pond-accent'
                   }`}
               >
                 <Text className={`text-sm font-semibold ${friendshipStatus === 'accepted' || (friendshipStatus === 'pending' && requestDirection === 'sent')
@@ -405,7 +406,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
                 onPress={handleDeclineRequest}
                 className="mt-2"
               >
-                <Text className="text-red-500 text-sm">Decline Request</Text>
+                <Text className="text-pond-danger text-sm">Decline Request</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -474,7 +475,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
             </View>
           )}
         </View>
-      </ScrollView>
+      </PondScrollView>
     </Container>
   );
 }

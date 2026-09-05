@@ -8,7 +8,11 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "build": "expo export --platform web && node scripts/inject-pwa.js && npx workbox-cli generateSW workbox-config.js",
-    "build:pwa": "expo export --platform web && node scripts/inject-pwa.js && npx workbox-cli generateSW workbox-config.js"
+    "build:pwa": "expo export --platform web && node scripts/inject-pwa.js && npx workbox-cli generateSW workbox-config.js",
+    "typecheck": "tsc --noEmit",
+    "test:appearance": "node --test scripts/test-appearance.cjs",
+    "qa:visual": "node scripts/qa-visual.cjs",
+    "qa:pwa": "node scripts/qa-pwa.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
@@ -53,6 +57,7 @@
     "@types/react": "~19.1.0",
     "babel-plugin-module-resolver": "^5.0.2",
     "babel-preset-expo": "~54.0.10",
+    "playwright": "1.62.1",
     "prettier-plugin-tailwindcss": "^0.5.14",
     "tailwindcss": "^3.4.19",
     "typescript": "~5.9.2",

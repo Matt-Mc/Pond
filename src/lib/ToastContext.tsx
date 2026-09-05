@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { View, Platform } from 'react-native';
 import { Toast, ToastType } from '../components/Toast';
 
@@ -55,13 +55,16 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
+  const value = useMemo(() => ({ showToast, showSuccess, showError, showInfo, showWarning }),
+    [showToast, showSuccess, showError, showInfo, showWarning]);
+
   return (
-    <ToastContext.Provider value={{ showToast, showSuccess, showError, showInfo, showWarning }}>
+    <ToastContext.Provider value={value}>
       {children}
 
       {/* Toast Container */}
       <View
-        className={`absolute ${Platform.OS === 'web' ? 'top-4 right-4' : 'top-12 right-4'} z-50`}
+        className={`absolute ${Platform.OS === 'web' ? 'top-4 right-4 left-4 items-end' : 'top-12 right-4 left-4 items-end'} z-50`}
         pointerEvents="box-none"
       >
         {toasts.map((toast) => (

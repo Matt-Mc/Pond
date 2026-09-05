@@ -1,3 +1,5 @@
+import RequestNotice from '../components/RequestNotice';
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, FlatList, TouchableOpacity, RefreshControl, Platform, ScrollView } from 'react-native';
 import Avatar from '../components/Avatar';
@@ -15,6 +17,7 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
   const toast = useToast();
   const { palette } = usePondTheme();
   const [requests, setRequests] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -24,6 +27,7 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
   const fetchFriendRequests = useCallback(async () => {
     if (!user?.id) return;
 
+    setLoadError(false);
     try {
       // Fetch pending requests with requester profiles
       // We only want requests where current user is user_id_2 (receiver)
@@ -65,6 +69,7 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
       }
 
     } catch (error: any) {
+      setLoadError(true);
       console.error('Error fetching friend requests:', error);
       toast.showError('Failed to load friend requests');
     } finally {
@@ -119,7 +124,7 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
     }
   };
 
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const Container = PondScreen;
 
   const renderItem = ({ item }: { item: any }) => (
     <View className="flex-row items-center justify-between py-4 border-b border-pond-sand/30">
@@ -153,9 +158,9 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
         <TouchableOpacity
           onPress={() => handleAccept(item.id)}
           disabled={processingId === item.id}
-          className="bg-pond-accent px-3 py-2 rounded-full"
+          className="bg-pond-action px-3 py-2 rounded-full"
         >
-          <Text className="text-pond-page font-medium text-xs">Accept</Text>
+          <Text className="text-pond-on-accent font-medium text-xs">Accept</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -165,12 +170,13 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
     <Container className="flex-1 bg-pond-page">
       {/* Header */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
-        <TouchableOpacity onPress={onBack} className="flex-row items-center">
+        <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
           <Text className="text-pond-accent text-base">Friend Requests</Text>
         </TouchableOpacity>
       </View>
 
+      {loadError && <RequestNotice message="Friend requests could not be loaded. Please try again." onRetry={onRefresh} busy={refreshing} />}
       {loading ? (
         <View className="flex-1 items-center justify-center">
           <LoadingFrog message="Checking mailbox..." />
@@ -180,13 +186,13 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
           data={requests}
           renderItem={renderItem}
           keyExtractor={item => item.id}
-          contentContainerStyle={{ padding: 16 }}
+          contentContainerStyle={{ padding: 16, width: '100%', maxWidth: 768, alignSelf: 'center' }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
           }
         />
-      ) : (
-        <ScrollView
+      ) : loadError ? null : (
+        <PondScrollView
           contentContainerStyle={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
@@ -199,7 +205,7 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
           <Text className="text-pond-subtext text-center">
             You don't have any friend requests at the moment.
           </Text>
-        </ScrollView>
+        </PondScrollView>
       )}
     </Container>
   );

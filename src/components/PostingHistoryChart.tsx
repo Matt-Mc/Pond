@@ -143,7 +143,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
   // Color mapping
   const getColorForLevel = (level: number): string => {
     if (level === 0) return palette.border;
-    return palette.accent;
+    return palette.action;
   };
 
   const getCellColor = (day: CalendarDay): string => {
@@ -370,7 +370,7 @@ export default function PostingHistoryChart({ data }: PostingHistoryChartProps) 
                     <Text
                       className="text-xs"
                       style={{
-                        color: day.level > 0 ? '#FFFFFF' : palette.subtextLight,
+                        color: day.level > 0 ? palette.onAccent : palette.subtextLight,
                         fontWeight: today ? 'bold' : 'normal',
                         display: day.inCurrentMonth ? 'flex' : 'none'
                       }}

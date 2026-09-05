@@ -1,0 +1,108 @@
+import React, { useEffect, useId } from 'react';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Animated, { cancelAnimation, Easing, SharedValue, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
+
+export type SceneVariant = 'hero' | 'content' | 'quiet';
+interface PondSceneProps { variant?: SceneVariant; scrollY?: SharedValue<number>; active?: boolean }
+export default function PondScene({ variant = 'content', scrollY, active = true }: PondSceneProps) {
+  const { palette: p, nightBlend, motionScale, appearance } = usePondTheme();
+  const { width, height } = useWindowDimensions();
+  const id = useId().replace(/:/g, '');
+  const drift = useSharedValue(0);
+  const pointerX = useSharedValue(0);
+  const pointerY = useSharedValue(0);
+  const isTouch = Platform.OS !== 'web' || width < 768 || (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
+  const amount = active ? motionScale * (isTouch ? 0.5 : 1) : 0;
+  const cap = variant === 'hero' ? 48 : variant === 'content' ? 20 : 8;
+  const rich = appearance.atmosphere === 'full' && variant !== 'quiet';
+  useEffect(() => {
+    if (amount) drift.value = withRepeat(withTiming(1, { duration: 18000, easing: Easing.inOut(Easing.sin) }), -1, true);
+    else { cancelAnimation(drift); drift.value = 0; pointerX.value = 0; pointerY.value = 0; }
+    return () => cancelAnimation(drift);
+  }, [amount]);
+  useEffect(() => {
+    if (!amount || isTouch || Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const move = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      pointerX.value = (event.clientX / width - 0.5) * 2;
+      pointerY.value = (event.clientY / height - 0.5) * 2;
+    };
+    const reset = () => { pointerX.value = 0; pointerY.value = 0; };
+    window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('blur', reset);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('blur', reset); };
+  }, [amount, isTouch, width, height]);
+  const far = useAnimatedStyle(() => ({
+    transform: [{ translateY: amount * Math.min(cap, Math.max(0, scrollY?.value || 0) * 0.045) * 0.25 }],
+  }));
+  const middle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: amount * (Math.min(cap, Math.max(0, scrollY?.value || 0) * 0.075) * 0.55 + pointerY.value * 2) },
+      { translateX: amount * (drift.value * 6 + pointerX.value * 3) },
+    ],
+  }));
+  const near = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: amount * Math.max(-cap, Math.min(cap, Math.max(0, scrollY?.value || 0) * 0.1 + pointerY.value * 3)) },
+      { translateX: amount * (pointerX.value * 5 - drift.value * 4) },
+    ],
+  }));
+  const viewBox = width < 600 ? '280 0 1040 1000' : '0 0 1600 1000';
+  const opacity = variant === 'hero' ? 1 : variant === 'content' ? 0.52 : 0.22;
+  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} testID="pond-scene">
+    <Animated.View style={[styles.layer, far, { opacity }]}>
+      <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMax slice">
+        <Defs>
+          <LinearGradient id={id + 'water'} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={p.water} stopOpacity=".35" /><Stop offset="1" stopColor={p.waterDeep} stopOpacity=".85" />
+          </LinearGradient>
+          <RadialGradient id={id + 'light'}><Stop offset="0" stopColor={p.light} stopOpacity=".4" /><Stop offset="1" stopColor={p.light} stopOpacity="0" /></RadialGradient>
+        </Defs>
+        <Ellipse cx="1190" cy="340" rx="440" ry="370" fill={'url(#' + id + 'light)'} />
+        <Path d="M-80 620 Q180 515 470 622 T1040 620 T1680 565 V1080 H-80Z" fill={p.water} opacity=".35" />
+        <Path d="M-80 710 Q220 585 600 705 T1200 683 T1680 700 V1080 H-80Z" fill={'url(#' + id + 'water)'} />
+        <Path d="M-80 760 Q230 675 540 755 T1200 744 T1680 760" fill="none" stroke={p.pageSoft} strokeWidth="2" opacity=".65" />
+        <Path d="M-80 900 Q270 818 620 888 T1200 877 T1680 840 V1080 H-80Z" fill={p.waterDeep} opacity=".25" />
+        {nightBlend > 0.5 && <Circle cx="1190" cy="250" r="32" fill={p.light} opacity=".65" />}
+      </Svg>
+    </Animated.View>
+    <Animated.View style={[styles.layer, middle, { opacity }]}>
+      <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMax slice">
+        <G fill="none" stroke={p.pageSoft} strokeWidth="2" opacity=".6">
+          <Path d="M160 780 Q240 767 320 780 M1130 820 Q1210 806 1310 820 M490 918 Q600 904 715 918" />
+          <Ellipse cx="320" cy="862" rx="91" ry="11" /><Ellipse cx="1270" cy="940" rx="120" ry="14" />
+          {rich && <><Path d="M70 925 H190 M1050 745 H1130 M600 800 H680" /><Ellipse cx="1060" cy="770" rx="46" ry="6" /></>}
+        </G>
+        <G fill={p.lily} stroke={p.reed} strokeWidth="2">
+          <Path d="M320 850 L365 831 C310 812 244 830 249 849 C254 875 356 873 384 849Z" />
+          <Path d="M1270 927 L1330 906 C1260 885 1175 908 1180 930 C1188 958 1322 958 1350 928Z" />
+          {rich && <Path d="M1070 765 L1090 750 C1049 738 1010 750 1013 765 C1018 781 1080 783 1100 766Z" />}
+        </G>
+        {rich && <G fill={p.warmLight} stroke={p.warm} strokeWidth="1.5">
+          <Path d="M1270 922 Q1245 907 1255 889 Q1270 894 1270 912 Q1274 884 1288 887 Q1296 911 1270 922Z" />
+          <Ellipse cx="1271" cy="922" rx="15" ry="4" fill={p.light} />
+        </G>}
+      </Svg>
+    </Animated.View>
+    <Animated.View style={[styles.layer, near, { opacity }]}>
+      <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMax slice">
+        <G fill="none" stroke={p.reed} strokeLinecap="round">
+          <Path d="M110 1020 Q123 865 90 722 M146 1020 Q144 811 164 672 M183 1020 Q171 874 215 771" strokeWidth="6" />
+          <Path d="M1450 1020 Q1449 861 1491 731 M1500 1020 Q1528 816 1520 674 M1550 1020 Q1548 894 1600 804" strokeWidth="7" />
+          <Path d="M164 738 L165 670 M1520 740 L1520 664" stroke={p.warm} strokeWidth="19" />
+        </G>
+        <G fill={p.reed}>
+          <Path d="M110 1020 Q39 901 34 838 Q97 873 127 1020Z M151 1020 Q185 899 250 870 Q209 958 171 1020Z M1490 1020 Q1380 925 1384 855 Q1462 920 1508 1020Z M1540 1020 Q1580 876 1650 849 L1590 1020Z" />
+        </G>
+        {rich && nightBlend > 0.45 && <G fill={p.light}>
+          {[[230,680],[1390,655],[1180,805],[355,750],[1470,870],[480,925]].map(([x,y], i) =>
+            <G key={i}><Circle cx={x} cy={y} r="9" opacity=".09" /><Circle cx={x} cy={y} r="2.5" opacity=".8" /></G>)}
+        </G>}
+      </Svg>
+    </Animated.View>
+  </View>;
+}
+const styles = StyleSheet.create({ layer: { ...StyleSheet.absoluteFillObject, top: -56, bottom: -56, left: -20, right: -20 } });

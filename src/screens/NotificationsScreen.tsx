@@ -1,3 +1,5 @@
+import RequestNotice from '../components/RequestNotice';
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, RefreshControl, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -108,16 +110,19 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
     const toast = useToast();
     const { palette } = usePondTheme();
     const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [loadError, setLoadError] = useState(false);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [markingRead, setMarkingRead] = useState(false);
 
     const loadNotifications = useCallback(async () => {
         if (!user?.id) return;
+        setLoadError(false);
         try {
             const data = await getNotifications(user.id);
             setNotifications(data);
         } catch (error) {
+            setLoadError(true);
             console.error('Error loading notifications:', error);
             toast.showError('Failed to load notifications');
         } finally {
@@ -209,7 +214,7 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
         }
     };
 
-    const Container = Platform.OS === 'web' ? View : SafeAreaView;
+    const Container = PondScreen;
     const unreadNotifications = notifications.filter((notification) => !notification.is_read);
     const readNotifications = notifications.filter((notification) => notification.is_read);
     const unreadCount = unreadNotifications.length;
@@ -247,12 +252,13 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
                 <View className="min-w-[72px]" />
             </View>
 
+            {loadError && <RequestNotice message="Notifications could not be loaded. Please try again." onRetry={handleRefresh} busy={refreshing} />}
             {loading ? (
                 <View className="flex-1 justify-center items-center">
                     <LoadingFrog size={40} showQuote={true} />
                 </View>
-            ) : (
-                <ScrollView
+            ) : loadError && notifications.length === 0 ? null : (
+                <PondScrollView
                     className="flex-1"
                     contentContainerStyle={{ alignItems: 'center', paddingBottom: 24, flexGrow: 1 }}
                     refreshControl={
@@ -290,7 +296,7 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
                                     <TouchableOpacity
                                         onPress={handleMarkAllRead}
                                         disabled={markingRead || unreadCount === 0}
-                                        className={`rounded-full px-4 py-2 ${unreadCount > 0 ? 'bg-pond-accent' : 'bg-pond-sand/20 opacity-50'}`}
+                                        className={`rounded-full px-4 py-2 ${unreadCount > 0 ? 'bg-pond-action' : 'bg-pond-sand/20 opacity-50'}`}
                                     >
                                         <Text className={`text-xs font-semibold ${unreadCount > 0 ? 'text-white' : 'text-pond-subtext'}`}>
                                             {markingRead ? 'Updating...' : 'Mark all read'}
@@ -338,7 +344,7 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
                                                                 </View>
 
                                                                 {!notification.is_read && (
-                                                                    <View className="ml-2 h-2 w-2 rounded-full bg-pond-accent" />
+                                                                    <View className="ml-2 h-2 w-2 rounded-full bg-pond-action" />
                                                                 )}
 
                                                                 <Text className="ml-auto text-[11px] text-pond-subtext">
@@ -379,7 +385,7 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
                             ))}
                         </View>
                     )}
-                </ScrollView>
+                </PondScrollView>
             )}
         </Container>
     );

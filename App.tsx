@@ -24,14 +24,16 @@ import InvitesScreen from './src/screens/InvitesScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import PostScreen from './src/screens/PostScreen';
 import InstallPWA from './src/components/InstallPWA';
-import { useFonts, Merriweather_400Regular, Merriweather_700Bold } from '@expo-google-fonts/merriweather';
-import { Inter_400Regular, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
-import {
-  Manrope_400Regular,
-  Manrope_500Medium,
-  Manrope_600SemiBold,
-  Manrope_700Bold
-} from '@expo-google-fonts/manrope';
+import { useFonts } from 'expo-font';
+import { Merriweather_400Regular } from '@expo-google-fonts/merriweather/400Regular';
+import { Merriweather_700Bold } from '@expo-google-fonts/merriweather/700Bold';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Manrope_400Regular } from '@expo-google-fonts/manrope/400Regular';
+import { Manrope_500Medium } from '@expo-google-fonts/manrope/500Medium';
+import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
+import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import FloatingLogoMark from './src/components/FloatingLogoMark';
 import { PondThemeProvider, usePondTheme } from './src/lib/theme/PondThemeContext';
@@ -40,7 +42,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AppContent() {
   const { user, loading } = useAuth();
-  const { palette, isDarkStatusBar } = usePondTheme();
+  const { palette, isDarkStatusBar, motionScale } = usePondTheme();
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
   const [processingOAuth, setProcessingOAuth] = useState(false);
   const initialPublicRoute =
@@ -155,7 +157,7 @@ function AppContent() {
     <>
       <NavigationContainer>
         <Stack.Navigator
-          screenOptions={{ headerShown: false, animation: 'fade' }}
+          screenOptions={{ headerShown: false, animation: motionScale ? 'fade' : 'none' }}
           initialRouteName={user ? 'Feed' : initialPublicRoute}
         >
           {!user ? (

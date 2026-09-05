@@ -1,121 +1,27 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, Animated, TouchableOpacity, Platform } from 'react-native';
-
+import { Text, Animated, Pressable } from 'react-native';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 export type ToastType = 'success' | 'error' | 'info' | 'warning';
-
-interface ToastProps {
-  id: string;
-  message: string;
-  type: ToastType;
-  duration?: number;
-  onDismiss: (id: string) => void;
-}
-
-export const Toast: React.FC<ToastProps> = ({
-  id,
-  message,
-  type,
-  duration = 4000,
-  onDismiss
-}) => {
+interface ToastProps { id: string; message: string; type: ToastType; duration?: number; onDismiss: (id: string) => void }
+export const Toast: React.FC<ToastProps> = ({ id, message, type, duration = 4000, onDismiss }) => {
+  const { palette: p, motionScale } = usePondTheme();
   const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(-20)).current;
-
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
   useEffect(() => {
-    // Slide in and fade in
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    // Auto dismiss after duration
-    const timer = setTimeout(() => {
-      handleDismiss();
-    }, duration);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  const handleDismiss = () => {
-    Animated.parallel([
-      Animated.timing(opacity, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateY, {
-        toValue: -20,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      onDismiss(id);
-    });
-  };
-
-  const getToastStyles = () => {
-    switch (type) {
-      case 'success':
-        return 'bg-green-500 border-green-600';
-      case 'error':
-        return 'bg-red-500 border-red-600';
-      case 'warning':
-        return 'bg-yellow-500 border-yellow-600';
-      case 'info':
-        return 'bg-blue-500 border-blue-600';
-      default:
-        return 'bg-gray-500 border-gray-600';
-    }
-  };
-
-  const getIcon = () => {
-    switch (type) {
-      case 'success':
-        return '✓';
-      case 'error':
-        return '✕';
-      case 'warning':
-        return '⚠';
-      case 'info':
-        return 'ⓘ';
-      default:
-        return '';
-    }
-  };
-
-  return (
-    <Animated.View
-      style={{
-        opacity,
-        transform: [{ translateY }],
-      }}
-      className="mb-2"
-    >
-      <TouchableOpacity
-        onPress={handleDismiss}
-        activeOpacity={0.9}
-        className={`flex-row items-center px-4 py-3 rounded-lg border ${getToastStyles()} ${
-          Platform.OS === 'web' ? 'shadow-soft-md' : ''
-        } min-w-[280px] max-w-[400px]`}
-      >
-        <Text className="text-white text-lg font-bold mr-2">
-          {getIcon()}
-        </Text>
-        <Text className="text-white flex-1 font-medium">
-          {message}
-        </Text>
-        <Text className="text-white text-xs ml-2 opacity-70">
-          ✕
-        </Text>
-      </TouchableOpacity>
-    </Animated.View>
-  );
+    Animated.timing(opacity, { toValue: 1, duration: motionScale ? 180 : 0, useNativeDriver: true }).start();
+    const timer = setTimeout(() => dismiss.current(id), duration);
+    return () => { clearTimeout(timer); opacity.stopAnimation(); };
+  }, [id, duration, motionScale]);
+  const icon = { success: '✓', error: '!', warning: '!', info: 'i' }[type];
+  return <Animated.View style={{ opacity, marginBottom: 8, maxWidth: 400, width: '100%' }} accessibilityLiveRegion="polite">
+    <Pressable accessibilityRole="button" accessibilityLabel={message + '. Dismiss notification'} onPress={() => onDismiss(id)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 20,
+        backgroundColor: p.surface, borderWidth: 1, borderColor: type === 'error' ? p.danger : p.border,
+        shadowColor: p.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.12, shadowRadius: 16, elevation: 6 }}>
+      <Text style={{ color: type === 'error' ? p.danger : p.accent, fontSize: 20, fontWeight: '700' }}>{icon}</Text>
+      <Text style={{ color: p.text, flex: 1, fontSize: 14, lineHeight: 21 }}>{message}</Text>
+      <Text style={{ color: p.subtext }}>×</Text>
+    </Pressable>
+  </Animated.View>;
 };

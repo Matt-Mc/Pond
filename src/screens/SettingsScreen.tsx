@@ -1,3 +1,5 @@
+import AppearanceSettings from '../components/AppearanceSettings';
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Alert, Linking, Platform } from 'react-native';
 import Avatar from '../components/Avatar';
@@ -492,21 +494,23 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
     await check2FAStatus();
   };
 
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const Container = PondScreen;
 
   return (
     <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
-        <TouchableOpacity onPress={() => navigation.goBack()} className="flex-row items-center">
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} className="flex-row items-center min-h-[44px]">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
           <Text className="text-pond-accent text-base">Back to Profile</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView className="flex-1">
+      <PondScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           <Text className="text-3xl font-heading font-bold text-pond-text mb-8">Account Settings</Text>
+
+          <AppearanceSettings />
 
           {/* Profile & Privacy Settings - Combined */}
           <View className="mb-8">
@@ -538,9 +542,9 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                   {avatarUrl && !isUploading && (
                     <TouchableOpacity
                       onPress={removeProfilePicture}
-                      className="bg-red-50 border border-red-100 px-4 py-2 rounded-full"
+                      className="bg-pond-danger-light border border-pond-danger/30 px-4 py-2 rounded-full"
                     >
-                      <Text className="text-red-400 text-center font-medium text-sm">Remove Picture</Text>
+                      <Text className="text-pond-danger text-center font-medium text-sm">Remove Picture</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -877,14 +881,14 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
           {/* Danger Zone */}
           <View className="mb-12">
-            <Text className="text-2xl font-heading font-semibold text-red-400 mb-4">Danger Zone</Text>
+            <Text className="text-2xl font-heading font-semibold text-pond-danger mb-4">Danger Zone</Text>
 
-            <View className="bg-pond-surface border border-red-100 rounded-3xl p-6 shadow-soft-xs">
+            <View className="bg-pond-surface border border-pond-danger/30 rounded-3xl p-6 shadow-soft-xs">
               <TouchableOpacity
                 onPress={handleDeleteAccount}
                 className="py-2"
               >
-                <Text className="text-red-500 text-base font-medium mb-1">Delete Account</Text>
+                <Text className="text-pond-danger text-base font-medium mb-1">Delete Account</Text>
                 <Text className="text-pond-subtext text-sm">
                   Permanently delete your account and all your data. This action cannot be undone.
                 </Text>
@@ -899,7 +903,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                 onPress={() => navigation.navigate('AdminDashboard')}
                 className="bg-pond-text py-3 rounded-full"
               >
-                <Text className="text-pond-page text-center font-bold">Admin Dashboard</Text>
+                <Text className="text-pond-on-accent text-center font-bold">Admin Dashboard</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -910,7 +914,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
             </Text>
           </View>
         </View>
-      </ScrollView>
+      </PondScrollView>
     </Container>
   );
 }

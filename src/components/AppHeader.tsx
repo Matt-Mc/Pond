@@ -117,7 +117,7 @@ export default function AppHeader({
   const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
   return (
-    <View className="bg-slate-800 border-b border-slate-700 py-3" style={{ zIndex: 100 }}>
+    <View className="bg-pond-surface border-b border-pond-border py-3" style={{ zIndex: 100 }}>
       <View className="flex-row items-center justify-between px-4" style={{ zIndex: 100 }}>
         {/* Profile picture - click to show menu */}
         <View>
@@ -135,10 +135,10 @@ export default function AppHeader({
             <Input
               variant="outline"
               size="md"
-              className="border-slate-600 bg-slate-900"
+              className="border-pond-border bg-pond-surface"
             >
               <InputField
-                className="text-slate-200 placeholder:text-slate-400"
+                className="text-pond-text placeholder:text-pond-subtext"
                 placeholder="Search users..."
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -147,7 +147,7 @@ export default function AppHeader({
               />
             </Input>
             {isSearching && (
-              <Text className="text-slate-400 text-sm px-3 mt-1">...</Text>
+              <Text className="text-pond-subtext text-sm px-3 mt-1">...</Text>
             )}
             {searchQuery.length > 0 && !isSearching && (
               <Pressable
@@ -158,14 +158,14 @@ export default function AppHeader({
                 }}
                 className="absolute right-3 top-3"
               >
-                <Text className="text-slate-400 text-sm">✕</Text>
+                <Text className="text-pond-subtext text-sm">✕</Text>
               </Pressable>
             )}
 
             {/* Search results dropdown */}
             {showResults && searchQuery.length > 0 && (
               <View
-                className="absolute top-full left-0 right-0 mt-1 bg-slate-800 border border-slate-600 rounded"
+                className="absolute top-full left-0 right-0 mt-1 bg-pond-surface border border-pond-border rounded"
                 style={{
                   zIndex: 1000,
                   maxHeight: 320,
@@ -187,17 +187,17 @@ export default function AppHeader({
                         <Pressable
                           key={result.id}
                           onPress={() => handleSelectUser(result.id)}
-                          className="flex-row items-center px-3 py-3 border-b border-slate-700"
+                          className="flex-row items-center px-3 py-3 border-b border-pond-border"
                         >
                           <Avatar avatarUrl={result.avatar_url} displayName={result.display_name || 'U'} size="xs" className="mr-3" />
-                          <Text className="text-slate-100 text-base">{result.display_name}</Text>
+                          <Text className="text-pond-text text-base">{result.display_name}</Text>
                         </Pressable>
                       );
                     })}
                   </ScrollView>
                 ) : (
                   <View className="px-3 py-4">
-                    <Text className="text-slate-400 text-center text-sm">
+                    <Text className="text-pond-subtext text-center text-sm">
                       No users found
                     </Text>
                   </View>
@@ -227,9 +227,9 @@ export default function AppHeader({
         size="xs"
       >
         <ModalBackdrop />
-        <ModalContent className="bg-slate-800 border border-slate-600">
-          <ModalHeader className="border-b border-slate-700">
-            <Text className="text-slate-100 text-base font-semibold">Menu</Text>
+        <ModalContent className="bg-pond-surface border border-pond-border">
+          <ModalHeader className="border-b border-pond-border">
+            <Text className="text-pond-text text-base font-semibold">Menu</Text>
           </ModalHeader>
           <ModalBody className="p-0">
             <Pressable
@@ -237,9 +237,9 @@ export default function AppHeader({
                 setShowProfileMenu(false);
                 onNavigateToProfile();
               }}
-              className={`px-4 py-3 border-b border-slate-700 ${currentScreen === 'profile' ? 'bg-slate-700' : ''}`}
+              className={`px-4 py-3 border-b border-pond-border ${currentScreen === 'profile' ? 'bg-pond-surface-muted' : ''}`}
             >
-              <Text className={`text-base ${currentScreen === 'profile' ? 'text-teal-400 font-semibold' : 'text-slate-100'}`}>
+              <Text className={`text-base ${currentScreen === 'profile' ? 'text-pond-accent font-semibold' : 'text-pond-text'}`}>
                 Profile
               </Text>
             </Pressable>
@@ -249,9 +249,9 @@ export default function AppHeader({
                 setShowProfileMenu(false);
                 onNavigateToFriends();
               }}
-              className={`px-4 py-3 border-b border-slate-700 flex-row items-center justify-between ${currentScreen === 'friends' ? 'bg-slate-700' : ''}`}
+              className={`px-4 py-3 border-b border-pond-border flex-row items-center justify-between ${currentScreen === 'friends' ? 'bg-pond-surface-muted' : ''}`}
             >
-              <Text className={`text-base ${currentScreen === 'friends' ? 'text-teal-400 font-semibold' : 'text-slate-100'}`}>
+              <Text className={`text-base ${currentScreen === 'friends' ? 'text-teal-400 font-semibold' : 'text-pond-text'}`}>
                 Friends
               </Text>
             </Pressable>
@@ -261,9 +261,9 @@ export default function AppHeader({
                 setShowProfileMenu(false);
                 onNavigateToSettings();
               }}
-              className={`px-4 py-3 ${currentScreen === 'settings' ? 'bg-slate-700' : ''}`}
+              className={`px-4 py-3 ${currentScreen === 'settings' ? 'bg-pond-surface-muted' : ''}`}
             >
-              <Text className={`text-base ${currentScreen === 'settings' ? 'text-teal-400 font-semibold' : 'text-slate-100'}`}>
+              <Text className={`text-base ${currentScreen === 'settings' ? 'text-teal-400 font-semibold' : 'text-pond-text'}`}>
                 Settings
               </Text>
             </Pressable>

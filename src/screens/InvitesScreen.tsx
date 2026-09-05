@@ -1,3 +1,4 @@
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Platform, Share, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -113,13 +114,13 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
     }
   };
 
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const Container = PondScreen;
 
   return (
     <Container className="flex-1 bg-pond-page">
       {/* Header */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
-        <TouchableOpacity onPress={onBack} className="flex-row items-center">
+        <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
           <Text className="text-pond-accent text-base">Back to Profile</Text>
         </TouchableOpacity>
@@ -178,7 +179,7 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
           <Text className="text-pond-subtext mt-4">Loading invite data...</Text>
         </View>
       ) : (
-        <ScrollView
+        <PondScrollView
           className="flex-1"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />}
         >
@@ -208,7 +209,7 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
               />
             )}
           </View>
-        </ScrollView>
+        </PondScrollView>
       )}
     </Container>
   );
@@ -247,7 +248,7 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: Sh
           {/* Copy Code Button */}
           <TouchableOpacity
             onPress={onCopyCode}
-            className="bg-pond-accent border border-pond-accent py-3 rounded-full mb-3"
+            className="bg-pond-action border border-pond-accent py-3 rounded-full mb-3"
           >
             <Text className="text-white text-center font-semibold">Copy Code</Text>
           </TouchableOpacity>
@@ -264,13 +265,13 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: Sh
           <View className="flex-row gap-3">
             <TouchableOpacity
               onPress={onCopyLink}
-              className="flex-1 bg-blue-600/90 py-3 rounded-full"
+              className="flex-1 bg-pond-action py-3 rounded-full"
             >
               <Text className="text-white text-center font-semibold">Copy Link</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={onShare}
-              className="flex-1 bg-green-600/90 py-3 rounded-full"
+              className="flex-1 bg-pond-action py-3 rounded-full"
             >
               <Text className="text-white text-center font-semibold">Share</Text>
             </TouchableOpacity>
@@ -298,9 +299,9 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: Sh
       )}
 
       {/* Info Box */}
-      <View className="bg-blue-50 border border-blue-100 rounded-3xl p-4">
-        <Text className="text-blue-800 text-sm font-semibold mb-2">💡 How it works</Text>
-        <Text className="text-blue-700 text-sm leading-5">
+      <View className="bg-pond-surface-muted border border-pond-border rounded-3xl p-4">
+        <Text className="text-pond-text text-sm font-semibold mb-2">💡 How it works</Text>
+        <Text className="text-pond-text text-sm leading-5">
           When someone signs up using your invite code, they'll be added to your referral list.
           The more people you invite, the higher you'll rank on the leaderboard!
         </Text>
@@ -413,7 +414,7 @@ function LeaderboardTab({ topInviters, currentUserId, onNavigateToUserProfile }:
                       {inviter.display_name}
                     </Text>
                     {isCurrentUser && (
-                      <View className="bg-pond-accent/10 rounded-full px-2 py-0.5 ml-2">
+                      <View className="bg-pond-action/10 rounded-full px-2 py-0.5 ml-2">
                         <Text className="text-pond-accent text-xs font-semibold">You</Text>
                       </View>
                     )}

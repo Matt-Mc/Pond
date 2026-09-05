@@ -49,13 +49,13 @@ export default function NotificationBell({ onPress, className }: NotificationBel
         setUnreadCount(count);
     };
     return (
-        <Pressable onPress={onPress} className={`relative p-2 ${className || ''}`}>
+        <Pressable accessibilityLabel="Notifications" onPress={onPress} className={`relative p-2 ${className || ''}`}>
             {/* Bell Icon (Text for now, could be SVG) */}
             <Text className="text-2xl text-pond-text">🔔</Text>
 
             {/* Unread Badge */}
             {unreadCount > 0 && (
-                <View className="absolute top-0 right-0 bg-pond-info rounded-full w-5 h-5 items-center justify-center border-2 border-pond-page animate-pulse-gentle">
+                <View className="absolute top-0 right-0 bg-pond-action rounded-full w-5 h-5 items-center justify-center border-2 border-pond-page">
                     <Text className="text-white text-[10px] font-heading font-medium">
                         {unreadCount > 9 ? '9+' : unreadCount}
                     </Text>
