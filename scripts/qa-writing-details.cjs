@@ -11,6 +11,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(url);
+  await page.getByRole('button', { name: 'Start a post', exact: true }).click({ timeout: 90000 });
   const editor = page.getByRole('textbox', { name: 'Your post', exact: true });
   await editor.waitFor({ timeout: 90000 });
   await page.screenshot({ path: path.resolve('.expo/qa-writing/onboarding-desktop.png') });

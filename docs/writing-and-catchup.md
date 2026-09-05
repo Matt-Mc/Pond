@@ -2,6 +2,8 @@
 
 ## User experience
 
+- An untouched composer starts as a compact writing prompt. Opening it or using the welcome checklist expands and focuses the editor. Existing draft content reopens expanded; an empty editor can be closed again.
+
 - The welcome checklist links to profile settings, invitations, and the writing space. It checks real profile, friendship, and post progress when returning to the feed. Completed checklists disappear; dismissal persists per account on this device.
 - The web composer has a rich text surface with bold, italic, lists, quotes, links, headings, undo/redo, and a preview using the same renderer as published posts. Markdown remains the stored post format. Native uses a text editor with an integrated formatting toolbar and preview.
 - Drafts autosave text and photos. “Save for later” keeps the current draft and opens a fresh one. The draft shelf supports opening and deleting drafts. Successful publishing removes only the published draft; failed publishing preserves it.

@@ -12,7 +12,7 @@ const posts = Array.from({ length: 14 }, (_, i) => ({ id: 'post-' + i, user_id: 
   profile_id: friendId, profile_display_name: 'Jamie Park', profile_avatar_url: null, profile_bio: '', profile_created_at: stamp, profile_updated_at: stamp }));
 
 async function fixtures(context) {
-  const state = { failPost: false, dailyCount: 0, writes: [], offsets: [], friends: 0 };
+  const state = { failPost: false, dailyCount: 0, writes: [], offsets: [], friends: 0, legacySchema: false, legacyReads: 0 };
   await context.addInitScript(({ user }) => {
     if (!localStorage.getItem('pond.appearance.v1')) localStorage.setItem('pond.appearance.v1', JSON.stringify({ lighting: 'day', atmosphere: 'still' }));
     localStorage.setItem('pwa-install-dismissed', String(Date.now() + 86400000));
@@ -24,6 +24,9 @@ async function fixtures(context) {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (request.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...headers, 'content-range': `0-0/${name === 'posts' ? state.dailyCount : 0}` } });
     if (name === 'get_feed_page') { const { p_offset, p_limit } = request.postDataJSON(); state.offsets.push(p_offset); data = posts.slice(p_offset, p_offset + p_limit); }
+    else if (name === 'posts' && state.legacySchema && u.searchParams.get('select')?.includes('event_title')) {
+      state.legacyReads++; status = 400; data = { code: '42703', message: 'column posts.event_title does not exist' };
+    }
     else if (name === 'profiles') data = profile;
     else if (name === 'user') data = user;
     else if (name === 'count_user_friends') data = state.friends;
@@ -55,12 +58,27 @@ async function run() {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.POND_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
   const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
   const state = await fixtures(context), page = await context.newPage(), errors = [];
+  state.legacySchema = true;
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(20000);
   await page.goto(url);
-  await page.getByRole('textbox', { name: 'Your post', exact: true }).waitFor({ timeout: 90000 });
+  await page.getByRole('button', { name: 'Start a post', exact: true }).waitFor({ timeout: 90000 });
+  await page.getByText('A quiet moment 0', { exact: true }).waitFor();
+  assert.ok(state.legacyReads > 0, 'feed exercised the database without event columns');
+  assert.equal(await page.getByRole('textbox', { name: 'Your post', exact: true }).count(), 0);
+  assert.ok((await page.getByTestId('writing-space').boundingBox()).height < 110);
+  await page.screenshot({ path: path.join(out, 'compact-composer-desktop.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok((await page.getByTestId('writing-space').boundingBox()).height < 110);
+  await page.screenshot({ path: path.join(out, 'compact-composer-mobile.png') });
+  await page.getByRole('button', { name: 'Start a post', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Your post', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Close composer', exact: true }).click();
+  assert.equal(await page.getByRole('textbox', { name: 'Your post', exact: true }).count(), 0);
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await page.getByTestId('welcome-card').waitFor();
   await page.getByRole('button', { name: 'Share a first moment', exact: true }).click();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Your post');
   assert.equal(await page.getByRole('textbox', { name: 'Your post', exact: true }).evaluate(el => el === document.activeElement), true);
   await page.getByRole('button', { name: 'Dismiss getting started' }).click();
   const editor = page.getByRole('textbox', { name: 'Your post', exact: true });
@@ -76,7 +94,8 @@ async function run() {
   assert.equal(await editor.locator('strong').innerText(), 'A small moment worth keeping.');
   assert.equal(await page.getByTestId('welcome-card').count(), 0);
   await page.getByRole('button', { name: 'Save for later', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('[aria-label="Your post"]').textContent === '');
+  await page.getByRole('button', { name: 'Start a post', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Your post"]')?.textContent === '');
   await editor.fill('A second thought'); await saved(page);
   let snapshot = await book(page); assert.equal(snapshot.drafts.filter(d => d.content).length, 2);
   await page.getByRole('button', { name: 'Drafts (2)', exact: true }).click();
@@ -95,6 +114,7 @@ async function run() {
   assert.equal(snapshot.drafts.find(d => d.content).content, 'A second thought');
   assert.match(state.writes[1].content, /\*\*A small moment worth keeping\.\*\*/);
   // Save a real photo into the browser draft store and restore it on reload.
+  await page.getByRole('button', { name: 'Start a post', exact: true }).click();
   await editor.fill('A photograph for later');
   const chooserPromise = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Add photos', exact: true }).click();
@@ -136,7 +156,7 @@ async function run() {
   await page.screenshot({ path: path.join(out, 'composer-night.png') });
   // Another account on the same browser must not see this account's drafts.
   await page.evaluate(id => { const key = 'sb-pond-preview-auth-token'; const session = JSON.parse(localStorage.getItem(key)); session.user.id = id; localStorage.setItem(key, JSON.stringify(session)); }, friendId);
-  await page.reload(); await editor.waitFor();
+  await page.reload(); await page.getByRole('button', { name: 'Start a post', exact: true }).click(); await editor.waitFor();
   assert.equal((await editor.innerText()).trim(), '');
   assert.ok((await book(page, uid)).drafts.some(d => d.content === 'Still writing after five posts'));
   assert.deepEqual(errors, [], 'browser runtime errors');

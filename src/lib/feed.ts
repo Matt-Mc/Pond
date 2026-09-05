@@ -33,7 +33,11 @@ export async function getFeedPage(
   if (!rows.length) return [];
   const { data: events, error: eventError } = await supabase.from('posts')
     .select('id,event_title,event_starts_at,event_ends_at,event_location,event_timezone,event_cancelled').in('id', rows.map(row => row.id));
-  if (eventError) throw eventError;
+  // Older deployments can serve ordinary posts before event columns are installed.
+  // Keep other failures visible rather than silently stripping event details.
+  const missingEventColumns = eventError && ['42703', 'PGRST204'].includes(eventError.code)
+    && /event_(title|starts_at|ends_at|location|timezone|cancelled)/.test(eventError.message);
+  if (eventError && !missingEventColumns) throw eventError;
   const eventById = new Map((events || []).map(event => [event.id, event]));
   return rows.map((row) => ({
     ...eventById.get(row.id),

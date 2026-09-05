@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test:appearance": "node --test scripts/test-appearance.cjs",
     "test:writing": "node --test scripts/test-writing.cjs",
+    "test:feed": "node --test scripts/test-feed.cjs",
     "test:events": "node --test scripts/test-events.cjs",
     "qa:events": "node scripts/qa-events.cjs",
     "qa:writing": "node scripts/qa-writing.cjs && node scripts/qa-writing-details.cjs",
