@@ -5,6 +5,7 @@ import PostContent from './PostContent';
 import ImageGallery from './ImageGallery';
 import PostReactions from './PostReactions';
 import CommentSection from './CommentSection';
+import EventCard from './EventCard';
 import { PostCommentPreview, PostWithProfile, ReactionGroup } from '../types/database';
 import ScalePressable from './ScalePressable';
 import { showConfirm } from '../lib/alerts';
@@ -117,9 +118,10 @@ export default function PostCard({
             </View>
 
             {/* Content */}
-            <View className="mb-4">
+            {post.event_title && <EventCard post={post} currentUserId={currentUserId} />}
+            {!!post.content && <View className="mb-4">
                 <PostContent content={post.content} />
-            </View>
+            </View>}
 
             {/* Images */}
             {post.image_url && (

@@ -45,5 +45,6 @@ yarn-error.*
 /android
 
 # supabase
-supabase/
+/supabase/*
+!/supabase/migrations/
 pond/

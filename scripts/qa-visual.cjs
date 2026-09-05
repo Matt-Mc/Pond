@@ -87,7 +87,7 @@ async function installFixtures(context,signedIn){
  const signed=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'no-preference',serviceWorkers:'block'});
  const fixture=await installFixtures(signed,true);
  const app=await signed.newPage();app.on('pageerror',e=>errors.push(e.message));
- await app.goto(url);await app.getByText("What's on your mind?",{exact:true}).waitFor();
+ await app.goto(url);await app.getByText('Share a moment',{exact:true}).waitFor();
  await app.getByText(posts[0].content,{exact:true}).waitFor();
  await app.screenshot({path:path.join(out,'feed-day.png')});
  const scene=app.getByTestId('pond-scene').first();
@@ -105,7 +105,7 @@ async function installFixtures(context,signedIn){
  await app.getByText('Load More',{exact:true}).click();
  await app.getByText('Older posts could not be loaded. Your place is saved.',{exact:true}).waitFor();
  await app.getByText('Try again',{exact:true}).click();
- await app.getByText('You’re all caught up.',{exact:true}).waitFor();
+ await app.getByRole('button',{name:'Mark caught up',exact:true}).waitFor();
  assert.deepEqual(fixture.offsets.slice(-2),[10,10],'failed pagination must retry the same page');
  fixture.failResource='notifications';
  await app.getByLabel('Notifications',{exact:true}).click();
@@ -151,7 +151,7 @@ async function installFixtures(context,signedIn){
  await app.getByRole('radio',{name:'Still atmosphere',exact:true}).click();
  await app.waitForFunction(()=>document.documentElement.dataset.pondMotion==='off');
  assert.equal(fixture.mutations.length,mutationsBefore,'appearance must stay device-local');
- await app.reload();await app.getByText("What's on your mind?",{exact:true}).waitFor();
+ await app.reload();await app.getByText('Share a moment',{exact:true}).waitFor();
  assert.equal(await app.evaluate(()=>JSON.parse(localStorage.getItem('pond.appearance.v1')).lighting),'night');
  await app.screenshot({path:path.join(out,'feed-night.png')});
  await app.setViewportSize({width:390,height:844});

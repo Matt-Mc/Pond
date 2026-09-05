@@ -1,543 +1,239 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { View, Text, Platform, ScrollView, ActivityIndicator } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { View, Text, Platform, ScrollView, ActivityIndicator, Pressable } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { supabase } from '../lib/supabase';
 import { uploadPostImage } from '../lib/storage';
-import MarkdownToolbar from './MarkdownToolbar';
-import LazyImage from './LazyImage';
+import { useAuth } from '../lib/AuthContext';
+import { useDrafts } from '../lib/useDrafts';
+import { hasDraftContent } from '../lib/drafts';
 import { useToast } from '../lib/ToastContext';
-import { Button, ButtonText } from '@/components/ui/button';
-import { Textarea, TextareaInput } from '@/components/ui/textarea';
-import { Pressable } from '@/components/ui/pressable';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
+import { Button, ButtonText } from '@/components/ui/button';
+import Avatar from './Avatar';
+import LazyImage from './LazyImage';
+import PostContent from './PostContent';
+import PostEditor from './PostEditor';
+import EventForm from './EventForm';
+import { emptyEvent, eventFields } from '../lib/eventDetails';
+import { showConfirm } from '../lib/alerts';
+import { useFocusEffect } from '@react-navigation/native';
 
 interface CreatePostBoxProps {
   onPostCreated: (postId?: string) => void;
+  focusRequest?: number;
 }
 
-export default function CreatePostBox({ onPostCreated }: CreatePostBoxProps) {
+export default function CreatePostBox(props: CreatePostBoxProps) {
+  const { user } = useAuth();
+  return user ? <WritingSpace key={user.id} userId={user.id} {...props} /> : null;
+}
+
+function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProps & { userId: string }) {
   const toast = useToast();
-  const { palette } = usePondTheme();
-  const [content, setContent] = useState('');
-  const [imageUris, setImageUris] = useState<string[]>([]);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const { profile } = useAuth();
+  const { palette: p } = usePondTheme();
+  const drafts = useDrafts(userId);
+  const { active } = drafts;
+  const [preview, setPreview] = useState(false);
+  const [eventError, setEventError] = useState('');
+  const [shelfOpen, setShelfOpen] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
+  const [addingImages, setAddingImages] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [todayPostCount, setTodayPostCount] = useState<number | null>(null);
-  const MAX_IMAGES = 5;
-  const MAX_DAILY_POSTS = 5;
+  const busy = useRef(false);
+  const savedDrafts = drafts.book.drafts.filter(hasDraftContent);
+  const full = todayPostCount !== null && todayPostCount >= 5;
+  const locked = isPosting || addingImages || !drafts.ready;
 
-  const containerRef = useRef<any>(null);
-  const textInputRef = useRef<any>(null);
+  const refreshCount = React.useCallback(async () => {
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    const { count, error } = await supabase.from('posts').select('*', { count: 'exact', head: true })
+      .eq('user_id', userId).gte('created_at', midnight.toISOString());
+    if (!error) setTodayPostCount(count);
+  }, [userId]);
+  useFocusEffect(React.useCallback(() => { void refreshCount(); }, [refreshCount]));
+  React.useEffect(() => {
+    const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
+    const timer = setTimeout(() => { void refreshCount(); }, midnight.getTime() - Date.now() + 100);
+    return () => clearTimeout(timer);
+  }, [refreshCount, todayPostCount]);
+  React.useEffect(() => { if (focusRequest) { setPreview(false); setShelfOpen(false); } }, [focusRequest]);
 
-  // Fetch today's post count
-  const fetchTodayPostCount = async () => {
+  const quietly = (promise: Promise<void>) => { void promise.catch(() => {}); };
+  const addImages = async (uris: string[]) => {
+    if (busy.current || !drafts.ready) {
+      if (Platform.OS === 'web') uris.filter(uri => uri.startsWith('blob:')).forEach(uri => URL.revokeObjectURL(uri));
+      return;
+    }
+    busy.current = true; setAddingImages(true);
+    const room = 5 - active.imageUris.length;
     try {
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (userError || !user) return;
-
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      const todayStartISO = todayStart.toISOString();
-
-      const { count, error: countError } = await supabase
-        .from('posts')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .gte('created_at', todayStartISO);
-
-      if (!countError && count !== null) {
-        setTodayPostCount(count);
-      }
-    } catch (error) {
-      console.error('Error fetching post count:', error);
+      if (uris.length > room) toast.showInfo('You can keep up to five photos in a post.');
+      // Persist image bytes: temporary picker/blob URLs disappear after a reload.
+      const images = await Promise.all(uris.slice(0, room).map(async uri => {
+        const image = await manipulateAsync(uri, [{ resize: { width: 1280 } }], { compress: 0.8, format: SaveFormat.JPEG, base64: true });
+        if (!image.base64) throw new Error('The photo could not be saved.');
+        return `data:image/jpeg;base64,${image.base64}`;
+      }));
+      if (images.length) await drafts.update({ imageUris: [...active.imageUris, ...images] });
+    } catch { toast.showError('Photos could not be saved. Please try again.'); }
+    finally {
+      if (Platform.OS === 'web') uris.filter(uri => uri.startsWith('blob:')).forEach(uri => URL.revokeObjectURL(uri));
+      busy.current = false; setAddingImages(false);
     }
   };
 
-  // Load post count on mount
-  useEffect(() => {
-    fetchTodayPostCount();
-  }, []);
-
-  const pickImage = async () => {
-    if (imageUris.length >= MAX_IMAGES) {
-      toast.showWarning(`You can only add up to ${MAX_IMAGES} images per post`);
-      return;
-    }
-
-    // Request permission
-    if (Platform.OS !== 'web') {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        toast.showWarning('Sorry, we need camera roll permissions to upload images!');
-        return;
-      }
-    }
-
-    // Launch image picker - allow multiple selection
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsMultipleSelection: true,
-      quality: 0.8,
-      selectionLimit: MAX_IMAGES - imageUris.length,
-    });
-
-    if (!result.canceled && result.assets) {
-      const newUris = result.assets.map(asset => asset.uri);
-      setImageUris(prev => [...prev, ...newUris].slice(0, MAX_IMAGES));
-    }
-  };
-
-  const handlePost = async () => {
-    if (content.trim().length === 0 && imageUris.length === 0) {
-      return;
-    }
-
-    setIsPosting(true);
-
+  const pickImages = async () => {
+    if (busy.current || locked) return;
     try {
-      // Get current user
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-
-      if (userError || !user) {
-        throw new Error('Not authenticated');
+      if (Platform.OS !== 'web') {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) { toast.showWarning('Allow photo access to add a picture.'); return; }
       }
-
-      // Check daily post limit (5 posts per day)
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      const todayStartISO = todayStart.toISOString();
-
-      const { count, error: countError } = await supabase
-        .from('posts')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .gte('created_at', todayStartISO);
-
-      if (countError) {
-        throw new Error('Failed to check post limit');
-      }
-
-      if (count !== null && count >= MAX_DAILY_POSTS) {
-        toast.showWarning(`You've reached the daily limit of ${MAX_DAILY_POSTS} posts. Try again tomorrow!`);
-        setIsPosting(false);
-        return;
-      }
-
-      // Upload images to storage if any were selected
-      let imageUrls: string[] | null = null;
-      if (imageUris.length > 0) {
-        console.log(`Uploading ${imageUris.length} images...`);
-        setUploadProgress(0);
-
-        let completed = 0;
-        const total = imageUris.length;
-
-        const uploadPromises = imageUris.map(async (uri) => {
-          const url = await uploadPostImage(uri, user.id);
-          completed++;
-          setUploadProgress((completed / total) * 100);
-          return url;
-        });
-
-        imageUrls = await Promise.all(uploadPromises);
-        console.log('Images uploaded:', imageUrls);
-      }
-
-      // Insert post into database
-      const { data, error } = await supabase
-        .from('posts')
-        .insert({
-          user_id: user.id,
-          content: content.trim(),
-          image_url: imageUrls,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        throw error;
-      }
-
-      // Reset form
-      setContent('');
-      setImageUris([]);
-      setUploadProgress(0);
-      setIsExpanded(false);
-
-      // Notify parent to refresh posts
-      onPostCreated(data.id);
-
-      // Refresh post count
-      fetchTodayPostCount();
-
-      // Show success message
-      toast.showSuccess('Post created successfully!');
-
-      console.log('Post created:', data);
-    } catch (error: any) {
-      console.error('Error creating post:', error);
-      toast.showError('Failed to create post: ' + error.message);
-    } finally {
-      setIsPosting(false);
-    }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: 5 - active.imageUris.length, quality: 0.9 });
+      if (!result.canceled) await addImages(result.assets.map(asset => asset.uri));
+    } catch { toast.showError('The photo picker could not be opened. Please try again.'); }
   };
 
-  const removeImage = (index: number) => {
-    setImageUris(prev => prev.filter((_, i) => i !== index));
+  const post = async () => {
+    if (busy.current || locked || !hasDraftContent(active)) return;
+    let event = {};
+    try { if (active.event) event = eventFields(active.event); setEventError(''); }
+    catch (error) { setEventError((error as Error).message); return; }
+    busy.current = true; setIsPosting(true); setUploadProgress(0);
+    try {
+      const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+      const { count, error: countError } = await supabase.from('posts').select('*', { count: 'exact', head: true })
+        .eq('user_id', userId).gte('created_at', midnight.toISOString());
+      if (countError) throw countError;
+      setTodayPostCount(count);
+      if (count !== null && count >= 5) { toast.showInfo('Five moments shared today. Your draft can wait until tomorrow.'); return; }
+      let completed = 0;
+      const imageUrls = await Promise.all(active.imageUris.map(async uri => {
+        const url = await uploadPostImage(uri, userId); setUploadProgress(++completed); return url;
+      }));
+      const { data, error } = await supabase.from('posts').insert({ user_id: userId, content: active.content.trim(), image_url: imageUrls.length ? imageUrls : null, ...event }).select('id').single();
+      if (error) throw error;
+      // Clear only after publication is confirmed, preserving other drafts.
+      try { await drafts.remove(active.id); }
+      catch { toast.showWarning('Posted, but the saved draft could not be cleared on this device.'); }
+      setPreview(false); setShelfOpen(false); setTodayPostCount((count || 0) + 1);
+      onPostCreated(data.id); toast.showSuccess('Your moment is in the pond.');
+    } catch { toast.showError('Your post could not be shared. Your writing is still here; try again when you’re ready.'); }
+    finally { busy.current = false; setIsPosting(false); }
   };
 
-  const handleInsertMarkdown = (before: string, after?: string) => {
-    const start = selection.start;
-    const end = selection.end;
-    const selectedText = content.substring(start, end);
+  const actionStyle = { minHeight: 44, justifyContent: 'center' as const, paddingHorizontal: 12, borderRadius: 12 };
+  const dropProps = Platform.OS === 'web' ? {
+    onDragOver: (event: any) => { event.preventDefault(); if (!locked) setIsDragging(true); },
+    onDragLeave: (event: any) => { if (!event.currentTarget.contains(event.relatedTarget)) setIsDragging(false); },
+    onDrop: (event: any) => {
+      event.preventDefault(); setIsDragging(false);
+      const files = (Array.from(event.dataTransfer.files) as File[]).filter(file => file.type.startsWith('image/'));
+      if (!files.length) { toast.showInfo('Drop a photo here to add it to your post.'); return; }
+      void addImages(files.map(file => URL.createObjectURL(file)));
+    },
+  } : {};
 
-    let newText: string;
-    let newCursorPos: number;
-
-    if (after) {
-      // Wrapping syntax (e.g., **bold**, *italic*)
-      newText = content.substring(0, start) + before + selectedText + after + content.substring(end);
-      newCursorPos = selectedText ? end + before.length + after.length : start + before.length;
-    } else {
-      // Prefix syntax (e.g., # heading, - list)
-      newText = content.substring(0, start) + before + selectedText + content.substring(end);
-      newCursorPos = start + before.length + selectedText.length;
-    }
-
-    setContent(newText);
-
-    // Focus the text input and set cursor position
-    if (textInputRef.current) {
-      textInputRef.current.focus();
-      // Set selection after a brief delay to ensure the text is updated
-      setTimeout(() => {
-        if (textInputRef.current?.setNativeProps) {
-          textInputRef.current.setNativeProps({
-            selection: { start: newCursorPos, end: newCursorPos }
-          });
-        }
-      }, 10);
-    }
-  };
-
-  // Drag and drop handlers (web only)
-  const handleDragEnter = useCallback((e: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (Platform.OS === 'web') {
-      // Only set dragging if we're entering the container, not a child element
-      if (e.currentTarget === e.target || e.currentTarget.contains(e.target)) {
-        setIsDragging(true);
-      }
-    }
-  }, []);
-
-  const handleDragLeave = useCallback((e: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (Platform.OS === 'web') {
-      // Only unset dragging if we're leaving the container itself
-      if (e.currentTarget === e.target || !e.currentTarget.contains(e.relatedTarget)) {
-        setIsDragging(false);
-      }
-    }
-  }, []);
-
-  const handleDragOver = useCallback((e: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-  }, []);
-
-  const handleDrop = useCallback(async (e: any) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-
-    if (Platform.OS !== 'web') return;
-
-    const files = Array.from(e.dataTransfer.files) as File[];
-    const imageFiles = files.filter(file => file.type.startsWith('image/'));
-
-    if (imageFiles.length === 0) {
-      toast.showWarning('Please drop image files only');
-      return;
-    }
-
-    setImageUris(prev => {
-      const remainingSlots = MAX_IMAGES - prev.length;
-      if (remainingSlots === 0) {
-        toast.showWarning(`You can only add up to ${MAX_IMAGES} images per post`);
-        return prev;
-      }
-
-      const filesToAdd = imageFiles.slice(0, remainingSlots);
-
-      // Convert files to blob URLs for preview
-      const newUris = filesToAdd.map(file => URL.createObjectURL(file));
-
-      if (imageFiles.length > remainingSlots) {
-        toast.showInfo(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
-      }
-
-      return [...prev, ...newUris];
-    });
-  }, [MAX_IMAGES, toast]);
-
-  // Attach paste event listener on web
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !textInputRef.current) return;
-
-    const handlePaste = (e: ClipboardEvent) => {
-      const clipboardData = e.clipboardData;
-      if (!clipboardData) return;
-
-      const items = clipboardData.items;
-      if (!items) return;
-
-      const imageFiles: File[] = [];
-
-      // Extract image files from clipboard
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) {
-            imageFiles.push(file);
-          }
-        }
-      }
-
-      if (imageFiles.length === 0) return;
-
-      // Prevent default paste behavior if we found images
-      e.preventDefault();
-
-      setImageUris(prev => {
-        const remainingSlots = MAX_IMAGES - prev.length;
-        if (remainingSlots === 0) {
-          toast.showWarning(`You can only add up to ${MAX_IMAGES} images per post`);
-          return prev;
-        }
-
-        const filesToAdd = imageFiles.slice(0, remainingSlots);
-
-        // Convert files to blob URLs for preview
-        const newUris = filesToAdd.map(file => URL.createObjectURL(file));
-
-        if (imageFiles.length > remainingSlots) {
-          toast.showInfo(`Only ${remainingSlots} image(s) added. Maximum ${MAX_IMAGES} images per post.`);
-        }
-
-        return [...prev, ...newUris];
-      });
-    };
-
-    // Get the actual DOM element
-    const inputElement = textInputRef.current;
-    if (inputElement) {
-      inputElement.addEventListener('paste', handlePaste);
-      return () => {
-        inputElement.removeEventListener('paste', handlePaste);
-      };
-    }
-  }, [imageUris.length, toast]);
-
-  // Attach drag and drop event listeners on web
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !containerRef.current) return;
-
-    const container = containerRef.current;
-
-    container.addEventListener('dragenter', handleDragEnter);
-    container.addEventListener('dragover', handleDragOver);
-    container.addEventListener('dragleave', handleDragLeave);
-    container.addEventListener('drop', handleDrop);
-
-    return () => {
-      container.removeEventListener('dragenter', handleDragEnter);
-      container.removeEventListener('dragover', handleDragOver);
-      container.removeEventListener('dragleave', handleDragLeave);
-      container.removeEventListener('drop', handleDrop);
-    };
-  }, [handleDragEnter, handleDragOver, handleDragLeave, handleDrop]);
-
-  return (
-    <View
-      ref={containerRef}
-      className="bg-pond-surface p-6 mb-6 rounded-3xl shadow-soft border border-pond-border-light"
-      style={{
-        position: 'relative',
-        borderWidth: isDragging ? 2 : 1,
-        borderColor: isDragging ? palette.accent : palette.border,
-      }}
-    >
-      <View className="flex-row flex-wrap gap-3 justify-between items-center mb-3">
-        <View className="flex-row items-center gap-2">
-          <Text className="text-pond-text font-heading font-semibold text-base">
-            What's on your mind?
-          </Text>
-          {todayPostCount !== null && (
-            <View className="px-3 py-1.5 rounded-full bg-pond-sand-light border border-pond-sand-subtle">
-              <Text className="text-xs font-medium text-pond-subtext">
-                {todayPostCount >= MAX_DAILY_POSTS
-                  ? "You've posted 5 times today"
-                  : `${todayPostCount}/${MAX_DAILY_POSTS} today`
-                }
-              </Text>
-            </View>
-          )}
-        </View>
-        <Pressable
-          onPress={() => setShowAdvanced(!showAdvanced)}
-          className={`px-3 py-1 border rounded-full ${showAdvanced ? 'bg-pond-action border-pond-accent' : 'bg-pond-page border-pond-sand'}`}
-        >
-          <Text className={`text-xs font-semibold ${showAdvanced ? 'text-white' : 'text-pond-subtext'}`}>
-            Formatting {showAdvanced ? '✓' : ''}
-          </Text>
-        </Pressable>
+  return <View {...dropProps} testID="writing-space" style={{ backgroundColor: p.surface, borderRadius: 24, borderWidth: 1, borderColor: isDragging ? p.accent : p.border, marginBottom: 24, overflow: 'hidden' }}>
+    <View style={{ padding: 20, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Avatar avatarUrl={profile?.avatar_url} displayName={profile?.display_name || 'You'} size="sm" />
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: p.text, fontFamily: 'Manrope_600SemiBold', fontSize: 17 }}>Share a moment</Text>
+        <Text style={{ color: p.subtext, fontSize: 12, marginTop: 3 }}>With your friends · At your own pace</Text>
       </View>
-
-      {isDragging && Platform.OS === 'web' && (
-        <View
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: palette.accentLight,
-            borderWidth: 2,
-            borderColor: palette.accent,
-            borderStyle: 'dashed',
-            borderRadius: 24,
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            pointerEvents: 'none',
-          }}
-        >
-          <View className="bg-pond-action/80 px-6 py-4 rounded-2xl">
-            <Text className="text-white text-lg font-medium">📷 Drop images here</Text>
-          </View>
-        </View>
-      )}
-
-      <Textarea className="border-pond-border bg-pond-surface-muted rounded-xl mb-3">
-        <TextareaInput
-          ref={textInputRef}
-          placeholder="Share your thoughts... (Take your time, this is slow social)"
-          value={content}
-          onChangeText={setContent}
-          onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
-          onFocus={() => setIsExpanded(true)}
-          className="text-base min-h-[100px] text-pond-text px-4 py-3"
-        />
-      </Textarea>
-
-      {showAdvanced && (
-        <MarkdownToolbar onInsertMarkdown={handleInsertMarkdown} />
-      )}
-
-      {imageUris.length > 0 && (
-        <View className="mb-3">
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={Platform.OS === 'web'}
-            className="mb-2"
-            contentContainerStyle={{ gap: 8 }}
-            style={Platform.OS === 'web' ? { paddingBottom: 10 } : {}}
-          >
-            {imageUris.map((uri, index) => (
-              <View
-                key={index}
-                className="relative bg-pond-sand/30 rounded-xl"
-                style={{ width: 300 }}
-              >
-                <LazyImage
-                  source={{ uri }}
-                  style={{
-                    width: 300,
-                    height: 200,
-                    borderRadius: 12,
-                  }}
-                  resizeMode="contain"
-                />
-                <Pressable
-                  onPress={() => removeImage(index)}
-                  className="absolute top-2 right-2 bg-pond-surface w-11 h-11 items-center justify-center border border-pond-sand rounded-full shadow-soft-xs"
-                >
-                  <Text className="text-pond-text text-xs font-bold">✕</Text>
-                </Pressable>
-                {/* Image indicator */}
-                <View className="absolute bottom-2 right-2 bg-black/50 px-2 py-1 rounded-full">
-                  <Text className="text-white text-xs">{index + 1}/{imageUris.length}</Text>
-                </View>
-              </View>
-            ))}
-          </ScrollView>
-          <Text className="text-pond-subtext text-xs">
-            {imageUris.length}/{MAX_IMAGES} images • Swipe to see all
-          </Text>
-        </View>
-      )}
-
-      {isExpanded && (
-        <View className="flex-row justify-between items-center">
-          <Button
-            onPress={pickImage}
-            isDisabled={imageUris.length >= MAX_IMAGES}
-            variant="outline"
-            className="flex-row items-center border-outline-200 rounded-full bg-pond-page"
-          >
-            <ButtonText className={`text-sm font-medium ${imageUris.length >= MAX_IMAGES ? 'text-pond-subtext' : 'text-pond-text'}`}>
-              📷 Add Image{imageUris.length > 0 ? 's' : ''} {imageUris.length >= MAX_IMAGES ? '(Max)' : ''}
-            </ButtonText>
-          </Button>
-
-          <View className="flex-row gap-2 items-center">
-            {isPosting && imageUris.length > 0 && (
-              <View className="flex-row items-center gap-2 py-2 mr-2">
-                <ActivityIndicator size="small" color={palette.accent} />
-                <Text className="text-sm text-pond-subtext font-medium">
-                  Uploading images...
-                </Text>
-              </View>
-            )}
-
-            <Button
-              onPress={() => {
-                setContent('');
-                setImageUris([]);
-                setIsExpanded(false);
-              }}
-              variant="outline"
-              className="border-outline-200 rounded-full"
-            >
-              <ButtonText className="text-pond-subtext text-sm font-medium">Cancel</ButtonText>
-            </Button>
-
-            <Button
-              onPress={handlePost}
-              isDisabled={content.trim().length === 0 && imageUris.length === 0 || isPosting}
-              className={`rounded-full px-6 ${content.trim().length === 0 && imageUris.length === 0 || isPosting
-                ? 'bg-pond-sand'
-                : 'bg-primary-500'
-                }`}
-            >
-              <ButtonText className={`text-sm font-bold ${content.trim().length === 0 && imageUris.length === 0 || isPosting
-                ? 'text-pond-subtext'
-                : 'text-white'
-                }`}>
-                {isPosting ? 'Posting...' : 'Post'}
-              </ButtonText>
-            </Button>
-          </View>
-        </View>
-      )}
+      <Pressable accessibilityRole="button" accessibilityLabel={`Drafts (${savedDrafts.length})`} accessibilityState={{ expanded: shelfOpen, disabled: locked }} disabled={locked}
+        onPress={() => setShelfOpen(!shelfOpen)} style={[actionStyle, { backgroundColor: shelfOpen ? p.surfaceMuted : 'transparent' }]}>
+        <Text style={{ color: p.accent, fontSize: 13, fontFamily: 'Manrope_600SemiBold' }}>Drafts{savedDrafts.length ? ` ${savedDrafts.length}` : ''}</Text>
+      </Pressable>
     </View>
-  );
+    {drafts.loadError ? <View style={{ padding: 20 }}>
+      <Text accessibilityRole="alert" style={{ color: p.danger }}>Your saved drafts couldn’t be opened. Retry to protect your writing.</Text>
+      <Button variant="outline" onPress={drafts.load}><ButtonText>Retry drafts</ButtonText></Button>
+    </View> : !drafts.ready ? <ActivityIndicator color={p.accent} style={{ padding: 30 }} /> : <>
+      {shelfOpen && <View style={{ backgroundColor: p.pageSoft, padding: 16, gap: 8, borderTopWidth: 1, borderColor: p.border }}>
+        <Text style={{ color: p.subtext, fontSize: 12 }}>Private drafts · Saved on this device</Text>
+        <ScrollView style={{ maxHeight: 230 }} keyboardShouldPersistTaps="handled">
+          {savedDrafts.length === 0 && <Text style={{ color: p.subtext, paddingVertical: 12 }}>Start a thought below. We’ll keep it here for you.</Text>}
+          {savedDrafts.map(draft => <View key={draft.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+            <Pressable accessibilityRole="button" disabled={locked} onPress={() => { quietly(drafts.open(draft.id)); setPreview(false); setShelfOpen(false); }}
+              style={{ flex: 1, backgroundColor: p.surface, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: draft.id === active.id ? p.accent : p.border }}>
+              <Text numberOfLines={1} style={{ color: p.text, fontSize: 14 }}>{draft.event ? draft.event.title.trim() || 'An event in the making' : draft.content.replace(/[#*_>`]/g, '').trim() || 'A photo moment'}</Text>
+              <Text style={{ color: p.subtext, fontSize: 11, marginTop: 4 }}>{draft.id === active.id ? 'Writing now · ' : ''}{new Date(draft.updatedAt).toLocaleDateString()}{draft.imageUris.length ? ` · ${draft.imageUris.length} photos` : ''}</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Delete draft" disabled={locked} style={actionStyle} onPress={async () => {
+              if (await showConfirm('Delete draft?', 'Delete this saved draft and its photos?')) quietly(drafts.remove(draft.id));
+            }}><Text style={{ color: p.danger, fontSize: 18 }}>×</Text></Pressable>
+          </View>)}
+        </ScrollView>
+        <Pressable accessibilityRole="button" disabled={locked} style={actionStyle} onPress={() => { quietly(drafts.start()); setPreview(false); setShelfOpen(false); }}>
+          <Text style={{ color: p.accent, fontWeight: '600' }}>+ Start another thought</Text>
+        </Pressable>
+      </View>}
+      <View style={{ flexDirection: 'row', paddingHorizontal: 20, paddingBottom: 12, gap: 8 }}>
+        {(['Moment', 'Event'] as const).map(label => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label === 'Event' ? 'Plan an event' : 'Write a moment'}
+          aria-pressed={Boolean(active.event) === (label === 'Event')}
+          accessibilityState={{ selected: Boolean(active.event) === (label === 'Event'), disabled: locked }} disabled={locked} style={[actionStyle, { backgroundColor: Boolean(active.event) === (label === 'Event') ? p.surfaceMuted : 'transparent' }]}
+          onPress={async () => {
+            if (label === 'Moment' && active.event && !await showConfirm('Remove event details?', 'Keep your note and photos, and remove the event fields from this draft?')) return;
+            setEventError(''); quietly(drafts.update({ event: label === 'Event' ? active.event || emptyEvent() : undefined }));
+          }}><Text style={{ color: p.accent, fontSize: 13 }}>{label === 'Event' ? '+ Event' : 'Moment'}</Text></Pressable>)}
+      </View>
+      {active.event && <View style={{ padding: 20, paddingTop: 4, backgroundColor: p.pageSoft }}>
+        <EventForm value={active.event} disabled={locked} onChange={event => { setEventError(''); quietly(drafts.update({ event })); }} />
+        {!!eventError && <Text accessibilityRole="alert" style={{ color: p.danger, marginTop: 12 }}>{eventError}</Text>}
+      </View>}
+      <View style={{ paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: p.border }}>
+        <Text style={{ fontSize: 11, letterSpacing: 1.3, color: p.subtext }}>{active.event ? 'A NOTE (OPTIONAL)' : 'YOUR NOTE'}</Text>
+        <View style={{ flexDirection: 'row' }}>
+          {(['Write', 'Preview'] as const).map(label => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: preview === (label === 'Preview'), disabled: locked }}
+            disabled={locked} onPress={() => setPreview(label === 'Preview')} style={[actionStyle, { borderBottomWidth: preview === (label === 'Preview') ? 2 : 0, borderColor: p.accent, borderRadius: 0 }]}>
+            <Text style={{ fontSize: 12, color: preview === (label === 'Preview') ? p.accent : p.subtext }}>{label}</Text>
+          </Pressable>)}
+        </View>
+      </View>
+      <View style={{ display: preview ? 'none' : 'flex' }}>
+        <PostEditor key={active.id} value={active.content} onChange={content => quietly(drafts.update({ content }))} disabled={locked}
+          focusRequest={focusRequest} onImages={uris => { void addImages(uris); }} />
+      </View>
+      {preview && <View testID="post-preview" style={{ padding: 20, minHeight: 170 }}>
+        {active.content.trim() ? <PostContent content={active.content} /> : <Text style={{ color: p.subtext }}>{active.imageUris.length ? 'Your photos will appear below.' : 'Your words will appear here as your friends will see them.'}</Text>}
+      </View>}
+      {active.imageUris.length > 0 && <ScrollView horizontal style={{ marginHorizontal: 20, marginBottom: 16 }} contentContainerStyle={{ gap: 10 }}>
+        {active.imageUris.map((uri, index) => <View key={index} style={{ width: 112, height: 112 }}>
+          <LazyImage source={{ uri }} style={{ width: 112, height: 112, borderRadius: 12 }} resizeMode="cover" />
+          {!preview && <Pressable disabled={locked} accessibilityRole="button" accessibilityLabel={`Remove photo ${index + 1}`} onPress={() => quietly(drafts.update({ imageUris: active.imageUris.filter((_, i) => i !== index) }))}
+            style={{ position: 'absolute', right: 2, top: 2, width: 44, height: 44, borderRadius: 22, backgroundColor: p.surface, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: p.text }}>×</Text>
+          </Pressable>}
+        </View>)}
+      </ScrollView>}
+      {isDragging && <Text style={{ color: p.accent, padding: 16, textAlign: 'center' }}>Drop your photos into this moment</Text>}
+      {full && <Text style={{ color: p.subtext, paddingHorizontal: 20, paddingBottom: 12, fontSize: 13 }}>Five moments shared today. Keep writing; your draft will be here tomorrow.</Text>}
+      <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderColor: p.border, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Pressable disabled={locked || active.imageUris.length >= 5} accessibilityRole="button" accessibilityLabel="Add photos" style={[actionStyle, { opacity: locked || active.imageUris.length >= 5 ? 0.5 : 1 }]} onPress={pickImages}>
+          <Text style={{ color: p.accent, fontSize: 13 }}>{addingImages ? 'Preparing photos…' : `+ Photos${active.imageUris.length ? ` ${active.imageUris.length}/5` : ''}`}</Text>
+        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          {hasDraftContent(active) && <Pressable accessibilityRole="button" disabled={locked} onPress={async () => {
+            try { await drafts.retry(); await drafts.start(); setPreview(false); toast.showSuccess('Saved for another moment. Find it in Drafts.'); }
+            catch { toast.showError('Your draft couldn’t be saved yet. Please retry.'); }
+          }} style={actionStyle}><Text style={{ color: p.subtext, fontSize: 13 }}>Save for later</Text></Pressable>}
+          <Button isDisabled={locked || !hasDraftContent(active) || full} onPress={post} style={{ borderRadius: 24, paddingHorizontal: 22 }}>
+            <ButtonText>{isPosting ? active.imageUris.length ? `Sharing ${uploadProgress}/${active.imageUris.length}…` : 'Sharing…' : active.event ? 'Share event' : 'Share moment'}</ButtonText>
+          </Button>
+        </View>
+      </View>
+      <View style={{ paddingHorizontal: 20, paddingBottom: 14, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
+        <Text accessibilityLiveRegion="polite" style={{ color: drafts.status === 'error' ? p.danger : p.subtext, fontSize: 11 }}>
+          {drafts.status === 'error' ? 'Draft not saved. Keep this window open and copy your writing before leaving.' : drafts.status === 'saving' ? 'Saving…' : hasDraftContent(active) ? 'Saved on this device' : 'Room for a thought. No need to rush.'}
+        </Text>
+        {drafts.status === 'error' ? <Pressable accessibilityRole="button" onPress={() => quietly(drafts.retry())} style={actionStyle}><Text style={{ color: p.accent }}>Retry save</Text></Pressable>
+          : todayPostCount !== null && <Text style={{ color: p.subtext, fontSize: 11 }}>{Math.max(0, 5 - todayPostCount)} moments left today</Text>}
+      </View>
+    </>}
+  </View>;
 }
