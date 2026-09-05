@@ -299,7 +299,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                 Requests
               </Text>
               {requests.length > 0 && (
-                <View className="ml-2 bg-pond-accent rounded-full min-w-[20px] h-5 px-1.5 items-center justify-center">
+                <View className="ml-2 bg-pond-action rounded-full min-w-[20px] h-5 px-1.5 items-center justify-center">
                   <Text className="text-white text-xs font-bold">{requests.length}</Text>
                 </View>
               )}
@@ -441,7 +441,7 @@ export default function FriendsManagementScreen({ onNavigateToUserProfile }: Fri
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={() => handleAccept(request.id, request.user_id_1, request.user_id_2)}
-                          className="bg-pond-accent border border-pond-accent px-3 py-2 rounded-full"
+                          className="bg-pond-action border border-pond-accent px-3 py-2 rounded-full"
                         >
                           <Text className="text-white text-sm font-semibold">Accept</Text>
                         </TouchableOpacity>

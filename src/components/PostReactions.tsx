@@ -1,3 +1,4 @@
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import EmojiPicker, { type EmojiType } from 'rn-emoji-keyboard';
@@ -19,6 +20,7 @@ export default function PostReactions({
   onAddReaction,
   onRemoveReaction,
 }: PostReactionsProps) {
+  const { palette: p } = usePondTheme();
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [selectedReaction, setSelectedReaction] = useState<ReactionGroup | null>(null);
   const [showUsersModal, setShowUsersModal] = useState(false);
@@ -49,6 +51,8 @@ export default function PostReactions({
         {reactions.map((reaction) => (
           <View key={reaction.emoji} className="relative">
             <Pressable
+              accessibilityLabel={reaction.emoji + ", " + reaction.count + " reactions"}
+              accessibilityState={{ selected: reaction.userHasReacted }}
               onPress={() => handleEmojiPress(reaction.emoji)}
               onLongPress={() => handleLongPress(reaction)}
               // @ts-ignore - web-only hover events
@@ -78,7 +82,8 @@ export default function PostReactions({
 
         <Pressable
           onPress={() => setShowEmojiPicker(true)}
-          className="w-10 h-10 items-center justify-center rounded-full bg-pond-surface-muted border border-pond-border hover:bg-pond-sand-light transition-colors duration-gentle"
+          accessibilityLabel="Add a reaction"
+          className="w-11 h-11 items-center justify-center rounded-full bg-pond-surface-muted border border-pond-border hover:bg-pond-sand-light transition-colors duration-gentle"
         >
           <Text className="text-xl text-pond-subtext">+</Text>
         </Pressable>
@@ -98,31 +103,31 @@ export default function PostReactions({
             .map((reaction) => reaction.emoji)
         }
         theme={{
-          backdrop: 'rgba(31, 24, 16, 0.45)',
-          knob: '#D9C6A6',
-          container: '#FFF7E8',
-          header: '#3B3124',
-          skinTonesContainer: '#F3E4CB',
+          backdrop: p.overlay + 'B3',
+          knob: p.border,
+          container: p.surface,
+          header: p.text,
+          skinTonesContainer: p.surfaceMuted,
           category: {
-            icon: '#8D7B67',
-            iconActive: '#5B7F4A',
-            container: '#FFF7E8',
-            containerActive: '#E7F0DA',
+            icon: p.subtext,
+            iconActive: p.accent,
+            container: p.surface,
+            containerActive: p.accentLight,
           },
           search: {
-            background: '#F6EBD9',
-            text: '#3B3124',
-            placeholder: '#8D7B67',
-            icon: '#8D7B67',
+            background: p.surfaceMuted,
+            text: p.text,
+            placeholder: p.subtext,
+            icon: p.subtext,
           },
           customButton: {
-            icon: '#8D7B67',
-            iconPressed: '#3B3124',
-            background: '#F6EBD9',
-            backgroundPressed: '#E7F0DA',
+            icon: p.subtext,
+            iconPressed: p.text,
+            background: p.surfaceMuted,
+            backgroundPressed: p.accentLight,
           },
           emoji: {
-            selected: '#E7F0DA',
+            selected: p.accentLight,
           },
         }}
       />

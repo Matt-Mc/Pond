@@ -88,3 +88,28 @@
     letter-spacing: 0.01em;
   }
 }
+
+/* Shared interaction details; scenery never moves the reading surface. */
+:root { --pond-action: 63 98 72; --pond-on-accent: 255 255 255; --pond-focus: 67 107 80; }
+:where(button, [role="button"], [role="radio"], input, textarea) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, [role="button"], [role="radio"]):focus-visible {
+  outline: 2px solid rgb(var(--pond-focus)) !important;
+  outline-offset: 4px;
+}
+:where(input, textarea):focus-visible {
+  outline: 2px solid rgb(var(--pond-focus)) !important;
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+:where(button, [role="button"], [role="radio"]) { min-height: 44px; }
+::selection { background: rgb(var(--pond-accent-subtle)); color: rgb(var(--pond-text)); }
+html { background: rgb(var(--pond-page)); }
+body { overscroll-behavior-y: none; }
+html[data-pond-motion="off"] *, html[data-pond-motion="off"] *::before, html[data-pond-motion="off"] *::after {
+  animation-duration: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+}

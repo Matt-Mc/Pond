@@ -66,7 +66,7 @@ export default function PostCard({
     };
 
     return (
-        <View className="group bg-pond-surface rounded-3xl p-6 mb-5 shadow-soft border border-pond-border-light hover:shadow-soft-md transition-shadow duration-gentle">
+        <View className="group bg-pond-surface rounded-3xl p-5 sm:p-6 mb-6 shadow-soft border border-pond-border-light hover:shadow-soft-md transition-shadow duration-gentle">
             {/* Header */}
             <View className="flex-row items-center justify-between mb-4">
                 <Pressable
@@ -91,7 +91,7 @@ export default function PostCard({
 
                 {/* Actions (Edit/Delete) */}
                 {isOwner && (
-                    <View className={`flex-row gap-2 ${Platform.OS === 'web' ? 'opacity-0 group-hover:opacity-100 transition-opacity duration-gentle' : ''}`}>
+                    <View className={`flex-row gap-2 items-center flex-wrap`}>
                         {onEdit && (
                             <Button
                                 onPress={() => onEdit(post)}
@@ -109,7 +109,7 @@ export default function PostCard({
                                 variant="outline"
                                 className="rounded-full px-3 py-1.5 bg-pond-surface-muted hover:bg-pond-warm-light"
                             >
-                                <ButtonText className="text-xs font-medium text-pond-warm">Delete</ButtonText>
+                                <ButtonText className="text-xs font-medium text-pond-danger">Delete</ButtonText>
                             </Button>
                         )}
                     </View>

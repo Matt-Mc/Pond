@@ -23,9 +23,9 @@
   ],
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#3A6B58",
-  "background_color": "#F5F3EF",
-  "orientation": "portrait",
+  "theme_color": "#3F6248",
+  "background_color": "#FFF9F1",
+  "orientation": "any",
   "scope": "/",
   "categories": [
     "social"

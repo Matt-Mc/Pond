@@ -12,8 +12,7 @@ export async function getNotifications(userId: string): Promise<Notification[]> 
         .order('created_at', { ascending: false });
 
     if (error) {
-        console.error('Error fetching notifications:', error);
-        return [];
+        throw error;
     }
 
     return data || [];

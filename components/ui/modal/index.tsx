@@ -1,3 +1,4 @@
+import { usePondTheme } from '../../../src/lib/theme/PondThemeContext';
 'use client';
 import React from 'react';
 import { createModal } from '@gluestack-ui/core/modal/creator';
@@ -57,16 +58,16 @@ const modalStyle = tva({
 });
 
 const modalBackdropStyle = tva({
-  base: 'absolute left-0 top-0 right-0 bottom-0 bg-background-dark web:cursor-default',
+  base: 'absolute left-0 top-0 right-0 bottom-0 bg-pond-overlay web:cursor-default',
 });
 
 const modalContentStyle = tva({
-  base: 'bg-background-0 rounded-md overflow-hidden border border-outline-100 shadow-hard-2 p-6',
+  base: 'bg-pond-surface rounded-3xl overflow-hidden border border-pond-border shadow-soft-lg p-6',
   parentVariants: {
     size: {
-      xs: 'w-[60%] max-w-[360px]',
-      sm: 'w-[70%] max-w-[420px]',
-      md: 'w-[80%] max-w-[510px]',
+      xs: 'w-[92%] max-w-[360px]',
+      sm: 'w-[92%] max-w-[420px]',
+      md: 'w-[92%] max-w-[510px]',
       lg: 'w-[90%] max-w-[640px]',
       full: 'w-full',
     },
@@ -126,6 +127,7 @@ const ModalBackdrop = React.forwardRef<
   React.ComponentRef<typeof UIModal.Backdrop>,
   IModalBackdropProps
 >(function ModalBackdrop({ className, ...props }, ref) {
+  const { motionScale } = usePondTheme();
   return (
     <UIModal.Backdrop
       ref={ref}
@@ -139,12 +141,11 @@ const ModalBackdrop = React.forwardRef<
         opacity: 0,
       }}
       transition={{
-        type: 'spring',
-        damping: 18,
-        stiffness: 250,
+        type: 'timing',
+        duration: motionScale ? 200 : 0,
         opacity: {
           type: 'timing',
-          duration: 250,
+          duration: motionScale ? 200 : 0,
         },
       }}
       {...props}
@@ -159,6 +160,7 @@ const ModalContent = React.forwardRef<
   React.ComponentRef<typeof UIModal.Content>,
   IModalContentProps
 >(function ModalContent({ className, size, ...props }, ref) {
+  const { motionScale } = usePondTheme();
   const { size: parentSize } = useStyleContext(SCOPE);
 
   return (
@@ -166,7 +168,7 @@ const ModalContent = React.forwardRef<
       ref={ref}
       initial={{
         opacity: 0,
-        scale: 0.9,
+        scale: motionScale ? 0.98 : 1,
       }}
       animate={{
         opacity: 1,
@@ -176,12 +178,11 @@ const ModalContent = React.forwardRef<
         opacity: 0,
       }}
       transition={{
-        type: 'spring',
-        damping: 18,
-        stiffness: 250,
+        type: 'timing',
+        duration: motionScale ? 200 : 0,
         opacity: {
           type: 'timing',
-          duration: 250,
+          duration: motionScale ? 200 : 0,
         },
       }}
       {...props}

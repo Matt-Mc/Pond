@@ -1,3 +1,5 @@
+import RequestNotice from '../components/RequestNotice';
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform } from 'react-native';
 import Avatar from '../components/Avatar';
@@ -15,8 +17,9 @@ interface SearchResult {
 
 export default function SearchResultsScreen({ navigation, route }: ScreenProps<'SearchResults'>) {
   const { query: searchQuery } = route.params;
-  const { palette } = usePondTheme();
+  const { palette, motionScale } = usePondTheme();
   const [results, setResults] = useState<SearchResult[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const onBack = () => navigation.goBack();
@@ -30,6 +33,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
     }
 
     setLoading(true);
+    setLoadError(false);
 
     try {
       // Case-insensitive partial match search for display_name
@@ -65,6 +69,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
 
       setResults(sortedResults);
     } catch (error: any) {
+      setLoadError(true);
       console.error('Error searching for users:', error);
     } finally {
       setLoading(false);
@@ -79,19 +84,19 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
     onNavigateToUserProfile(userId);
   };
 
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const Container = PondScreen;
 
   return (
     <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
-        <TouchableOpacity onPress={onBack} className="flex-row items-center">
+        <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
           <Text className="text-pond-accent text-base">Back to Feed</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView className="flex-1">
+      <PondScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           <Text className="text-3xl font-heading font-bold text-pond-text mb-2">
             Search Results
@@ -100,6 +105,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
             Searching for "{searchQuery}"
           </Text>
 
+          {loadError && <RequestNotice message="Search is taking a moment. Please try again." onRetry={performSearch} busy={loading} />}
           {loading ? (
             <View className="py-8">
               <Text className="text-pond-subtext text-center text-base">
@@ -123,7 +129,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
                         displayName={displayName}
                         size="md"
                         className="mr-3"
-                        style={{ transform: [{ scale: pressed || hovered ? 1.05 : 1 }] }}
+                        style={{ transform: [{ scale: motionScale && (pressed || hovered) ? 1.025 : 1 }] }}
                       />
                       <View className="flex-1">
                         <Text
@@ -146,7 +152,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
                 </Pressable>
               );
             })
-          ) : (
+          ) : loadError ? null : (
             <View className="py-8">
               <Text className="text-pond-subtext text-center text-base">
                 No users found matching "{searchQuery}"
@@ -154,7 +160,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
             </View>
           )}
         </View>
-      </ScrollView>
+      </PondScrollView>
     </Container>
   );
 }

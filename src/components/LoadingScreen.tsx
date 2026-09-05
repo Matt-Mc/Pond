@@ -29,7 +29,7 @@ const QUOTES = [
 
 export default function LoadingScreen({ visible, message = "Loading..." }: LoadingScreenProps) {
     const [quote, setQuote] = useState(QUOTES[0]);
-    const { palette } = usePondTheme();
+    const { palette, motionScale } = usePondTheme();
 
     useEffect(() => {
         if (visible) {
@@ -51,7 +51,7 @@ export default function LoadingScreen({ visible, message = "Loading..." }: Loadi
                 style={{ backgroundColor: palette.page }}
             >
                 <ModalBody className="items-center justify-center">
-                    <Animated.View entering={FadeIn.duration(300)}>
+                    <Animated.View entering={motionScale ? FadeIn.duration(300) : undefined}>
                         <FloatingLogoMark size={180} />
                     </Animated.View>
 

@@ -1,3 +1,4 @@
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform, TextInput, useWindowDimensions } from 'react-native';
 import Avatar from '../components/Avatar';
@@ -417,27 +418,27 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
     }
   };
 
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const Container = PondScreen;
 
   return (
-    <Container className="flex-1 bg-pond-page">
+    <Container variant="content" className="flex-1 bg-pond-page">
       {/* Header with back button and settings */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row justify-between items-center">
-        <TouchableOpacity onPress={() => navigation.goBack()} className="flex-row items-center">
+        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} className="flex-row items-center min-h-[44px]">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
           <Text className="text-pond-accent text-base">Back to Feed</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => navigation.navigate('Settings')} className="p-2">
+        <TouchableOpacity accessibilityLabel="Settings" onPress={() => navigation.navigate('Settings')} className="p-2">
           <Text className="text-2xl">⚙️</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView className="flex-1">
+      <PondScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
 
           {/* PROFILE HERO */}
-          <View className="items-center mb-8">
+          <View className="items-center mb-8 bg-pond-surface border border-pond-border rounded-3xl px-6 py-8 shadow-soft">
             <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="xl" className="mb-4 shadow-soft" />
             <Text className="text-3xl font-heading font-bold text-pond-text mb-1">{displayName}</Text>
             {showEmail && <Text className="text-pond-subtext text-sm mb-2">{email}</Text>}
@@ -570,8 +571,8 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                             </TouchableOpacity>
                             <TouchableOpacity
                               onPress={() => handleSaveEdit(post.id)}
-                              className="flex-1 bg-pond-accent px-3 py-2 rounded-full"
-                              style={{ backgroundColor: palette.accent }}
+                              className="flex-1 bg-pond-action px-3 py-2 rounded-full"
+                              style={{ backgroundColor: palette.action }}
                             >
                               <Text className="text-white text-sm font-semibold text-center">Save Changes</Text>
                             </TouchableOpacity>
@@ -612,7 +613,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                     <Text className="text-pond-subtext">Manage incoming requests</Text>
                   </View>
                   {pendingRequestsCount > 0 ? (
-                    <View className="bg-pond-accent px-3 py-1 rounded-full">
+                    <View className="bg-pond-action px-3 py-1 rounded-full">
                       <Text className="text-white font-bold">{pendingRequestsCount} Pending</Text>
                     </View>
                   ) : (
@@ -646,7 +647,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
 
           </View>
         </View>
-      </ScrollView>
+      </PondScrollView>
     </Container>
   );
 }

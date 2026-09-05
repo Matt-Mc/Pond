@@ -33,7 +33,7 @@ export default function Avatar({ avatarUrl, displayName, size = 'md', className 
 
   return (
     <View
-      className={`${sizeClass} rounded-full bg-teal-600 items-center justify-center overflow-hidden ${className}`}
+      className={`${sizeClass} rounded-full bg-pond-action items-center justify-center overflow-hidden ${className}`}
       style={style}
     >
       {avatarUrl ? (

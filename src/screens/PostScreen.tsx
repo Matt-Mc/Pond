@@ -1,3 +1,4 @@
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Platform, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -104,13 +105,13 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
         }
     };
 
-    const Container = Platform.OS === 'web' ? View : SafeAreaView;
+    const Container = PondScreen;
 
     return (
-        <Container className="flex-1 bg-pond-page">
+        <Container variant="content" className="flex-1 bg-pond-page">
             {/* Header */}
             <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row items-center">
-                <TouchableOpacity onPress={() => navigation.goBack()} className="flex-row items-center">
+                <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} className="flex-row items-center min-h-[44px]">
                     <Text className="text-pond-accent text-lg mr-2">←</Text>
                     <Text className="text-pond-accent text-base">Back</Text>
                 </TouchableOpacity>
@@ -132,13 +133,13 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
                     </Text>
                     <TouchableOpacity
                         onPress={() => navigation.goBack()}
-                        className="bg-pond-accent px-6 py-3 rounded-full"
+                        className="bg-pond-action px-6 py-3 rounded-full"
                     >
                         <Text className="text-white font-bold">Go Back</Text>
                     </TouchableOpacity>
                 </View>
             ) : post ? (
-                <ScrollView className="flex-1 p-4">
+                <PondScrollView className="flex-1 p-4">
                     <PostCard
                         post={post}
                         currentUserId={user?.id}
@@ -148,7 +149,7 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
                         onRemoveReaction={handleRemoveReaction}
                         onNavigateToProfile={(userId) => navigation.navigate('UserProfile', { userId })}
                     />
-                </ScrollView>
+                </PondScrollView>
             ) : null}
         </Container>
     );

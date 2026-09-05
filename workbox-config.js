@@ -5,7 +5,7 @@ module.exports = {
     'offline.html'
   ],
   globIgnores: [
-    '**/node_modules/**/*',
+    'node_modules/**/*',
     '**/*.map',
     '**/sw.js',
     '**/workbox-*.js'

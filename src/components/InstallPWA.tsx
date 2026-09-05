@@ -119,19 +119,19 @@ export default function InstallPWA() {
   }
 
   return (
-    <View className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-white border-2 border-blue-500 rounded-lg shadow-soft-md p-4 z-50">
+    <View className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 bg-pond-surface border border-pond-border rounded-3xl shadow-soft-md p-4 z-50">
       <View className="flex-row items-start justify-between mb-2">
-        <Text className="text-lg font-heading font-semibold flex-1">Install Pond</Text>
+        <Text className="text-pond-text text-lg font-heading font-semibold flex-1">Install Pond</Text>
         <Pressable
           onPress={handleDismiss}
-          className="ml-2 p-1"
+          className="ml-2 min-w-[44px] min-h-[44px] items-center justify-center"
           accessibilityLabel="Dismiss install prompt"
         >
-          <Text className="text-gray-500 text-xl">×</Text>
+          <Text className="text-pond-subtext text-xl">×</Text>
         </Pressable>
       </View>
 
-      <Text className="text-gray-700 mb-4">
+      <Text className="text-pond-text mb-4">
         Install Pond on your device for a better experience. Access it quickly from your home screen!
       </Text>
 
@@ -148,10 +148,10 @@ export default function InstallPWA() {
           onPress={handleDismiss}
           variant="outline"
           action="secondary"
-          className="flex-1 bg-secondary-200 py-3 px-4 rounded-lg"
+          className="flex-1 bg-pond-surface-muted py-3 px-4 rounded-lg"
           accessibilityLabel="Not now"
         >
-          <ButtonText className="text-gray-700 text-center font-semibold">Not Now</ButtonText>
+          <ButtonText className="text-pond-text text-center font-semibold">Not Now</ButtonText>
         </Button>
       </View>
 
@@ -160,7 +160,7 @@ export default function InstallPWA() {
         className="py-2"
         accessibilityLabel="Don't show again"
       >
-        <Text className="text-gray-500 text-center text-sm font-body">Don't show again</Text>
+        <Text className="text-pond-subtext text-center text-sm font-body">Don't show again</Text>
       </Pressable>
     </View>
   );

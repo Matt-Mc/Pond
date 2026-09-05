@@ -1,9 +1,12 @@
+import { usePondTheme } from '../lib/theme/PondThemeContext';
+import { usePondScreenActive } from './PondScreen';
 import React, { useEffect } from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
     withRepeat,
+    cancelAnimation,
     withSequence,
     withTiming,
     Easing,
@@ -22,19 +25,23 @@ export default function LoadingFrog({
     size = 150,
     showQuote = true
 }: LoadingFrogProps) {
+    const { motionScale } = usePondTheme();
+    const active = usePondScreenActive();
     const translateY = useSharedValue(0);
 
     useEffect(() => {
+        if (!motionScale || !active) { cancelAnimation(translateY); translateY.value = 0; return; }
         translateY.value = withRepeat(
             withSequence(
-                withTiming(-20, { duration: 600, easing: Easing.out(Easing.quad) }),
+                withTiming(-8 * motionScale, { duration: 1200, easing: Easing.out(Easing.quad) }),
                 withTiming(0, { duration: 600, easing: Easing.in(Easing.quad) }),
                 withDelay(200, withTiming(0, { duration: 0 })) // Pause at bottom
             ),
             -1,
             false
         );
-    }, []);
+        return () => cancelAnimation(translateY);
+    }, [motionScale, active]);
 
     const animatedStyle = useAnimatedStyle(() => {
         return {

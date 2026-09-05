@@ -262,7 +262,8 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
           </ModalBody>
           <ModalCloseButton 
             onPress={closeFullScreen}
-            className="absolute top-4 right-4 bg-white/20 rounded-full w-10 h-10 items-center justify-center z-20"
+            accessibilityLabel="Close image"
+            className="absolute top-4 right-4 bg-white/20 rounded-full w-11 h-11 items-center justify-center z-20"
           >
             <Text className="text-white text-lg">✕</Text>
           </ModalCloseButton>

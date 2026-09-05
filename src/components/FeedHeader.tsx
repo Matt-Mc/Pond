@@ -108,9 +108,10 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
   return (
     <View className="bg-pond-surface/98 border-b border-pond-sand-subtle py-3 backdrop-blur-sm" style={{ zIndex: 100 }}>
       {/* Top Bar content */}
-      <View className="flex-row items-center justify-between px-4" style={{ zIndex: 100 }}>
+      <View className="flex-row items-center justify-between px-4 w-full max-w-3xl mx-auto" style={{ zIndex: 100 }}>
         {/* Profile picture - click to go to profile */}
         <Pressable
+          accessibilityLabel="My profile"
           onPress={onNavigateToProfile}
           className="flex-row items-center relative"
         >
@@ -118,11 +119,11 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
         </Pressable>
 
         {/* Search bar */}
-        <View className="flex-1 mx-4" style={{ zIndex: 100 }}>
+        <View className="flex-1 mx-2 sm:mx-4" style={{ zIndex: 100 }}>
           <Input
             variant="rounded"
             size="md"
-            className="border-pond-border bg-pond-surface-muted focus:bg-white focus:border-pond-accent-subtle transition-colors duration-gentle px-4"
+            className="border-pond-border bg-pond-surface-muted focus:bg-pond-surface focus:border-pond-accent-subtle transition-colors duration-gentle px-4"
           >
             <InputField
               className="text-base text-pond-text placeholder:text-pond-subtext"
@@ -171,7 +172,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
                         onPress={() => handleSelectUser(result.id)}
                         className="flex-row items-center px-4 py-3 border-b border-pond-sand-subtle last:border-0 hover:bg-pond-surface-muted transition-colors duration-gentle"
                       >
-                        <Avatar avatarUrl={result.avatar_url} displayName={result.display_name || 'U'} size="xs" className="mr-3" />
+                        <Avatar avatarUrl={result.avatar_url} displayName={result.display_name || 'U'} size="xs" className="mr-1 sm:mr-3" />
                         <Text className="text-pond-text text-base font-medium">{result.display_name}</Text>
                       </Pressable>
                     );

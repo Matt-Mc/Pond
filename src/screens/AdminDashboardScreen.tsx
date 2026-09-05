@@ -1,3 +1,4 @@
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Platform, RefreshControl, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -65,26 +66,26 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
       <View className="flex-1 bg-pond-page items-center justify-center px-6">
         <Text className="text-pond-text text-lg font-body-semibold">Access Denied</Text>
         <Text className="text-pond-subtext text-sm mt-2 font-body text-center">Admin privileges required</Text>
-        <TouchableOpacity onPress={onBack} className="mt-6 bg-pond-accent px-6 py-3 rounded-full shadow-soft">
+        <TouchableOpacity onPress={onBack} className="mt-6 bg-pond-action px-6 py-3 rounded-full shadow-soft">
           <Text className="text-white font-body-medium">Go Back</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const Container = PondScreen;
 
   return (
     <Container className="flex-1 bg-pond-page">
       {/* Header */}
       <View className="bg-pond-surface/95 border-b border-pond-sand py-3 px-4 backdrop-blur-md">
-        <TouchableOpacity onPress={onBack} className="flex-row items-center">
+        <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
           <Text className="text-pond-accent text-lg mr-2 font-body">←</Text>
           <Text className="text-pond-accent text-base font-body-medium">Back</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView
+      <PondScrollView
         className="flex-1"
         refreshControl={
           <RefreshControl
@@ -195,13 +196,13 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
           ) : (
             <View className="items-center justify-center py-20">
               <Text className="text-pond-subtext font-body">Failed to load metrics</Text>
-              <TouchableOpacity onPress={loadMetrics} className="mt-4 bg-pond-accent px-6 py-3 rounded-full shadow-soft">
+              <TouchableOpacity onPress={loadMetrics} className="mt-4 bg-pond-action px-6 py-3 rounded-full shadow-soft">
                 <Text className="text-white font-body-semibold">Retry</Text>
               </TouchableOpacity>
             </View>
           )}
         </View>
-      </ScrollView>
+      </PondScrollView>
     </Container>
   );
 }
@@ -218,8 +219,8 @@ function MetricRow({ label, value, trend }: MetricRowProps) {
       <Text className="text-pond-subtext text-base font-body">{label}</Text>
       <View className="flex-row items-center gap-2">
         <Text className="text-pond-text text-lg font-body-semibold">{value}</Text>
-        {trend === 'up' && <Text className="text-green-500 text-sm font-body">↑</Text>}
-        {trend === 'down' && <Text className="text-red-400 text-sm font-body">↓</Text>}
+        {trend === 'up' && <Text className="text-pond-accent text-sm font-body">↑</Text>}
+        {trend === 'down' && <Text className="text-pond-danger text-sm font-body">↓</Text>}
       </View>
     </View>
   );

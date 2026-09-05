@@ -1,3 +1,5 @@
+import RequestNotice from '../components/RequestNotice';
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, FlatList, TouchableOpacity, RefreshControl, Platform, ScrollView } from 'react-native';
 import Avatar from '../components/Avatar';
@@ -14,6 +16,7 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
   const toast = useToast();
   const { palette } = usePondTheme();
   const [friends, setFriends] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -23,6 +26,7 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
   const fetchFriends = useCallback(async () => {
     if (!user?.id) return;
 
+    setLoadError(false);
     try {
       // Fetch accepted friendships
       const { data: friendshipData, error: friendshipError } = await supabase
@@ -58,6 +62,7 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
       }
 
     } catch (error: any) {
+      setLoadError(true);
       console.error('Error fetching friends:', error);
       toast.showError('Failed to load friends');
     } finally {
@@ -75,11 +80,11 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
     fetchFriends();
   }, [fetchFriends]);
 
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const Container = PondScreen;
 
   const renderItem = ({ item }: { item: any }) => (
     <TouchableOpacity
-      className="flex-row items-center py-4 border-b border-pond-sand/30"
+      className="flex-row items-center p-5 mb-3 bg-pond-surface rounded-2xl border border-pond-border"
       onPress={() => onNavigateToUserProfile(item.id)}
     >
       <Avatar
@@ -98,12 +103,13 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
     <Container className="flex-1 bg-pond-page">
       {/* Header */}
       <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
-        <TouchableOpacity onPress={onBack} className="flex-row items-center">
+        <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
           <Text className="text-pond-accent text-lg mr-2">←</Text>
           <Text className="text-pond-accent text-base">Friends</Text>
         </TouchableOpacity>
       </View>
 
+      {loadError && <RequestNotice message="Friends could not be loaded. Please try again." onRetry={onRefresh} busy={refreshing} />}
       {loading ? (
         <View className="flex-1 items-center justify-center">
           <LoadingFrog message="Gathering friends..." />
@@ -113,13 +119,13 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
           data={friends}
           renderItem={renderItem}
           keyExtractor={item => item.id}
-          contentContainerStyle={{ padding: 16 }}
+          contentContainerStyle={{ padding: 16, width: '100%', maxWidth: 768, alignSelf: 'center' }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
           }
         />
-      ) : (
-        <ScrollView
+      ) : loadError ? null : (
+        <PondScrollView
           contentContainerStyle={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
@@ -133,12 +139,12 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
             Connect with other frogs to see them here!
           </Text>
           <TouchableOpacity
-            className="bg-pond-accent px-6 py-3 rounded-full"
+            className="bg-pond-action px-6 py-3 rounded-full"
             onPress={() => navigation.navigate('Invites')}
           >
-            <Text className="text-pond-page font-bold">Invite Friends</Text>
+            <Text className="text-pond-on-accent font-bold">Invite Friends</Text>
           </TouchableOpacity>
-        </ScrollView>
+        </PondScrollView>
       )}
     </Container>
   );

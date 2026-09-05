@@ -1,3 +1,4 @@
+import { usePondTheme } from '../lib/theme/PondThemeContext';
 import React, { useState, useEffect } from 'react';
 import { View, Text, Platform, Pressable } from 'react-native';
 import Avatar from './Avatar';
@@ -18,6 +19,7 @@ interface CommentSectionProps {
 const VISIBLE_COMMENTS_COUNT = 3;
 
 export default function CommentSection({ postId, postOwnerId, onNavigateToProfile, initialPreview }: CommentSectionProps) {
+    const { palette } = usePondTheme();
     const { user, profile } = useAuth();
     const [comments, setComments] = useState<Comment[]>(initialPreview?.comments || []);
     const [totalCount, setTotalCount] = useState(initialPreview?.totalCount || 0);
@@ -190,7 +192,7 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
                                                         {comment.user_display_name}
                                                     </Text>
                                                     {isOwnComment && (
-                                                        <View className="mr-2 rounded-full border border-pond-accent-subtle bg-white/85 px-2 py-0.5">
+                                                        <View className="mr-2 rounded-full border border-pond-accent-subtle bg-pond-surface px-2 py-0.5">
                                                             <Text className="text-2xs font-semibold uppercase tracking-wide text-pond-accent">
                                                                 You
                                                             </Text>
@@ -257,7 +259,7 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
                                 value={newComment}
                                 onChangeText={setNewComment}
                                 placeholder="Add a comment..."
-                                placeholderTextColor="#8A9BAC"
+                                placeholderTextColor={palette.subtext}
                                 className="text-pond-text text-sm"
                                 multiline={false}
                                 onSubmitEditing={handleSubmitComment}

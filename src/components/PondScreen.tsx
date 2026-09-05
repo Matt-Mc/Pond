@@ -1,0 +1,31 @@
+import React, { createContext, useContext } from 'react';
+import { Platform, ScrollView, ScrollViewProps, View, ViewProps } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
+import { SharedValue, useSharedValue } from 'react-native-reanimated';
+import PondScene, { SceneVariant } from './PondScene';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
+
+const ScrollContext = createContext<SharedValue<number> | null>(null);
+const ActiveContext = createContext(true);
+export const usePondScreenActive = () => useContext(ActiveContext);
+
+export default function PondScreen({ children, variant = 'quiet', style, ...props }: ViewProps & { variant?: SceneVariant; className?: string }) {
+  const scrollY = useSharedValue(0);
+  const active = useIsFocused();
+  const { palette } = usePondTheme();
+  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  return <ActiveContext.Provider value={active}><ScrollContext.Provider value={scrollY}>
+    <Container {...props} style={[{ flex: 1, backgroundColor: palette.page, overflow: 'hidden' }, style]}>
+      <PondScene variant={variant} scrollY={scrollY} active={active} />
+      {children}
+    </Container>
+  </ScrollContext.Provider></ActiveContext.Provider>;
+}
+export function PondScrollView({ onScroll, ...props }: ScrollViewProps & { className?: string }) {
+  const scrollY = useContext(ScrollContext);
+  return <ScrollView {...props} scrollEventThrottle={16} onScroll={event => {
+    if (scrollY) scrollY.value = event.nativeEvent.contentOffset.y;
+    onScroll?.(event);
+  }} />;
+}

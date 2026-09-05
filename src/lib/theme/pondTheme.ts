@@ -28,6 +28,19 @@ export interface PondThemePalette {
   warning: string;
   warningLight: string;
   glow: string;
+  action: string;
+  actionHover: string;
+  onAccent: string;
+  focus: string;
+  danger: string;
+  dangerLight: string;
+  overlay: string;
+  shadow: string;
+  water: string;
+  waterDeep: string;
+  reed: string;
+  lily: string;
+  light: string;
 }
 
 export interface PondThemeState {
@@ -45,6 +58,9 @@ export interface SolarWindow {
 }
 
 export const DAY_PALETTE: PondThemePalette = {
+  action: '#3F6248', actionHover: '#304F39', onAccent: '#FFFFFF', focus: '#436B50',
+  danger: '#A13F39', dangerLight: '#FCECE8', overlay: '#172A24', shadow: '#243D30',
+  water: '#C9DDCF', waterDeep: '#9EBDAE', reed: '#547552', lily: '#87A36C', light: '#F3DCA7',
   page: '#FFF9F1',
   surface: '#FFFFFF',
   surfaceMuted: '#F7EFE4',
@@ -53,10 +69,10 @@ export const DAY_PALETTE: PondThemePalette = {
   textSoft: '#6C5A45',
   subtext: '#8A7B6A',
   subtextLight: '#A99986',
-  accent: '#8E7354',
-  accentHover: '#745E45',
-  accentLight: '#F1E3D3',
-  accentSubtle: '#DEC5A8',
+  accent: '#42674B',
+  accentHover: '#304F39',
+  accentLight: '#E3ECDD',
+  accentSubtle: '#B4CCAB',
   warm: '#D4B291',
   warmLight: '#F8EDE2',
   warmSubtle: '#E7D1BC',
@@ -75,6 +91,9 @@ export const DAY_PALETTE: PondThemePalette = {
 };
 
 export const NIGHT_PALETTE: PondThemePalette = {
+  action: '#3F6654', actionHover: '#355946', onAccent: '#FFFFFF', focus: '#B2DBBD',
+  danger: '#FFB4A8', dangerLight: '#482E32', overlay: '#061712', shadow: '#030F13',
+  water: '#204B50', waterDeep: '#183A43', reed: '#386859', lily: '#51846A', light: '#E8D79D',
   page: '#0E2336',
   surface: '#163044',
   surfaceMuted: '#1A394C',
@@ -83,8 +102,8 @@ export const NIGHT_PALETTE: PondThemePalette = {
   textSoft: '#D3E2DE',
   subtext: '#A8C1BC',
   subtextLight: '#7E9C98',
-  accent: '#5F8D78',
-  accentHover: '#4F7765',
+  accent: '#ABD3B6',
+  accentHover: '#C3E1CC',
   accentLight: '#284B4F',
   accentSubtle: '#32605B',
   warm: '#3F6C67',
@@ -105,7 +124,10 @@ export const NIGHT_PALETTE: PondThemePalette = {
 };
 
 export const TWILIGHT_PALETTE: PondThemePalette = {
-  page: '#C9DDF2',
+  action: '#3D6259', actionHover: '#2E4F48', onAccent: '#FFFFFF', focus: '#375F56',
+  danger: '#963C38', dangerLight: '#F9E9E3', overlay: '#183931', shadow: '#304C48',
+  water: '#BED8D3', waterDeep: '#94BAB5', reed: '#60826E', lily: '#90AB83', light: '#F6E7BC',
+  page: '#E7F0E8',
   surface: '#E0ECF8',
   surfaceMuted: '#B9D0E3',
   pageSoft: '#EDF5FB',
@@ -113,7 +135,7 @@ export const TWILIGHT_PALETTE: PondThemePalette = {
   textSoft: '#486479',
   subtext: '#688093',
   subtextLight: '#8FA4B5',
-  accent: '#6A8FA0',
+  accent: '#3D6259',
   accentHover: '#547585',
   accentLight: '#D7E7F4',
   accentSubtle: '#B6CCDE',
@@ -132,6 +154,12 @@ export const TWILIGHT_PALETTE: PondThemePalette = {
   warning: '#BCA275',
   warningLight: '#F4ECD9',
   glow: '#A8C7DE',
+};
+
+export const DUSK_PALETTE: PondThemePalette = {
+  ...DAY_PALETTE, page: '#F3E6D9', surface: '#FFF7EF', surfaceMuted: '#EBDACD',
+  pageSoft: '#FBF0E6', glow: '#E7B58E', water: '#C9CBC0', waterDeep: '#A6B6A7',
+  reed: '#6A7960', lily: '#99AA79', light: '#F3C391', border: '#D9C5B3',
 };
 
 const MIDDAY_HOUR = 12;
@@ -260,12 +288,12 @@ function getInterpolatedPalette(now: Date, window: SolarWindow) {
 
   if (hour >= MIDDAY_HOUR && hour < window.sunsetStart) {
     const blend = smoothstep(MIDDAY_HOUR, window.sunsetStart, hour);
-    return interpolatePalette(DAY_PALETTE, TWILIGHT_PALETTE, blend);
+    return interpolatePalette(DAY_PALETTE, DUSK_PALETTE, blend);
   }
 
   if (hour >= window.sunsetStart && hour < window.nightStart) {
     const blend = smoothstep(window.sunsetStart, window.nightStart, hour);
-    return interpolatePalette(TWILIGHT_PALETTE, NIGHT_PALETTE, blend);
+    return interpolatePalette(DUSK_PALETTE, NIGHT_PALETTE, blend);
   }
 
   return DAY_PALETTE;
@@ -332,6 +360,11 @@ export function buildPondCssVars(palette: PondThemePalette): Record<string, stri
     '--pond-warning-light': hexToRgbTriplet(palette.warningLight),
   };
 
+  for (const [key, value] of Object.entries(palette)) {
+    variables['--pond-' + key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())] = hexToRgbTriplet(value);
+  }
+  variables['--color-indicator-info'] = variables['--pond-focus'];
+  variables['--color-indicator-error'] = variables['--pond-danger'];
   variables['--color-background-50'] = variables['--pond-page'];
   variables['--color-background-0'] = variables['--pond-surface'];
   variables['--color-background-muted'] = variables['--pond-surface-muted'];
@@ -343,9 +376,9 @@ export function buildPondCssVars(palette: PondThemePalette): Record<string, stri
   variables['--color-outline-200'] = variables['--pond-border'];
   variables['--color-outline-400'] = variables['--pond-border'];
   variables['--color-outline-100'] = variables['--pond-border-light'];
-  variables['--color-primary-500'] = variables['--pond-accent'];
-  variables['--color-primary-600'] = variables['--pond-accent-hover'];
-  variables['--color-primary-700'] = variables['--pond-accent-hover'];
+  variables['--color-primary-500'] = variables['--pond-action'];
+  variables['--color-primary-600'] = variables['--pond-action-hover'];
+  variables['--color-primary-700'] = variables['--pond-action-hover'];
   variables['--color-indicator-primary'] = variables['--pond-accent'];
 
   return variables;
@@ -358,7 +391,53 @@ export function getPondThemeState(now: Date): PondThemeState {
   return {
     phase: getThemePhase(now, solarWindow),
     nightBlend,
-    palette: getInterpolatedPalette(now, solarWindow),
+    palette: ensureReadablePalette(getInterpolatedPalette(now, solarWindow)),
     isDarkStatusBar: nightBlend < 0.45,
   };
+}
+
+export function contrastRatio(foreground: string, background: string) {
+  const luminance = (hex: string) => {
+    const { red, green, blue } = hexToRgb(hex);
+    const channels = [red, green, blue].map(value => {
+      const c = value / 255;
+      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  };
+  const a = luminance(foreground), b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+// Check intermediate solar colours too, not only the named presets.
+export function ensureReadablePalette(source: PondThemePalette): PondThemePalette {
+  const result = { ...source };
+  let backgrounds = [source.page, source.surface, source.surfaceMuted, source.pageSoft];
+  const dark = Math.min(...backgrounds.map(bg => contrastRatio('#18251D', bg)));
+  const light = Math.min(...backgrounds.map(bg => contrastRatio('#FFFFFF', bg)));
+  const target = dark >= light ? '#18251D' : '#FFFFFF';
+  // At the middle of twilight, different surfaces can straddle the contrast threshold.
+  // Move only those surfaces slightly toward a common readable side.
+  for (const key of ['page', 'surface', 'surfaceMuted', 'pageSoft'] as const) {
+    for (let step = 0; step <= 20; step++) {
+      const color = interpolateHex(source[key], target === '#FFFFFF' ? '#0E2336' : '#FFF9F1', step / 20);
+      result[key] = color;
+      if (contrastRatio(target, color) >= 4.6) break;
+    }
+  }
+  backgrounds = [result.page, result.surface, result.surfaceMuted, result.pageSoft];
+  for (const key of ['text', 'textSoft', 'subtext', 'subtextLight', 'accent', 'danger'] as const) {
+    for (let step = 0; step <= 20; step++) {
+      const color = interpolateHex(source[key], target, step / 20);
+      result[key] = color;
+      if (backgrounds.every(bg => contrastRatio(color, bg) >= 4.5)) break;
+    }
+  }
+  result.onAccent = contrastRatio('#FFFFFF', result.action) >= 4.5 ? '#FFFFFF' : '#14241B';
+  return result;
+}
+
+export function getPresetTheme(phase: PondThemePhase): PondThemeState {
+  const palette = { day: DAY_PALETTE, dawn: TWILIGHT_PALETTE, dusk: DUSK_PALETTE, night: NIGHT_PALETTE }[phase];
+  return { phase, palette: ensureReadablePalette(palette), nightBlend: phase === 'night' ? 1 : phase === 'day' ? 0 : 0.38, isDarkStatusBar: phase !== 'night' };
 }

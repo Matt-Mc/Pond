@@ -10,7 +10,7 @@ let html = fs.readFileSync(indexPath, 'utf-8');
 
 // PWA tags to inject
 const pwaMetaTags = `
-  <meta name="theme-color" content="#3b82f6" />
+  <meta name="theme-color" content="#FFF9F1" />
   <meta name="description" content="A slow social media platform focused on meaningful connections and thoughtful content" />
 
   <!-- PWA Manifest -->
