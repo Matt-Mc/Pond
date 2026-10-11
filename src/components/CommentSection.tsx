@@ -1,5 +1,5 @@
 import { usePondTheme } from '../lib/theme/PondThemeContext';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Platform, Pressable } from 'react-native';
 import Avatar from './Avatar';
 import { Comment, PostCommentPreview } from '../types/database';
@@ -27,6 +27,9 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
     const [showAllComments, setShowAllComments] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isLoadingFullComments, setIsLoadingFullComments] = useState(false);
+    const [errorMessage, setErrorMessage] = useState('');
+    const submitting = useRef(false);
+    const loadingFull = useRef(false);
     const [hasLoadedFullComments, setHasLoadedFullComments] = useState(
         (initialPreview?.comments?.length || 0) >= (initialPreview?.totalCount || 0)
     );
@@ -50,8 +53,10 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
     };
 
     const handleSubmitComment = async () => {
-        if (!user || !newComment.trim() || isSubmitting) return;
+        if (!user || !newComment.trim() || submitting.current || loadingFull.current) return;
 
+        submitting.current = true;
+        setErrorMessage('');
         setIsSubmitting(true);
         try {
             const displayName = profile?.display_name || user.user_metadata?.display_name || 'Anonymous';
@@ -69,34 +74,50 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
                 setComments(prev => [...prev, comment]);
                 setTotalCount(prev => prev + 1);
                 setNewComment('');
-                // Auto-expand if we just added a comment that's beyond the visible limit
-                if (comments.length >= VISIBLE_COMMENTS_COUNT) {
+                // A preview is not the full thread. Keep "View all" available.
+                if (hasLoadedFullComments && comments.length >= VISIBLE_COMMENTS_COUNT) {
                     setShowAllComments(true);
                 }
+            } else {
+                setErrorMessage('Your comment could not be posted. Your text is still here; please try again.');
             }
         } catch (error) {
             console.error('Error adding comment:', error);
+            setErrorMessage('Your comment could not be posted. Your text is still here; please try again.');
         } finally {
+            submitting.current = false;
             setIsSubmitting(false);
         }
     };
 
     const handleDeleteComment = async (commentId: string) => {
+        if (loadingFull.current) return;
+        setErrorMessage('');
         const success = await deleteComment(postId, commentId);
         if (success) {
             setComments(prev => prev.filter(c => c.id !== commentId));
             setTotalCount(prev => Math.max(prev - 1, 0));
+        } else {
+            setErrorMessage('The comment could not be deleted. Please try again.');
         }
     };
 
     const handleShowAllComments = async () => {
-        if (!showAllComments && !hasLoadedFullComments && totalCount > comments.length) {
-            setIsLoadingFullComments(true);
-            await loadComments();
+        if (loadingFull.current || submitting.current) return;
+        loadingFull.current = true;
+        setErrorMessage('');
+        try {
+            if (!hasLoadedFullComments) {
+                setIsLoadingFullComments(true);
+                await loadComments();
+            }
+            setShowAllComments(true);
+        } catch {
+            setErrorMessage('Comments couldn’t be loaded. Select View all to retry.');
+        } finally {
+            loadingFull.current = false;
             setIsLoadingFullComments(false);
         }
-
-        setShowAllComments(true);
     };
 
     const formatTimestamp = (dateString: string): string => {
@@ -128,13 +149,15 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
 
     return (
         <View className="mt-4 pt-4 border-t border-pond-border-light">
+            {!!errorMessage && <Text accessibilityRole="alert" className="text-pond-text mb-3">{errorMessage}</Text>}
             {/* Comments List */}
             {totalCount > 0 && (
                 <View className="mb-3">
                     {/* Show all comments button */}
-                    {!showAllComments && hiddenCount > 0 && (
+                    {!showAllComments && (hiddenCount > 0 || totalCount > comments.length) && (
                         <GluestackPressable
                             onPress={() => { void handleShowAllComments(); }}
+                            disabled={isLoadingFullComments || isSubmitting}
                             className="mb-3 self-start rounded-full border border-pond-accent-subtle bg-pond-accent-light px-3 py-1.5"
                         >
                             <Text className="text-pond-accent text-xs font-semibold">

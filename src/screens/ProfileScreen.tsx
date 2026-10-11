@@ -36,6 +36,8 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   const [editContent, setEditContent] = useState('');
   const [editImageUrls, setEditImageUrls] = useState<string[]>([]);
   const [newImageUris, setNewImageUris] = useState<string[]>([]);
+  const savingPost = useRef(false);
+  const [isSavingPost, setIsSavingPost] = useState(false);
   const [friendsCount, setFriendsCount] = useState(0);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const [showEmail, setShowEmail] = useState(true);
@@ -212,17 +214,13 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
     if (!confirmed) return;
 
     try {
-      // Delete images from storage if they exist
-      if (imageUrls) {
-        const urls = Array.isArray(imageUrls) ? imageUrls : [imageUrls];
-        await Promise.all(urls.map(url => deletePostImage(url, user.id)));
-      }
-
-      // Delete post from database
+      // Commit the row deletion before removing files still referenced by it.
       const { error } = await supabase
         .from('posts')
         .delete()
-        .eq('id', postId);
+        .eq('id', postId)
+        .select('id')
+        .single();
 
       if (error) {
         throw error;
@@ -232,6 +230,13 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
       setPosts(prev => prev.filter(post => post.id !== postId));
 
       toast.showSuccess('Post deleted successfully');
+      if (imageUrls) {
+        const urls = Array.isArray(imageUrls) ? imageUrls : [imageUrls];
+        const cleanup = await Promise.allSettled(urls.map(url => deletePostImage(url, user.id)));
+        if (cleanup.some(result => result.status === 'rejected')) {
+          toast.showWarning('Post deleted, but some stored photos could not be removed.');
+        }
+      }
     } catch (error: any) {
       console.error('Error deleting post:', error);
       toast.showError('Failed to delete post: ' + error.message);
@@ -239,6 +244,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   };
 
   const startEditPost = (post: Post) => {
+    if (savingPost.current) return;
     setEditingPostId(post.id);
     setEditContent(post.content);
 
@@ -251,6 +257,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   };
 
   const cancelEdit = () => {
+    if (savingPost.current) return;
     setEditingPostId(null);
     setEditContent('');
     setEditImageUrls([]);
@@ -297,12 +304,15 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   };
 
   const handleSaveEdit = async (postId: string) => {
+    if (savingPost.current) return;
     if (editContent.trim().length === 0 && editImageUrls.length === 0 && newImageUris.length === 0 && !posts.find(post => post.id === postId)?.event_title) {
       toast.showError('Post must have content or images');
       return;
     }
 
     if (!user) return;
+    savingPost.current = true;
+    setIsSavingPost(true);
 
     try {
       // Find the original post to compare images
@@ -313,11 +323,8 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
         ? (Array.isArray(originalPost.image_url) ? originalPost.image_url : [originalPost.image_url])
         : [];
 
-      // Delete images that were removed
+      // Retain removed images until the replacement row is committed.
       const imagesToDelete = originalImageUrls.filter(url => !editImageUrls.includes(url));
-      if (imagesToDelete.length > 0) {
-        await Promise.all(imagesToDelete.map(url => deletePostImage(url, user.id)));
-      }
 
       // Upload new images
       let uploadedNewImages: string[] = [];
@@ -339,7 +346,9 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
           content: editContent.trim(),
           image_url: imageUrlValue,
         })
-        .eq('id', postId);
+        .eq('id', postId)
+        .select('id')
+        .single();
 
       if (error) {
         throw error;
@@ -356,9 +365,16 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
       setEditContent('');
       setEditImageUrls([]);
       setNewImageUris([]);
+      const cleanup = await Promise.allSettled(imagesToDelete.map(url => deletePostImage(url, user.id)));
+      if (cleanup.some(result => result.status === 'rejected')) {
+        toast.showWarning('Post saved, but some old stored photos could not be removed.');
+      }
     } catch (error: any) {
       console.error('Error updating post:', error);
       toast.showError('Failed to update post: ' + error.message);
+    } finally {
+      savingPost.current = false;
+      setIsSavingPost(false);
     }
   };
 
@@ -554,6 +570,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                           <TextInput
                             className="border border-pond-sand bg-pond-page px-3 py-2 text-sm min-h-[100px] mb-3 text-pond-text rounded-xl"
                             value={editContent}
+                            editable={!isSavingPost}
                             onChangeText={setEditContent}
                             multiline
                             textAlignVertical="top"
@@ -565,12 +582,14 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                           <View className="flex-row gap-2 mt-2">
                             <TouchableOpacity
                               onPress={cancelEdit}
+                              disabled={isSavingPost}
                               className="flex-1 border border-pond-sand px-3 py-2 rounded-full"
                             >
                               <Text className="text-pond-text text-sm text-center">Cancel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                               onPress={() => handleSaveEdit(post.id)}
+                              disabled={isSavingPost}
                               className="flex-1 bg-pond-action px-3 py-2 rounded-full"
                               style={{ backgroundColor: palette.action }}
                             >

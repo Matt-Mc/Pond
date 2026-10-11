@@ -1,5 +1,5 @@
 import { View, Text } from 'react-native';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
 import LoadingFrog from './LoadingFrog';
 import { supabase } from '../lib/supabase';
@@ -11,102 +11,78 @@ interface ReactionUsersModalProps {
   visible: boolean;
   onClose: () => void;
   emoji: string;
-  userIds: string[];
+  postId: string;
+  count: number;
 }
 
-export default function ReactionUsersModal({
-  visible,
-  onClose,
-  emoji,
-  userIds,
-}: ReactionUsersModalProps) {
-  const [users, setUsers] = useState<Profile[]>([]);
+const PAGE_SIZE = 50;
+
+export default function ReactionUsersModal({ visible, onClose, emoji, postId, count }: ReactionUsersModalProps) {
+  const [users, setUsers] = useState<Pick<Profile, 'id' | 'display_name' | 'avatar_url'>[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [total, setTotal] = useState(count);
+  const [offset, setOffset] = useState(0);
+  const generation = useRef(0);
+  const inFlight = useRef(false);
 
-  const fetchUsers = useCallback(async () => {
+  const fetchUsers = async (start: number, version: number) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setLoading(true);
+    setError(false);
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .in('id', userIds);
-
-      if (error) {
-        console.error('Error fetching user profiles:', error);
-        return;
-      }
-
-      setUsers(data || []);
-    } catch (error) {
-      console.error('Error fetching users:', error);
+      const { data: rows, count: actualCount, error: reactionError } = await supabase
+        .from('post_reactions').select('user_id', { count: 'exact' })
+        .eq('post_id', postId).eq('emoji', emoji).order('user_id')
+        .range(start, start + PAGE_SIZE - 1);
+      if (reactionError) throw reactionError;
+      const ids = [...new Set<string>((rows || []).map(row => row.user_id))];
+      const { data, error: profileError } = ids.length ? await supabase.from('profiles')
+        .select('id, display_name, avatar_url').in('id', ids) : { data: [], error: null };
+      if (profileError) throw profileError;
+      if (version !== generation.current) return;
+      const profiles = new Map((data || []).map(profile => [profile.id, profile]));
+      const page = ids.map(id => profiles.get(id) || { id, display_name: 'Pond member', avatar_url: null });
+      setUsers(previous => start === 0 ? page : [...new Map([...previous, ...page].map(profile => [profile.id, profile])).values()]);
+      setOffset(start + (rows?.length || 0));
+      setTotal(actualCount ?? count);
+    } catch {
+      if (version === generation.current) setError(true);
     } finally {
-      setLoading(false);
+      if (version === generation.current) { setLoading(false); inFlight.current = false; }
     }
-  }, [userIds]);
+  };
 
   useEffect(() => {
-    if (visible && userIds.length > 0) {
-      fetchUsers();
-    }
-  }, [visible, userIds, fetchUsers]);
+    const version = ++generation.current;
+    inFlight.current = false;
+    setUsers([]); setOffset(0); setTotal(count); setError(false);
+    if (visible) void fetchUsers(0, version);
+    return () => { generation.current++; };
+  }, [visible, postId, emoji]);
 
-  return (
-    <Modal isOpen={visible} onClose={onClose} size="sm">
-      <ModalBackdrop />
-      <ModalContent className="bg-pond-surface border-pond-sand">
-        {/* Header */}
-        <ModalHeader className="border-b border-pond-sand/30 pb-3">
-          <View className="flex-row items-center">
-            <Text className="text-2xl mr-2">{emoji}</Text>
-            <Text className="text-lg font-semibold text-pond-text">
-              {userIds.length} {userIds.length === 1 ? 'reaction' : 'reactions'}
-            </Text>
-          </View>
-        </ModalHeader>
-
-        {/* User List */}
-        <ModalBody className="max-h-80">
-          {loading ? (
-            <View className="p-8 items-center">
-              <LoadingFrog message="Loading reactions..." />
-            </View>
-          ) : (
-            <View className="py-2">
-              {users.map((user) => (
-                <View
-                  key={user.id}
-                  className="flex-row items-center p-3 rounded-lg"
-                >
-                  {user.avatar_url ? (
-                    <Avatar
-                      avatarUrl={user.avatar_url}
-                      displayName={user.display_name || ''}
-                      size="sm"
-                      className="mr-3"
-                    />
-                  ) : (
-                    <View className="w-10 h-10 rounded-full bg-pond-action/20 items-center justify-center mr-3">
-                      <Text className="text-pond-accent text-lg font-medium">
-                        {(user.display_name || 'U')[0].toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                  <Text className="text-pond-text font-medium">
-                    {user.display_name || 'Anonymous User'}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
-        </ModalBody>
-
-        {/* Close Button */}
-        <ModalFooter className="border-t border-pond-sand/30 pt-3">
-          <Button onPress={onClose} variant="outline" className="flex-1 border-outline-200">
-            <ButtonText className="text-pond-text">Close</ButtonText>
-          </Button>
-        </ModalFooter>
-      </ModalContent>
-    </Modal>
-  );
+  return <Modal isOpen={visible} onClose={onClose} size="sm">
+    <ModalBackdrop />
+    <ModalContent className="bg-pond-surface border-pond-sand">
+      <ModalHeader className="border-b border-pond-sand/30 pb-3">
+        <Text className="text-lg font-semibold text-pond-text">{emoji} {total} {total === 1 ? 'reaction' : 'reactions'}</Text>
+      </ModalHeader>
+      <ModalBody className="max-h-80">
+        {users.map(user => <View key={user.id} className="flex-row items-center p-3">
+          <Avatar avatarUrl={user.avatar_url || undefined} displayName={user.display_name || 'Pond member'} size="sm" className="mr-3" />
+          <Text className="text-pond-text font-medium">{user.display_name || 'Pond member'}</Text>
+        </View>)}
+        {loading && <LoadingFrog message="Loading reactions..." />}
+        {error && <Text accessibilityRole="alert" className="text-pond-text py-3">Reactions couldn’t be loaded. Please try again.</Text>}
+        {!loading && (error || offset < total) && <Button variant="outline" onPress={() => void fetchUsers(offset, generation.current)}>
+          <ButtonText>{error ? 'Retry loading reactions' : 'Load more people'}</ButtonText>
+        </Button>}
+        {!loading && !error && total === 0 && <Text className="text-pond-subtext py-3">No reactions yet.</Text>}
+      </ModalBody>
+      <ModalFooter className="border-t border-pond-sand/30 pt-3">
+        <Button onPress={onClose} variant="outline"><ButtonText>Close</ButtonText></Button>
+      </ModalFooter>
+    </ModalContent>
+  </Modal>;
 }

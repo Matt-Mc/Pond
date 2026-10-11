@@ -47,9 +47,6 @@ export async function checkFriendshipStatus(currentUserId: string, targetUserId:
       return { status: 'none', direction: null, friendshipId: null };
     }
 
-    const isSender = data.user_id_1 === currentUserId || data.requester_id === currentUserId;
-    // Check legacy structure (user_id_1) vs new structure (requester_id) if exists
-
     let direction: 'sent' | 'received' | null = null;
 
     if (data.status === 'pending') {
@@ -75,17 +72,15 @@ export async function checkFriendshipStatus(currentUserId: string, targetUserId:
  */
 export async function sendFriendRequest(currentUserId: string, targetUserId: string): Promise<boolean> {
   try {
-    // Ensure strictly ordered IDs to avoid duplicates if your constraint depends on it
-    // OR rely on your schema constraints. 
-    // Best practice usually: requester is distinct, but for unique constraint on (uid1, uid2), order matters?
-    // Let's assume schema allows (user_id_1, user_id_2) to be inserted freely or has triggers.
-    // We will just insert standard: user_1 (requester), user_2 (target)
+    if (currentUserId === targetUserId) return false;
+    // The database stores each pair in UUID order; requester_id records direction.
+    const [firstId, secondId] = [currentUserId, targetUserId].sort();
 
     const { error } = await supabase
       .from('friendships')
       .insert({
-        user_id_1: currentUserId, // Conventionally sender
-        user_id_2: targetUserId,
+        user_id_1: firstId,
+        user_id_2: secondId,
         requester_id: currentUserId,
         status: 'pending'
       });
@@ -107,7 +102,9 @@ export async function cancelFriendRequest(friendshipId: string): Promise<boolean
     const { error } = await supabase
       .from('friendships')
       .delete()
-      .eq('id', friendshipId);
+      .eq('id', friendshipId)
+      .select('id')
+      .single();
 
     if (error) throw error;
     return true;
@@ -125,7 +122,9 @@ export async function acceptFriendRequest(friendshipId: string): Promise<boolean
     const { error } = await supabase
       .from('friendships')
       .update({ status: 'accepted' })
-      .eq('id', friendshipId);
+      .eq('id', friendshipId)
+      .select('id')
+      .single();
 
     if (error) throw error;
     return true;

@@ -1,7 +1,6 @@
-import { usePondTheme } from '../lib/theme/PondThemeContext';
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
-import EmojiPicker, { type EmojiType } from 'rn-emoji-keyboard';
+import ReactionPicker from './ReactionPicker';
 import { ReactionGroup } from '../types/database';
 import ReactionUsersModal from './ReactionUsersModal';
 import ReactionTooltip from './ReactionTooltip';
@@ -20,7 +19,6 @@ export default function PostReactions({
   onAddReaction,
   onRemoveReaction,
 }: PostReactionsProps) {
-  const { palette: p } = usePondTheme();
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [selectedReaction, setSelectedReaction] = useState<ReactionGroup | null>(null);
   const [showUsersModal, setShowUsersModal] = useState(false);
@@ -71,6 +69,10 @@ export default function PostReactions({
                 {reaction.count}
               </Text>
             </Pressable>
+            <Pressable accessibilityLabel={'View people who reacted with ' + reaction.emoji}
+              onPress={() => handleLongPress(reaction)} className="self-center px-2 py-2">
+              <Text className="text-xs text-pond-subtext underline">People</Text>
+            </Pressable>
             {hoveredReaction === reaction.emoji && reaction.recentUserNames && (
               <ReactionTooltip
                 userNames={reaction.recentUserNames}
@@ -89,54 +91,16 @@ export default function PostReactions({
         </Pressable>
       </View>
 
-      <EmojiPicker
-        open={showEmojiPicker}
-        onClose={() => setShowEmojiPicker(false)}
-        onEmojiSelected={(emoji: EmojiType) => handlePickerEmojiPress(emoji.emoji)}
-        enableRecentlyUsed
-        enableSearchBar
-        expandable={false}
-        defaultHeight={420}
-        selectedEmojis={
-          reactions
-            .filter((reaction) => reaction.userHasReacted)
-            .map((reaction) => reaction.emoji)
-        }
-        theme={{
-          backdrop: p.overlay + 'B3',
-          knob: p.border,
-          container: p.surface,
-          header: p.text,
-          skinTonesContainer: p.surfaceMuted,
-          category: {
-            icon: p.subtext,
-            iconActive: p.accent,
-            container: p.surface,
-            containerActive: p.accentLight,
-          },
-          search: {
-            background: p.surfaceMuted,
-            text: p.text,
-            placeholder: p.subtext,
-            icon: p.subtext,
-          },
-          customButton: {
-            icon: p.subtext,
-            iconPressed: p.text,
-            background: p.surfaceMuted,
-            backgroundPressed: p.accentLight,
-          },
-          emoji: {
-            selected: p.accentLight,
-          },
-        }}
-      />
+      <ReactionPicker open={showEmojiPicker} onClose={() => setShowEmojiPicker(false)}
+        onSelect={handlePickerEmojiPress}
+        selected={reactions.filter(reaction => reaction.userHasReacted).map(reaction => reaction.emoji)} />
 
       <ReactionUsersModal
         visible={showUsersModal}
         onClose={() => setShowUsersModal(false)}
         emoji={selectedReaction?.emoji || ''}
-        userIds={selectedReaction?.users || []}
+        postId={postId}
+        count={reactions.find(reaction => reaction.emoji === selectedReaction?.emoji)?.count || 0}
       />
     </View>
   );

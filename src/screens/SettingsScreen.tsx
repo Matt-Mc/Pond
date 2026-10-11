@@ -1,6 +1,6 @@
 import AppearanceSettings from '../components/AppearanceSettings';
 import PondScreen, { PondScrollView } from '../components/PondScreen';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Alert, Linking, Platform } from 'react-native';
 import Avatar from '../components/Avatar';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,13 +32,17 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   const [email, setEmail] = useState(user?.email || '');
   const [bio, setBio] = useState('');
   const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
-  const [showEmail, setShowEmail] = useState(true);
+  const [showEmail, setShowEmail] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [notifyFriendRequests, setNotifyFriendRequests] = useState(true);
   const [notifyComments, setNotifyComments] = useState(true);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState(false);
+  const savedAvatar = useRef<string | null>(null);
+  const saving = useRef(false);
   const [isExportingData, setIsExportingData] = useState(false);
   const [isAdminUser, setIsAdminUser] = useState(false);
   const switchTrackColor = { false: palette.border, true: palette.accent };
@@ -83,6 +87,8 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   };
 
   const loadProfile = async () => {
+    setProfileLoading(true);
+    setProfileLoadError(false);
     try {
       // Load profile data (public info)
       const { data: profileData, error: profileError } = await supabase
@@ -92,18 +98,13 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
         .single();
 
       if (profileError) {
-        console.error('Profile load error:', profileError);
+        throw profileError;
       } else {
-        if (profileData?.avatar_url) {
-          setAvatarUrl(profileData.avatar_url);
-        }
-        if (profileData?.bio) {
-          setBio(profileData.bio);
-        }
-        if (profileData?.display_name) {
-          setDisplayName(profileData.display_name);
-          setOriginalDisplayName(profileData.display_name);
-        }
+        savedAvatar.current = profileData?.avatar_url || null;
+        setAvatarUrl(profileData?.avatar_url || null);
+        setBio(profileData?.bio || '');
+        setDisplayName(profileData?.display_name || '');
+        setOriginalDisplayName(profileData?.display_name || '');
       }
 
       // Load settings data (private info)
@@ -114,7 +115,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
         .single();
 
       if (settingsError) {
-        console.error('Settings load error:', settingsError);
+        throw settingsError;
       } else {
         if (settingsData?.show_own_posts_in_feed !== undefined) {
           setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
@@ -134,12 +135,16 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
       }
     } catch (error) {
       console.error('Error loading profile:', error);
+      setProfileLoadError(true);
+    } finally {
+      setProfileLoading(false);
     }
   };
 
   const handleSaveProfile = async () => {
-    if (!user?.id) return;
+    if (!user?.id || saving.current || isUploading || profileLoading || profileLoadError) return;
 
+    saving.current = true;
     setIsSaving(true);
     try {
       const updates: Promise<any>[] = [
@@ -151,7 +156,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
             avatar_url: avatarUrl,
             updated_at: new Date().toISOString(),
           })
-          .eq('id', user.id) as any,
+          .eq('id', user.id).select('id').single() as any,
         supabase
           .from('profile_settings')
           .update({
@@ -162,7 +167,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
             notify_comments: notifyComments,
             updated_at: new Date().toISOString(),
           })
-          .eq('user_id', user.id) as any
+          .eq('user_id', user.id).select('user_id').single() as any
       ];
 
       if (displayName !== originalDisplayName) {
@@ -188,6 +193,15 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
         ? metadataResult.reason
         : metadataResult ? (metadataResult.value as any).error : null;
 
+      if (!profileError) {
+        const previousAvatar = savedAvatar.current;
+        savedAvatar.current = avatarUrl;
+        if (previousAvatar && previousAvatar !== avatarUrl) {
+          try { await deleteProfileImage(previousAvatar, user.id); }
+          catch { toast.showWarning('Profile saved, but the old stored photo could not be removed.'); }
+        }
+      }
+
       if (profileError && settingsError) {
         throw new Error('Failed to update profile and settings');
       }
@@ -198,7 +212,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
         if (settingsError) failedUpdates.push('settings database');
         if (metadataError) failedUpdates.push('authentication metadata');
 
-        toast.showWarning(`Profile saved with warnings: ${failedUpdates.join(', ')} update failed.`);
+        toast.showWarning(`Some changes could not be saved: ${failedUpdates.join(', ')}. Your edits are still here; please retry.`);
         return;
       }
 
@@ -215,11 +229,13 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
       console.error('Error saving profile:', error);
       toast.showError('Failed to save profile settings. Please try again.');
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   };
 
   const pickImage = async () => {
+    if (saving.current || isUploading) return;
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
@@ -248,18 +264,10 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
     setIsUploading(true);
     try {
-      if (avatarUrl) {
-        try {
-          await deleteProfileImage(avatarUrl, user.id);
-        } catch (error) {
-          console.error('Error deleting old profile picture:', error);
-        }
-      }
-
       const publicUrl = await uploadProfileImage(uri, user.id);
       setAvatarUrl(publicUrl);
 
-      toast.showSuccess('Profile picture uploaded! Remember to click "Save Profile" to save your changes.');
+      toast.showSuccess('Profile picture uploaded! Remember to click "Save Changes" to save your changes.');
     } catch (error) {
       console.error('Error uploading profile picture:', error);
       toast.showError('Failed to upload profile picture. Please try again.');
@@ -269,7 +277,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   };
 
   const removeProfilePicture = async () => {
-    if (!user?.id || !avatarUrl) return;
+    if (!user?.id || !avatarUrl || saving.current || isUploading) return;
 
     const confirmed = await showConfirm(
       'Remove Profile Picture',
@@ -280,10 +288,10 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
     setIsUploading(true);
     try {
-      await deleteProfileImage(avatarUrl, user.id);
+      // The saved photo remains available until Save Changes succeeds.
       setAvatarUrl(null);
 
-      toast.showSuccess('Profile picture removed! Remember to click "Save Profile" to save your changes.');
+      toast.showSuccess('Profile picture removed! Remember to click "Save Changes" to save your changes.');
     } catch (error) {
       console.error('Error removing profile picture:', error);
       toast.showError('Failed to remove profile picture. Please try again.');
@@ -309,24 +317,16 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
   const handleClearCache = async () => {
     const confirmed = await showConfirm(
-      'Clear Cache & Storage?',
-      'This will clear all cached data and reload the app. You will remain logged in. Use this if you\'re experiencing issues.'
+      'Clear Cache?',
+      'This clears downloaded app files and reloads the app. Your login, drafts, appearance, and reading progress will be kept.'
     );
 
     if (!confirmed) return;
 
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.clear();
-      }
-
-      if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.clear();
-      }
-
       if (Platform.OS === 'web' && 'caches' in window) {
         const cacheNames = await caches.keys();
-        await Promise.all(cacheNames.map(name => caches.delete(name)));
+        await Promise.all(cacheNames.filter(name => name.startsWith('pond-')).map(name => caches.delete(name)));
       }
 
       toast.showSuccess('Cache cleared! Reloading app...');
@@ -460,9 +460,10 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
       const totpFactors = factorsData?.totp || [];
 
       for (const factor of totpFactors) {
-        await supabase.auth.mfa.unenroll({
+        const { error } = await supabase.auth.mfa.unenroll({
           factorId: factor.id,
         });
+        if (error) throw error;
       }
 
       toast.showSuccess('Two-factor authentication has been disabled.');
@@ -495,6 +496,14 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   };
 
   const Container = PondScreen;
+
+  if (profileLoading || profileLoadError) return <Container className="flex-1 bg-pond-page p-6">
+    <Button variant="outline" onPress={() => navigation.goBack()}><ButtonText>Back to Profile</ButtonText></Button>
+    {profileLoading ? <LoadingFrog message="Loading your settings..." /> : <View className="py-6">
+      <Text accessibilityRole="alert" className="text-pond-text mb-4">Your settings couldn’t be loaded. Please retry before editing.</Text>
+      <Button onPress={() => void loadProfile()}><ButtonText>Retry loading settings</ButtonText></Button>
+    </View>}
+  </Container>;
 
   return (
     <Container className="flex-1 bg-pond-page">
@@ -685,7 +694,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
               {/* Save Button at Bottom */}
               <Button
                 onPress={handleSaveProfile}
-                isDisabled={isSaving}
+                isDisabled={isSaving || isUploading}
                 className="bg-primary-500 rounded-full"
               >
                 {isSaving ? (
@@ -865,7 +874,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                 </View>
               </TouchableOpacity>
 
-              <TouchableOpacity
+              {Platform.OS === 'web' && <TouchableOpacity
                 onPress={handleClearCache}
                 className="py-3"
               >
@@ -875,7 +884,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                     <Text className="text-pond-subtext text-sm mt-1">Free up space and fix loading issues</Text>
                   </View>
                 </View>
-              </TouchableOpacity>
+              </TouchableOpacity>}
             </View>
           </View>
 
