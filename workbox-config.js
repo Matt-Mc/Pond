@@ -14,6 +14,7 @@ module.exports = {
   clientsClaim: true,
   skipWaiting: true,
   sourcemap: false,
+  importScripts: ['privacy-cache-cleanup.js'],
 
   // Navigation fallback for SPA
   navigateFallback: '/index.html',
@@ -27,30 +28,19 @@ module.exports = {
   // Runtime caching strategies
   runtimeCaching: [
     {
+      // Authenticated responses and uploaded media must never enter shared caches.
+      urlPattern: ({ url }) => url.hostname.endsWith('.supabase.co'),
+      handler: 'NetworkOnly',
+    },
+    {
       // Cache images with a Cache First strategy
-      urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/,
+      urlPattern: ({ url, sameOrigin }) => sameOrigin && /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/.test(url.pathname),
       handler: 'CacheFirst',
       options: {
         cacheName: 'pond-images',
         expiration: {
           maxEntries: 100,
           maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
-        },
-        cacheableResponse: {
-          statuses: [0, 200],
-        },
-      },
-    },
-    {
-      // Cache Supabase API calls with Network First strategy
-      urlPattern: /^https:\/\/.*\.supabase\.co\/.*/,
-      handler: 'NetworkFirst',
-      options: {
-        cacheName: 'pond-api-cache',
-        networkTimeoutSeconds: 10,
-        expiration: {
-          maxEntries: 50,
-          maxAgeSeconds: 5 * 60, // 5 minutes
         },
         cacheableResponse: {
           statuses: [0, 200],

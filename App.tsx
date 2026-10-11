@@ -50,7 +50,7 @@ function AppContent() {
       ? 'Login'
       : 'Landing';
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Merriweather_400Regular,
     Merriweather_700Bold,
     Inter_400Regular,
@@ -108,7 +108,7 @@ function AppContent() {
     }
   }, [user]);
 
-  if (!fontsLoaded) {
+  if (!fontsLoaded && !fontError) {
     return null;
   }
 

@@ -1,0 +1,92 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { PGlite } = require('@electric-sql/pglite');
+const migration = fs.readFileSync('supabase/migrations/20261011185903_social_access_hardening.sql', 'utf8');
+
+test('social access migration closes forgery and ordinary-post visibility gaps in deployed policies', async () => {
+  const db = new PGlite();
+  const a = '11111111-1111-4111-8111-111111111111';
+  const b = '22222222-2222-4222-8222-222222222222';
+  const c = '33333333-3333-4333-8333-333333333333';
+  const post = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const friendship = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  try {
+    await db.exec(`
+      create role anon; create role authenticated;
+      create schema auth; create schema storage;
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      create table profiles(id uuid primary key, display_name text, avatar_url text, bio text, created_at timestamptz default now(), updated_at timestamptz default now());
+      create table profile_settings(user_id uuid primary key, show_own_posts_in_feed boolean);
+      create table posts(id uuid primary key, user_id uuid not null, content text, image_url text[], event_title text, created_at timestamptz default now(), updated_at timestamptz default now());
+      create table friendships(id uuid primary key default gen_random_uuid(), user_id_1 uuid not null, user_id_2 uuid not null,
+        requester_id uuid not null, status text not null, check(user_id_1 < user_id_2), unique(user_id_1,user_id_2));
+      create table post_comments(id uuid primary key default gen_random_uuid(), post_id uuid references posts on delete cascade,
+        user_id uuid, content text, created_at timestamptz default now());
+      create table post_reactions(id uuid primary key default gen_random_uuid(), post_id uuid references posts on delete cascade,
+        user_id uuid, emoji text, created_at timestamptz default now(), unique(post_id,user_id,emoji));
+      create table storage.objects(bucket_id text, name text);
+      create function storage.foldername(text) returns text[] language sql immutable as $$ select string_to_array($1, '/') $$;
+      alter table storage.objects enable row level security;
+      create policy upload on storage.objects for insert to authenticated with check(bucket_id='post-images');
+      grant usage on schema public, auth, storage to anon, authenticated;
+      grant select, insert, update, delete on all tables in schema public to authenticated;
+      grant select on all tables in schema public to anon;
+      grant insert on storage.objects to authenticated;
+      alter table posts enable row level security;
+      alter table friendships enable row level security;
+      alter table post_comments enable row level security;
+      alter table post_reactions enable row level security;
+      insert into profiles(id,display_name) values('${a}','Host'),('${b}','Friend'),('${c}','Stranger');
+      insert into profile_settings values('${a}',true),('${b}',true),('${c}',true);
+      insert into posts(id,user_id,content) values('${post}','${a}','Private note');
+    `);
+    await db.exec(fs.readFileSync('scripts/fixtures/social-access-before.sql', 'utf8'));
+    const as = async (id, sql) => {
+      await db.exec('begin');
+      try {
+        await db.exec(`set local role ${id ? 'authenticated' : 'anon'}`);
+        await db.query("select set_config('request.jwt.claim.sub',$1,true)", [id || '']);
+        const result = await db.query(sql); await db.exec('commit'); return result.rows;
+      } catch (error) { await db.exec('rollback'); throw error; }
+    };
+    // Demonstrate the original ordinary-post disclosure before applying the fix.
+    assert.equal((await as(null, 'select * from posts')).length, 1);
+    await db.exec(migration);
+    for (const viewer of [null, b, c]) assert.equal((await as(viewer, 'select * from posts')).length, 0);
+    assert.equal((await as(a, 'select * from posts')).length, 1);
+    await assert.rejects(as(a, `insert into friendships(user_id_1,user_id_2,requester_id,status) values('${a}','${b}','${a}','accepted')`), /row-level security/);
+    await assert.rejects(as(a, `insert into friendships(user_id_1,user_id_2,requester_id,status) values('${a}','${b}','${c}','pending')`), /row-level security|check constraint/);
+    await assert.rejects(as(a, `insert into friendships(user_id_1,user_id_2,requester_id,status) values('${a}','${a}','${a}','pending')`), /row-level security|check constraint/);
+    // Reversed IDs from older clients are normalized without losing the requester.
+    await as(b, `insert into friendships(id,user_id_1,user_id_2,requester_id,status) values('${friendship}','${b}','${a}','${b}','pending')`);
+    const pair = (await as(b, 'select * from friendships'))[0];
+    assert.equal(pair.user_id_1, a); assert.equal(pair.requester_id, b);
+    assert.equal((await as(b, "update friendships set status='accepted' returning *")).length, 0);
+    await assert.rejects(as(a, `update friendships set user_id_2='${c}',status='accepted'`), /cannot be changed/);
+    await assert.rejects(as(a, `update friendships set requester_id='${a}',status='accepted'`), /cannot be changed/);
+    await as(a, "update friendships set status='accepted'");
+    assert.equal((await as(b, 'select * from posts')).length, 1);
+    assert.equal((await as(b, 'select * from get_feed_page(0,10)')).length, 1);
+    await as(b, `insert into post_comments(post_id,user_id,content) values('${post}','${b}','Hello')`);
+    await as(b, `insert into post_reactions(post_id,user_id,emoji) values('${post}','${b}','🌿')`);
+    for (const viewer of [c, null]) {
+      assert.equal((await as(viewer, 'select * from post_comments')).length, 0);
+      assert.equal((await as(viewer, 'select * from post_reactions')).length, 0);
+      for (const query of [`select * from get_post_reaction_summaries(array['${post}'::uuid])`,
+        `select * from get_post_comments_batch(array['${post}'::uuid],3)`]) {
+        if (viewer) assert.equal((await as(viewer, query)).length, 0);
+        else await assert.rejects(as(null, query), /Authentication required/);
+      }
+    }
+    await assert.rejects(as(c, `insert into post_reactions(post_id,user_id,emoji) values('${post}','${c}','🌿')`), /row-level security/);
+    await as(b, `insert into storage.objects values('post-images','${b}/photo.jpg')`);
+    await assert.rejects(as(b, `insert into storage.objects values('post-images','${a}/photo.jpg')`), /row-level security/);
+    await as(b, 'delete from friendships');
+    assert.equal((await as(b, 'select * from posts')).length, 0);
+    assert.equal((await as(b, 'select * from post_comments')).length, 0);
+    await as(a, 'delete from posts');
+    assert.equal((await db.query('select * from post_reactions')).rows.length, 0);
+    assert.equal((await db.query('select * from post_comments')).rows.length, 0);
+  } finally { await db.close(); }
+});

@@ -16,50 +16,26 @@ interface CommentBatchRow {
  * Get comments for a specific post with user profile info
  */
 export async function getComments(postId: string): Promise<Comment[]> {
-    // Fetch comments for this post
-    const { data: commentsData, error: commentsError } = await supabase
-        .from('post_comments')
-        .select('*')
-        .eq('post_id', postId)
-        .order('created_at', { ascending: true });
-
-    if (commentsError) {
-        console.error('Error fetching comments:', commentsError);
-        return [];
+    const comments: Comment[] = [];
+    const pageSize = 100;
+    for (let offset = 0; ; offset += pageSize) {
+        const { data: rows, error } = await supabase.from('post_comments').select('*')
+            .eq('post_id', postId).order('created_at', { ascending: true }).order('id')
+            .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        if (!rows?.length) break;
+        const userIds = [...new Set<string>(rows.map(row => row.user_id))];
+        const { data: profiles, error: profilesError } = await supabase.from('profiles')
+            .select('id, display_name, avatar_url').in('id', userIds);
+        if (profilesError) throw profilesError;
+        const byId = new Map((profiles || []).map(profile => [profile.id, profile]));
+        comments.push(...rows.map(row => ({ ...row,
+            user_display_name: byId.get(row.user_id)?.display_name || 'Pond member',
+            user_avatar_url: byId.get(row.user_id)?.avatar_url,
+        })));
+        if (rows.length < pageSize) break;
     }
-
-    if (!commentsData || commentsData.length === 0) {   
-        return [];
-    }
-
-    // Get unique user IDs
-    const userIds = [...new Set(commentsData.map(c => c.user_id))];
-
-    // Fetch user profiles
-    const { data: profilesData, error: profilesError } = await supabase
-        .from('profiles')
-        .select('id, display_name, avatar_url')
-        .in('id', userIds);
-
-    if (profilesError) {
-        console.error('Error fetching profiles:', profilesError);
-    }
-
-    // Create a map of user_id to profile
-    const profilesMap = new Map(
-        (profilesData || []).map(p => [p.id, p])
-    );
-
-    // Map comments with profile info
-    return commentsData.map(comment => ({
-        id: comment.id,
-        post_id: comment.post_id,
-        user_id: comment.user_id,
-        user_display_name: profilesMap.get(comment.user_id)?.display_name || 'Anonymous',
-        user_avatar_url: profilesMap.get(comment.user_id)?.avatar_url,
-        content: comment.content,
-        created_at: comment.created_at,
-    }));
+    return comments;
 }
 
 /**
@@ -106,7 +82,10 @@ export async function deleteComment(postId: string, commentId: string): Promise<
     const { error } = await supabase
         .from('post_comments')
         .delete()
-        .eq('id', commentId);
+        .eq('id', commentId)
+        .eq('post_id', postId)
+        .select('id')
+        .single();
 
     if (error) {
         console.error('Error deleting comment:', error);
