@@ -39,8 +39,23 @@ async function verify() {
 
     const app = await browser.newContext({ baseURL: preview.href, viewport: { width: 390, height: 844 } });
     const live = await app.newPage();
-    await live.goto('/');
+    // Hold the first app script so the browser actually paints its pre-React state.
+    const bundle = '**/_expo/static/js/web/*.js';
+    let releaseBundle;
+    const gate = new Promise(resolve => { releaseBundle = resolve; });
+    await live.route(bundle, async route => { await gate; await route.continue(); });
+    await live.goto('/', { waitUntil: 'commit' });
+    const startup = live.getByRole('status', { name: 'Loading Pond' });
+    try {
+      await startup.waitFor();
+      assert.ok(await live.locator('#pond-entry .pond-public').isHidden());
+      assert.equal(await live.getByRole('link', { name: 'Create an account' }).count(), 0);
+    } finally {
+      releaseBundle();
+    }
     await live.getByRole('button', { name: 'Mark caught up' }).waitFor();
+    await live.locator('#pond-entry').waitFor({ state: 'detached' });
+    await live.unroute(bundle);
     assert.equal(await live.title(), title);
     await live.evaluate(() => navigator.serviceWorker.ready);
     await live.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -53,7 +68,12 @@ async function verify() {
     assert.equal(await live.locator('meta[name="robots"]').getAttribute('content'), 'noindex');
     await live.goto('/');
     await live.getByRole('button', { name: 'Mark caught up' }).waitFor();
-    console.log('Passed crawler HTML, sitemap, route indexing, and offline guide-to-signup checks.');
+    const failed = await browser.newPage({ baseURL: preview.href, serviceWorkers: 'block' });
+    await failed.route(bundle, route => route.abort());
+    await failed.goto('/');
+    assert.ok(await failed.getByText(description, { exact: true }).isVisible());
+    assert.ok(await failed.getByRole('link', { name: 'Create an account' }).isVisible());
+    console.log('Passed startup handoff, failed-bundle fallback, crawler HTML, sitemap, and offline signup checks.');
   } finally {
     await browser.close();
   }
