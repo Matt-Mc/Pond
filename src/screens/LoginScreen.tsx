@@ -5,14 +5,16 @@ import PublicPageShell from '../components/PublicPageShell';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
+import { inviteReturnUrl } from '../lib/inviteReturn';
 
 type AuthMode = 'login' | 'signup';
 
-export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
+export default function LoginScreen({ navigation, route }: ScreenProps<'Login'>) {
+  const invite = route.params;
   const { palette, nightBlend } = usePondTheme();
   const { signInWithEmail, signUpWithEmail, signInWithProvider, loading: authLoading } = useAuth();
   const toast = useToast();
-  const [authMode, setAuthMode] = useState<AuthMode>('login');
+  const [authMode, setAuthMode] = useState<AuthMode>(invite ? 'signup' : 'login');
   const [formError, setFormError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,6 +28,7 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
   const pageTitle = isSignupMode ? 'Create your account' : 'Welcome back';
 
   const navigateToLanding = () => {
+    if (invite) { navigation.goBack(); return; }
     navigation.navigate('Landing');
 
     if (typeof window !== 'undefined') {
@@ -52,7 +55,8 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
 
     try {
       if (isSignupMode) {
-        const { requiresEmailConfirmation } = await signUpWithEmail(normalizedEmail, password);
+        const { requiresEmailConfirmation } = await signUpWithEmail(normalizedEmail, password,
+          invite ? inviteReturnUrl(invite.inviteKey) : undefined);
 
         if (requiresEmailConfirmation) {
           setPassword('');
@@ -82,7 +86,7 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
     setIsGoogleSigningIn(true);
 
     try {
-      await signInWithProvider('google');
+      await signInWithProvider('google', invite ? inviteReturnUrl(invite.inviteKey) : undefined);
     } catch (error) {
       console.error('Google sign in failed:', error);
       toast.showError('Google sign in failed. Please try again.');
@@ -93,6 +97,9 @@ export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
   return (
     <PublicPageShell variant="hero" title={pageTitle} onBack={navigateToLanding}>
       <View>
+        {invite && <Text style={{ color: palette.text, marginBottom: 12 }}>
+          {invite.inviterName} invited you to Pond. You can choose whether to connect after signing in.
+        </Text>}
         <Text
           style={{
             color: palette.subtext,

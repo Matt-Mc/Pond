@@ -21,6 +21,8 @@ import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
 import PrivacyPolicyScreen from './src/screens/PrivacyPolicyScreen';
 import TermsOfUseScreen from './src/screens/TermsOfUseScreen';
 import InvitesScreen from './src/screens/InvitesScreen';
+import ConnectionInviteScreen from './src/screens/ConnectionInviteScreen';
+import { clearInviteReturn, initialInviteKey } from './src/lib/inviteReturn';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import PostScreen from './src/screens/PostScreen';
 import InstallPWA from './src/components/InstallPWA';
@@ -44,7 +46,7 @@ function AppContent() {
   const { user, loading } = useAuth();
   const { palette, isDarkStatusBar, motionScale } = usePondTheme();
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
-  const [processingOAuth, setProcessingOAuth] = useState(false);
+  const [inviteKey, setInviteKey] = useState(initialInviteKey);
   const initialPublicRoute =
     typeof window !== 'undefined' && window.location.pathname === '/login'
       ? 'Login'
@@ -78,29 +80,19 @@ function AppContent() {
     }
   }, [loading]);
 
-  // Handle OAuth callback from providers (web only)
+  // Let Supabase finish reading the callback before removing its URL fragment.
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const { pathname, hash } = window.location;
       const isLegacyPresetPath = /^\/[1-5]\/?$/.test(pathname);
 
-      // Check if URL contains OAuth tokens from redirect
-      if (hash && hash.includes('access_token')) {
-        setProcessingOAuth(true);
-
-        // Supabase will automatically parse the session with detectSessionInUrl: true
-        // Clean up the URL immediately
-        window.history.replaceState({}, '', '/');
-        
-        // Give Supabase a moment to process the session
-        setTimeout(() => {
-          setProcessingOAuth(false);
-        }, 500);
+      if (user && !loading && hash.includes('access_token')) {
+        window.history.replaceState({}, '', inviteKey ? '/invite/' + encodeURIComponent(inviteKey) : '/');
       } else if (isLegacyPresetPath) {
         window.history.replaceState({}, '', '/');
       }
     }
-  }, []);
+  }, [user, loading, inviteKey]);
 
   useEffect(() => {
     if (user && typeof window !== 'undefined' && window.location.pathname === '/login') {
@@ -112,7 +104,7 @@ function AppContent() {
     return null;
   }
 
-  if (processingOAuth || (loading && showLoadingScreen)) {
+  if (loading && (showLoadingScreen || inviteKey)) {
     return (
       <View
         style={{
@@ -157,9 +149,16 @@ function AppContent() {
     <>
       <NavigationContainer>
         <Stack.Navigator
+          key={user?.id || 'guest'}
           screenOptions={{ headerShown: false, animation: motionScale ? 'fade' : 'none' }}
-          initialRouteName={user ? 'Feed' : initialPublicRoute}
+          initialRouteName={inviteKey ? 'ConnectionInvite' : user ? 'Feed' : initialPublicRoute}
         >
+          {inviteKey && <Stack.Screen name="ConnectionInvite" options={{ title: 'Pond invitation' }}>
+            {props => <ConnectionInviteScreen {...props} inviteKey={inviteKey} onFinish={() => {
+              clearInviteReturn();
+              setInviteKey(null);
+            }} />}
+          </Stack.Screen>}
           {!user ? (
             // Auth Group
             <Stack.Group>

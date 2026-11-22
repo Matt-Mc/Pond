@@ -21,6 +21,7 @@ import {
 import Avatar from '../components/Avatar';
 import { ScreenProps } from '../navigation/types';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
+import { supabase } from '../lib/supabase';
 
 type TabType = 'share' | 'referrals' | 'leaderboard';
 
@@ -31,6 +32,7 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
 
   const [inviteCode, setInviteCode] = useState<InviteCode | null>(null);
   const [inviteUrl, setInviteUrl] = useState<string>('');
+  const [creating, setCreating] = useState(false);
   const [referrals, setReferrals] = useState<UserReferralWithProfile[]>([]);
   const [stats, setStats] = useState<InviteStats | null>(null);
   const [topInviters, setTopInviters] = useState<TopInviter[]>([]);
@@ -55,10 +57,8 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
 
       // Get or create invite code
       const code = await getOrCreateInviteCode(user.id);
-      if (code) {
-        setInviteCode(code);
-        setInviteUrl(generateInviteUrl(code.code));
-      }
+      setInviteCode(code);
+      if (!code) toast.showError('Your invitation could not be loaded. Refresh to try again.');
 
       // Load referrals and stats in parallel
       const [referralsData, statsData, topInvitersData] = await Promise.all([
@@ -86,8 +86,8 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
 
   const handleCopyCode = async () => {
     if (!inviteCode) return;
-    await Clipboard.setStringAsync(inviteCode.code);
-    toast.showSuccess('Invite code copied!');
+    await Clipboard.setStringAsync(generateInviteUrl(inviteCode.code));
+    toast.showSuccess('Signup link copied!');
   };
 
   const handleCopyLink = async () => {
@@ -96,12 +96,23 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
     toast.showSuccess('Invite link copied!');
   };
 
+  const createLink = async () => {
+    if (!inviteCode || creating) return;
+    setCreating(true);
+    try {
+      const { data, error } = await supabase.rpc('create_personal_invite', { p_code_id: inviteCode.id });
+      if (error || !data) throw error;
+      setInviteUrl(generateInviteUrl(data));
+    } catch { toast.showError('Your personal invitation could not be created. Please try again.'); }
+    finally { setCreating(false); }
+  };
+
   const handleShare = async () => {
     if (!inviteCode || !inviteUrl) return;
 
     try {
       await Share.share({
-        message: `Join me on Pond - a slow social media platform! Use invite code: ${inviteCode.code}\n\n${inviteUrl}`,
+        message: `Join me on Pond and see what I’ve been sharing.\n\n${inviteUrl}`,
         title: 'Join Pond',
         url: inviteUrl, // iOS will use this
       });
@@ -191,6 +202,8 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
                 onCopyCode={handleCopyCode}
                 onCopyLink={handleCopyLink}
                 onShare={handleShare}
+                onCreate={createLink}
+                creating={creating}
               />
             )}
 
@@ -225,36 +238,29 @@ interface ShareTabProps {
   onCopyCode: () => void;
   onCopyLink: () => void;
   onShare: () => void;
+  onCreate: () => void;
+  creating: boolean;
 }
 
-function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: ShareTabProps) {
+function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare, onCreate, creating }: ShareTabProps) {
   return (
     <View>
       <Text className="text-2xl font-heading font-bold text-pond-text mb-2">Your Invite Link</Text>
       <Text className="text-pond-subtext text-sm mb-6">
-        Share this link with friends to invite them to Pond. Track who joins and climb the leaderboard!
+        Create a personal link for one friend. Whoever accepts it can see your updates. Each link lasts seven days.
       </Text>
 
       {inviteCode && (
         <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 mb-4 shadow-soft-xs">
-          {/* Invite Code Display */}
-          <Text className="text-pond-subtext text-sm mb-2">Your Invite Code:</Text>
-          <View className="bg-pond-page border border-pond-sand/30 rounded-xl p-4 mb-4 items-center">
-            <Text className="text-3xl font-mono font-bold text-pond-accent tracking-wider">
-              {formatInviteCode(inviteCode.code)}
-            </Text>
-          </View>
-
-          {/* Copy Code Button */}
           <TouchableOpacity
-            onPress={onCopyCode}
+            accessibilityRole="button" disabled={creating} onPress={onCreate}
             className="bg-pond-action border border-pond-accent py-3 rounded-full mb-3"
           >
-            <Text className="text-white text-center font-semibold">Copy Code</Text>
+            <Text className="text-white text-center font-semibold">{creating ? 'Creating…' : inviteUrl ? 'Create another personal link' : 'Create personal link'}</Text>
           </TouchableOpacity>
 
-          {/* Invite URL Display */}
-          <Text className="text-pond-subtext text-sm mb-2 mt-4">Or share this link:</Text>
+          {inviteUrl ? <>
+          <Text className="text-pond-subtext text-sm mb-2 mt-4">Your personal link</Text>
           <View className="bg-pond-page border border-pond-sand/30 rounded-xl p-3 mb-4">
             <Text className="text-pond-text text-xs font-mono" numberOfLines={2}>
               {inviteUrl}
@@ -278,6 +284,10 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: Sh
           </View>
 
           {/* Stats */}
+          </> : null}
+          <TouchableOpacity accessibilityRole="button" onPress={onCopyCode} className="py-3">
+            <Text className="text-pond-accent">Copy signup link · {formatInviteCode(inviteCode.code)}</Text>
+          </TouchableOpacity>
           <View className="mt-6 pt-4 border-t border-pond-sand/30">
             <View className="flex-row justify-between">
               <Text className="text-pond-subtext text-sm">Times used:</Text>
@@ -302,8 +312,8 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare }: Sh
       <View className="bg-pond-surface-muted border border-pond-border rounded-3xl p-4">
         <Text className="text-pond-text text-sm font-semibold mb-2">💡 How it works</Text>
         <Text className="text-pond-text text-sm leading-5">
-          When someone signs up using your invite code, they'll be added to your referral list.
-          The more people you invite, the higher you'll rank on the leaderboard!
+          A personal link lets your friend accept and reply to your first available update.
+          A signup link lets someone send you a friend request.
         </Text>
       </View>
     </View>

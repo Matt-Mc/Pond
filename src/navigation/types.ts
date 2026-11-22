@@ -3,7 +3,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 export type RootStackParamList = {
     Landing: undefined;
-    Login: undefined;
+    Login: { inviteKey: string; inviterName: string } | undefined;
+    ConnectionInvite: undefined;
     PrivacyPolicy: undefined;
     TermsOfUse: undefined;
     Feed: undefined;
