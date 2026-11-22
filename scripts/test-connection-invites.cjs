@@ -3,6 +3,30 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { PGlite } = require('@electric-sql/pglite');
 
+test('new email and OAuth accounts get a profile and private email settings before accepting an invite', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`
+      create schema auth;
+      create table auth.users(id uuid primary key default gen_random_uuid(), raw_user_meta_data jsonb);
+      create table profiles(id uuid primary key references auth.users, display_name text, is_admin boolean default false);
+      create table profile_settings(user_id uuid unique references profiles, show_own_posts_in_feed boolean, show_email boolean);
+    `);
+    for (const file of ['20261122023002_fix_signup_profile_display_name', '20261122023110_qualify_signup_profile_settings']) {
+      await db.exec(fs.readFileSync('supabase/migrations/' + file + '.sql', 'utf8'));
+    }
+    await db.exec(`
+      create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+      create trigger on_profile_created after insert on public.profiles for each row execute function public.create_profile_settings_for_new_profile();
+    `);
+    for (const [metadata, name] of [[{}, null], [{full_name:'Friend'}, 'Friend'], [{display_name:' Host ',is_admin:true}, 'Host']]) {
+      const { rows: [account] } = await db.query('insert into auth.users(raw_user_meta_data) values($1) returning id', [JSON.stringify(metadata)]);
+      const { rows } = await db.query('select display_name, is_admin, show_own_posts_in_feed, show_email from profiles join profile_settings on user_id=id where id=$1', [account.id]);
+      assert.deepEqual(rows, [{display_name:name, is_admin:false, show_own_posts_in_feed:true, show_email:false}]);
+    }
+  } finally { await db.close(); }
+});
+
 test('personal invites connect exactly once; old signup links retain mutual approval', async () => {
   const db = new PGlite();
   const host = '10000000-0000-4000-8000-000000000001';
