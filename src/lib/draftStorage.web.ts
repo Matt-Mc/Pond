@@ -15,6 +15,16 @@ function openDatabase(): Promise<IDBDatabase> {
   return database;
 }
 
+export async function removeDraftStorage(key: string): Promise<void> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('drafts', 'readwrite');
+    transaction.objectStore('drafts').delete(key);
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = transaction.onerror = () => reject(transaction.error);
+  });
+}
+
 export async function readDraftStorage(key: string): Promise<string | null> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {

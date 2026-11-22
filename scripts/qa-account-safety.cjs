@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const { fixtures, uid } = require('./qa-writing.cjs');
+const { fixtures, book, uid } = require('./qa-writing.cjs');
 const url = process.env.POND_PREVIEW_URL || 'http://localhost:8082';
 assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
 
@@ -84,7 +84,52 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
     assert.ok(await observer.evaluate(() => localStorage.getItem('sb-pond-preview-auth-token')));
     const keys = await observer.evaluate(() => caches.keys());
     assert.ok(!keys.includes('pond-api-cache')); assert.ok(keys.includes('unrelated-app-cache'));
+    const deletionPage = await context.newPage();
+    let attempts = 0;
+    await deletionPage.route('**/rest/v1/rpc/delete_my_account', async route => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      assert.deepEqual(route.request().postDataJSON(), { expected_user_id: uid });
+      attempts++;
+      const data = attempts === 1 ? { message: 'Interrupted' }
+        : attempts === 2 ? { bucket: 'post-images', paths: [uid + '/orphan.jpg'] } : { deleted: true };
+      await route.fulfill({ status: attempts === 1 ? 500 : 200, json: data });
+    });
+    await deletionPage.goto(url);
+    await deletionPage.getByLabel('My profile', { exact: true }).click();
+    await deletionPage.getByLabel('Settings', { exact: true }).click();
+    await deletionPage.evaluate(id => new Promise((resolve, reject) => {
+      const open = indexedDB.open('pond-writing', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('drafts');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction('drafts', 'readwrite');
+        const store = tx.objectStore('drafts');
+        store.put(JSON.stringify('own draft'), 'pond.drafts.v1:' + id);
+        store.put(JSON.stringify('other draft'), 'pond.drafts.v1:other');
+        tx.oncomplete = () => { open.result.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    }), uid);
+    const openDeletion = deletionPage.getByRole('button', { name: 'Delete Account', exact: true });
+    const confirmDeletion = deletionPage.getByRole('button', { name: 'Permanently delete account', exact: true });
+    await openDeletion.click();
+    await deletionPage.getByRole('button', { name: 'Cancel', exact: true }).click();
+    assert.equal(attempts, 0);
+    await openDeletion.click();
+    await confirmDeletion.click();
+    await deletionPage.getByText('Account deletion could not finish. Please try again.').waitFor();
+    assert.equal(await book(deletionPage), 'own draft');
+    assert.ok(await deletionPage.evaluate(() => localStorage.getItem('sb-pond-preview-auth-token')));
+    await confirmDeletion.click();
+    await deletionPage.getByText('Your Pond account has been deleted.').waitFor();
+    await deletionPage.waitForFunction(() => !localStorage.getItem('sb-pond-preview-auth-token'));
+    await deletionPage.waitForFunction(() => !document.body.innerText.includes('Account Settings'));
+    assert.equal(await book(deletionPage), null);
+    assert.equal(await book(deletionPage, 'other'), 'other draft');
+    assert.equal(await deletionPage.evaluate(() => localStorage.getItem('pond.cache-test-sentinel')), 'keep');
+    assert.equal(attempts, 3);
+    assert.equal(operations.at(-1), 'remove-post-images');
     assert.deepEqual(errors, []);
-    console.log('PASS: failed delete retains photos, successful delete commits first; settings load failure/retry, avatar survives failed save, cleanup follows successful save; cache clear preserves session and storage.');
+    console.log('PASS: post and avatar cleanup, settings retry, safe cache clearing, and account deletion with cancellation, retry, scoped draft cleanup, and sign-out.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
