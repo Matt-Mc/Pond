@@ -9,6 +9,7 @@ interface UserData {
   profile: Profile | null;
   profileSettings: ProfileSettings | null;
   posts: Post[];
+  personalPonds: { id: string; name: string; recipient_ids: string[] }[];
   reactions: Reaction[];
   friendships: {
     friends: string[];
@@ -54,6 +55,11 @@ export async function exportUserData(userId: string): Promise<UserData> {
   if (postsError) {
     console.error('Error fetching posts:', postsError);
   }
+
+  const { data: personalPonds, error: pondError } = await supabase.from('personal_pond_choices')
+    .select('id,name,recipient_ids').eq('owner_id', userId);
+  // Older installations have no Ponds to include yet.
+  if (pondError && !['42P01', 'PGRST205'].includes(pondError.code)) throw pondError;
 
   // Fetch user's reactions (reactions they made on any posts)
   const { data: reactions, error: reactionsError } = await supabase
@@ -103,6 +109,7 @@ export async function exportUserData(userId: string): Promise<UserData> {
     profile: profile || null,
     profileSettings: profileSettings || null,
     posts: posts || [],
+    personalPonds: personalPonds || [],
     reactions: reactions || [],
     friendships: {
       friends,

@@ -8,6 +8,7 @@ export interface EventFields {
 }
 
 export interface Post extends EventFields {
+  recipient_ids?: string[] | null;
   id: string;
   user_id: string;
   content: string;

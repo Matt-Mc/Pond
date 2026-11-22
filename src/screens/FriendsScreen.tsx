@@ -3,6 +3,7 @@ import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, FlatList, TouchableOpacity, RefreshControl, Platform, ScrollView } from 'react-native';
 import Avatar from '../components/Avatar';
+import PersonalPonds, { PondFriend } from '../components/PersonalPonds';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -15,7 +16,7 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
   const { user } = useAuth();
   const toast = useToast();
   const { palette } = usePondTheme();
-  const [friends, setFriends] = useState<any[]>([]);
+  const [friends, setFriends] = useState<PondFriend[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -56,7 +57,8 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
 
         if (profilesError) throw profilesError;
 
-        setFriends(profilesData || []);
+        const relationships = new Map(friendIds.map((id, i) => [id, friendshipData[i].id]));
+        setFriends((profilesData || []).map(profile => ({ ...profile, display_name: profile.display_name || 'Unnamed friend', friendshipId: relationships.get(profile.id) })));
       } else {
         setFriends([]);
       }
@@ -82,7 +84,7 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
 
   const Container = PondScreen;
 
-  const renderItem = ({ item }: { item: any }) => (
+  const renderItem = ({ item }: { item: PondFriend }) => (
     <TouchableOpacity
       className="flex-row items-center p-5 mb-3 bg-pond-surface rounded-2xl border border-pond-border"
       onPress={() => onNavigateToUserProfile(item.id)}
@@ -116,6 +118,8 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
         </View>
       ) : friends.length > 0 ? (
         <FlatList
+          ListHeaderComponent={user && <PersonalPonds key={user.id} userId={user.id} friends={friends} />}
+          keyboardShouldPersistTaps="handled"
           data={friends}
           renderItem={renderItem}
           keyExtractor={item => item.id}
@@ -131,6 +135,7 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
           }
         >
+          {user && <PersonalPonds key={user.id} userId={user.id} friends={friends} />}
           <Text className="text-4xl mb-4">🐸</Text>
           <Text className="text-pond-text text-2xl font-heading font-bold text-center mb-2">
             No friends yet

@@ -15,6 +15,8 @@ import LazyImage from './LazyImage';
 import PostContent from './PostContent';
 import PostEditor from './PostEditor';
 import EventForm from './EventForm';
+import PostAudiencePicker from './PostAudiencePicker';
+import { usePersonalPonds } from '../lib/personalPonds';
 import { emptyEvent, eventFields } from '../lib/eventDetails';
 import { showConfirm } from '../lib/alerts';
 import { useFocusEffect } from '@react-navigation/native';
@@ -35,6 +37,11 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
   const { palette: p } = usePondTheme();
   const drafts = useDrafts(userId);
   const { active } = drafts;
+  const { ponds, status: pondStatus, reload: reloadPonds } = usePersonalPonds(userId);
+  const selectedPond = ponds.find(pond => pond.id === active.audience?.pondId);
+  const audienceMatches = !active.audience || (pondStatus === 'ready' && selectedPond &&
+    selectedPond.recipient_ids.join(',') === active.audience.recipientIds.join(','));
+  const audienceLabel = !active.audience ? 'All friends' : selectedPond?.name || 'Selected Pond';
   const [preview, setPreview] = useState(false);
   const [opened, setOpened] = useState(false);
   const [editorFocus, setEditorFocus] = useState(0);
@@ -104,7 +111,7 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
   };
 
   const post = async () => {
-    if (busy.current || locked || !hasDraftContent(active)) return;
+    if (busy.current || locked || !audienceMatches || !hasDraftContent(active)) return;
     let event = {};
     try { if (active.event) event = eventFields(active.event); setEventError(''); }
     catch (error) { setEventError((error as Error).message); return; }
@@ -120,14 +127,20 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
       const imageUrls = await Promise.all(active.imageUris.map(async uri => {
         const url = await uploadPostImage(uri, userId); setUploadProgress(++completed); return url;
       }));
-      const { data, error } = await supabase.from('posts').insert({ user_id: userId, content: active.content.trim(), image_url: imageUrls.length ? imageUrls : null, ...event }).select('id').single();
+      const audience = active.audience ? { pond_id: active.audience.pondId, recipient_ids: active.audience.recipientIds } : {};
+      const { data, error } = await supabase.from('posts').insert({ user_id: userId, content: active.content.trim(), image_url: imageUrls.length ? imageUrls : null, ...event, ...audience }).select('id').single();
       if (error) throw error;
       // Clear only after publication is confirmed, preserving other drafts.
       try { await drafts.remove(active.id); }
       catch { toast.showWarning('Posted, but the saved draft could not be cleared on this device.'); }
       setPreview(false); setShelfOpen(false); setTodayPostCount((count || 0) + 1);
       onPostCreated(data.id); toast.showSuccess('Your moment is in the pond.');
-    } catch { toast.showError('Your post could not be shared. Your writing is still here; try again when you’re ready.'); }
+    } catch (error) {
+      if (active.audience && (error as { message?: string }).message?.includes('This Pond changed')) {
+        reloadPonds();
+        toast.showError('This Pond changed. Review its friends before sharing.');
+      } else toast.showError('Your post could not be shared. Your writing is still here; try again when you’re ready.');
+    }
     finally { busy.current = false; setIsPosting(false); }
   };
 
@@ -155,7 +168,7 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
         <Text style={{ color: p.accent, fontSize: 13, fontFamily: 'Manrope_600SemiBold' }}>Drafts{savedDrafts.length ? ` ${savedDrafts.length}` : ''}</Text>
       </Pressable>
       {expanded && !hasDraftContent(active) && <Pressable accessibilityRole="button" accessibilityLabel="Close composer" disabled={locked} style={actionStyle}
-        onPress={() => { setOpened(false); setShelfOpen(false); }}><Text style={{ color: p.subtext, fontSize: 18 }}>×</Text></Pressable>}
+        onPress={() => { if (active.audience) quietly(drafts.update({ audience: undefined })); setOpened(false); setShelfOpen(false); }}><Text style={{ color: p.subtext, fontSize: 18 }}>×</Text></Pressable>}
     </View>
     {drafts.loadError ? <View style={{ padding: 20 }}>
       <Text accessibilityRole="alert" style={{ color: p.danger }}>Your saved drafts couldn’t be opened. Retry to protect your writing.</Text>
@@ -181,6 +194,9 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
         </Pressable>
       </View>}
       {expanded && <>
+      <PostAudiencePicker key={active.id} ponds={ponds} label={audienceLabel} status={pondStatus} disabled={locked}
+        needsReview={pondStatus === 'ready' && !audienceMatches} onRetry={reloadPonds}
+        onChoose={pond => quietly(drafts.update({ audience: pond ? { pondId: pond.id, recipientIds: pond.recipient_ids } : undefined }))} />
       <View style={{ flexDirection: 'row', paddingHorizontal: 20, paddingBottom: 12, gap: 8 }}>
         {(['Moment', 'Event'] as const).map(label => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label === 'Event' ? 'Plan an event' : 'Write a moment'}
           aria-pressed={Boolean(active.event) === (label === 'Event')}
@@ -230,8 +246,8 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
             try { await drafts.retry(); await drafts.start(); setPreview(false); toast.showSuccess('Saved for another moment. Find it in Drafts.'); }
             catch { toast.showError('Your draft couldn’t be saved yet. Please retry.'); }
           }} style={actionStyle}><Text style={{ color: p.subtext, fontSize: 13 }}>Save for later</Text></Pressable>}
-          <Button isDisabled={locked || !hasDraftContent(active) || full} onPress={post} style={{ borderRadius: 24, paddingHorizontal: 22 }}>
-            <ButtonText>{isPosting ? active.imageUris.length ? `Sharing ${uploadProgress}/${active.imageUris.length}…` : 'Sharing…' : active.event ? 'Share event' : 'Share moment'}</ButtonText>
+          <Button isDisabled={locked || !audienceMatches || !hasDraftContent(active) || full} onPress={post} style={{ borderRadius: 24, paddingHorizontal: 22, maxWidth: '100%' }}>
+            <ButtonText numberOfLines={1}>{isPosting ? active.imageUris.length ? `Sharing ${uploadProgress}/${active.imageUris.length}…` : 'Sharing…' : active.audience ? `Post to ${audienceLabel}` : active.event ? 'Share event' : 'Share moment'}</ButtonText>
           </Button>
         </View>
       </View>
