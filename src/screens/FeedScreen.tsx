@@ -1,9 +1,9 @@
 import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, RefreshControl, Platform, LayoutAnimation, UIManager, ActivityIndicator, Pressable } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import WelcomeCard from '../components/WelcomeCard';
-import { catchupPosts, parseCheckpoint, reachedCheckpoint } from '../lib/catchup';
+import { catchupPosts, comparePostTimes, reachedCheckpoint } from '../lib/catchup';
+import { useCatchup } from '../lib/useCatchup';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
@@ -26,7 +26,12 @@ if (Platform.OS === 'android') {
   }
 }
 
-export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
+export default function FeedScreen(props: ScreenProps<'Feed'>) {
+  const { user } = useAuth();
+  return user ? <AccountFeed key={user.id} {...props} accountId={user.id} /> : null;
+}
+
+function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountId: string }) {
   const { user } = useAuth();
   const { palette, motionScale } = usePondTheme();
   const [refreshing, setRefreshing] = useState(false);
@@ -47,34 +52,16 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const motionAllowed = useRef(motionScale > 0);
   motionAllowed.current = motionScale > 0;
   const postsRef = useRef<PostWithProfile[]>([]);
-  const [checkpoint, setCheckpoint] = useState<string | null>(null);
-  const [checkpointReady, setCheckpointReady] = useState(false);
-  const [checkpointError, setCheckpointError] = useState(false);
-  const [savingCheckpoint, setSavingCheckpoint] = useState(false);
+  const { checkpoint, ready: checkpointReady, failed: checkpointError, saving: savingCheckpoint, sync } = useCatchup(accountId);
   const [allPosts, setAllPosts] = useState(false);
-  const [focusRequest, setFocusRequest] = useState(0);
+  const [tourOpen, setTourOpen] = useState(false);
   const [postVersion, setPostVersion] = useState(0);
-  const checkpointKey = `pond.catchup.v1:${user?.id}`;
-
-  const loadCheckpoint = useCallback(async () => {
-    setCheckpointError(false);
-    try {
-      setCheckpoint(parseCheckpoint(await AsyncStorage.getItem(checkpointKey)));
-      setCheckpointReady(true);
-    } catch { setCheckpointError(true); }
-  }, [checkpointKey]);
-  useEffect(() => { void loadCheckpoint(); }, [loadCheckpoint]);
 
   const markCaughtUp = async () => {
     // Use the newest fetched post, never the current clock: unseen arrivals stay new.
     const through = posts[0]?.created_at;
     if (!through || savingCheckpoint) return;
-    setSavingCheckpoint(true);
-    try {
-      await AsyncStorage.setItem(checkpointKey, through);
-      setCheckpoint(through); setAllPosts(false); setCheckpointError(false);
-    } catch { setCheckpointError(true); }
-    finally { setSavingCheckpoint(false); }
+    if (await sync(through)) setAllPosts(false);
   };
   const newPosts = catchupPosts(posts, checkpoint);
   const visiblePosts = allPosts ? posts : newPosts;
@@ -96,7 +83,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
     newPosts.forEach(post => postMap.set(post.id, post));
 
     return Array.from(postMap.values()).sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      (a, b) => comparePostTimes(b.created_at, a.created_at)
     );
   };
 
@@ -223,9 +210,9 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     setShowRefreshButton(false);
-    await fetchPosts(true, 0);
+    await Promise.all([fetchPosts(true, 0), sync()]);
     setRefreshing(false);
-  }, [fetchPosts]);
+  }, [fetchPosts, sync]);
 
   const handleRefreshFeed = async () => {
     setRefreshingFeed(true);
@@ -233,7 +220,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
     const currentPostCount = posts.length;
     const currentTopPostId = posts[0]?.id;
 
-    const refreshedPosts = await fetchPosts(true, 0);
+    const [refreshedPosts] = await Promise.all([fetchPosts(true, 0), sync()]);
 
     setRefreshingFeed(false);
 
@@ -272,6 +259,13 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
 
   const Container = PondScreen;
 
+  useEffect(() => navigation.addListener('focus', () => {
+    if (tourOpen) {
+      setTourOpen(false);
+      void fetchPosts(true);
+    }
+  }), [navigation, tourOpen, fetchPosts]);
+
   return (
     <Container variant="content" className="flex-1 bg-pond-page">
       <FeedHeader
@@ -288,9 +282,11 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
         }
       >
         <View className="w-full max-w-3xl px-4 py-6">
-          <WelcomeCard postVersion={postVersion} onProfile={() => navigation.navigate('Settings')}
-            onInvite={() => navigation.navigate('Invites')} onWrite={() => setFocusRequest(value => value + 1)} />
-          <CreatePostBox onPostCreated={handlePostCreated} focusRequest={focusRequest} />
+          <WelcomeCard postVersion={postVersion} onOpen={step => {
+            setTourOpen(true);
+            navigation.navigate('WelcomeTour', { step });
+          }} />
+          {!tourOpen && <CreatePostBox onPostCreated={handlePostCreated} />}
 
           <View style={{ marginBottom: 20, gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
@@ -304,8 +300,8 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
             </View>
             <Text style={{ color: palette.subtext, fontSize: 12 }}>{allPosts ? 'Every moment, in order.' : checkpoint ? 'Shared since you last marked your pond caught up.' : 'A few moments from your friends. Mark caught up when you’re ready.'}</Text>
             {checkpointError && <View accessibilityRole="alert" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-              <Text style={{ color: palette.danger, fontSize: 12 }}>Your reading progress couldn’t be {checkpointReady ? 'saved' : 'opened'}.</Text>
-              <Pressable accessibilityRole="button" onPress={checkpointReady ? markCaughtUp : loadCheckpoint} style={{ padding: 12 }}><Text style={{ color: palette.accent }}>Retry reading progress</Text></Pressable>
+              <Text style={{ color: palette.danger, fontSize: 12 }}>Your reading progress couldn’t sync.</Text>
+              <Pressable accessibilityRole="button" onPress={() => void sync()} style={{ padding: 12 }}><Text style={{ color: palette.accent }}>Retry reading progress</Text></Pressable>
             </View>}
           </View>
 

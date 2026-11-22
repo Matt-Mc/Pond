@@ -7,7 +7,7 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { Post, PostCommentPreview, ReactionGroup, ContributionDay } from '../types/database';
 import { getPostReactions, getPostReactionSummaries, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
-import { checkFriendshipStatus, sendFriendRequest, cancelFriendRequest, acceptFriendRequest, removeFriend, FriendshipStatus } from '../lib/friendships';
+import { checkFriendshipStatus, sendFriendRequest, cancelFriendRequest, acceptFriendRequest, removeFriend, FriendshipStatus, FROG_ID } from '../lib/friendships';
 import { useToast } from '../lib/ToastContext';
 import PostCard from '../components/PostCard';
 import ProfilePosts from '../components/ProfilePosts';
@@ -123,7 +123,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
       const success = await sendFriendRequest(user.id, userId);
 
       if (success) {
-        toast.showSuccess('Friend request sent!');
+        toast.showSuccess(userId === FROG_ID ? 'Frog accepted your request.' : 'Friend request sent!');
         loadUserProfile(); // Reload to get ID
       } else {
         // Revert

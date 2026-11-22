@@ -2,9 +2,9 @@
 
 ## User experience
 
-- An untouched composer starts as a compact writing prompt. Opening it or using the welcome checklist expands and focuses the editor. Existing draft content reopens expanded; an empty editor can be closed again.
+- An untouched feed composer starts as a compact writing prompt. Opening it focuses the editor. The tutorial opens the composer on the writing screen, and existing drafts reopen expanded.
 
-- The welcome checklist links to profile settings, invitations, and the writing space. It checks real profile, friendship, and post progress when returning to the feed. Completed checklists disappear; dismissal persists per account on this device.
+- The feed links to a four-screen tour. Members learn how Pond works, meet Frog, write their first post in the usual composer, then invite a friend. They can skip Frog, leave mid-tour, and resume on the same device. Frog is a sign-in-disabled mascot account that accepts incoming requests automatically. Members can remove Frog in Friends.
 - The web composer has a rich text surface with bold, italic, lists, quotes, links, headings, undo/redo, and a preview using the same renderer as published posts. Markdown remains the stored post format. Native uses a text editor with an integrated formatting toolbar and preview.
 - Drafts autosave text and photos. “Save for later” keeps the current draft and opens a fresh one. The draft shelf supports opening and deleting drafts. Successful publishing removes only the published draft; failed publishing preserves it.
 - The five-post daily limit leaves writing and saving drafts available. The count refreshes when returning to the feed and at the next local midnight.
@@ -12,7 +12,7 @@
 
 ## Persistence and limits
 
-Drafts, welcome dismissal, and catch-up progress are **account-scoped and device-local**. They do not sync between devices. Clearing browser/app data removes them. No database migration is required.
+Drafts and tutorial dismissal stay on this device. Reading progress syncs per account when opening, returning to, or refreshing the feed. Each device imports its previous local checkpoint on first sync. Marking an older snapshot from another device preserves the furthest saved point.
 
 On the web, drafts use IndexedDB. Photo bytes are saved with drafts instead of temporary picker URLs. Native uses AsyncStorage. Storage failures display a retry action and preserve live writing; browser navigation warns while writing is unsaved. Competing tab writes are checked atomically in IndexedDB and rejected rather than overwriting newer stored drafts. When a conflict occurs, copy unsaved writing before reopening the latest draft.
 

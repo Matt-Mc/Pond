@@ -11,7 +11,7 @@ const posts = Array.from({ length: 14 }, (_, i) => ({ id: 'post-' + i, user_id: 
   image_url: [], created_at: new Date(Date.now() - (i + 1) * 3600000).toISOString(), updated_at: stamp,
   profile_id: friendId, profile_display_name: 'Jamie Park', profile_avatar_url: null, profile_bio: '', profile_created_at: stamp, profile_updated_at: stamp }));
 
-async function fixtures(context) {
+async function fixtures(context, checkpoints = new Map()) {
   const state = { failPost: false, dailyCount: 0, writes: [], offsets: [], friends: 0, legacySchema: false, legacyReads: 0 };
   await context.addInitScript(({ user }) => {
     if (!localStorage.getItem('pond.appearance.v1')) localStorage.setItem('pond.appearance.v1', JSON.stringify({ lighting: 'day', atmosphere: 'still' }));
@@ -30,6 +30,20 @@ async function fixtures(context) {
     else if (name === 'profiles') data = profile;
     else if (name === 'user') data = user;
     else if (name === 'count_user_friends') data = state.friends;
+    else if (name === 'friendships' && request.method() === 'POST') {
+      const pair = request.postDataJSON();
+      assert.equal(pair.requester_id, uid);
+      assert.ok([pair.user_id_1, pair.user_id_2].includes('ad792795-cb5f-4fc9-8244-45d379db32f6'));
+      state.friends = 1;
+    }
+    else if (name === 'sync_catchup') {
+      const { p_user_id, p_through } = request.postDataJSON();
+      if (state.failSync) { status = 400; data = { message: 'Fixture sync unavailable' }; }
+      else {
+        if (p_through && (!checkpoints.has(p_user_id) || Date.parse(p_through) > Date.parse(checkpoints.get(p_user_id)))) checkpoints.set(p_user_id, p_through);
+        data = checkpoints.get(p_user_id) || null;
+      }
+    }
     else if (name === 'posts' && request.method() === 'POST') {
       state.writes.push(request.postDataJSON());
       if (state.failPost) { status = 503; data = { message: 'Fixture offline' }; }
@@ -57,13 +71,22 @@ async function book(page, id = uid) {
 async function run() {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.POND_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
   const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
-  const state = await fixtures(context), page = await context.newPage(), errors = [];
+  const checkpoints = new Map();
+  const state = await fixtures(context, checkpoints), page = await context.newPage(), errors = [];
+  const legacy = '2020-01-01T00:00:00Z';
+  await context.addInitScript(({ uid, legacy }) => {
+    if (!sessionStorage.getItem('fixture-legacy-seeded')) {
+      localStorage.setItem('pond.catchup.v1:' + uid, legacy);
+      sessionStorage.setItem('fixture-legacy-seeded', '1');
+    }
+  }, { uid, legacy });
   state.legacySchema = true;
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(20000);
   await page.goto(url);
   await page.getByRole('button', { name: 'Start a post', exact: true }).waitFor({ timeout: 90000 });
   await page.getByText('A quiet moment 0', { exact: true }).waitFor();
+  assert.equal(checkpoints.get(uid), legacy);
   assert.ok(state.legacyReads > 0, 'feed exercised the database without event columns');
   assert.equal(await page.getByRole('textbox', { name: 'Your post', exact: true }).count(), 0);
   assert.ok((await page.getByTestId('writing-space').boundingBox()).height < 110);
@@ -80,10 +103,12 @@ async function run() {
   assert.equal(await page.getByRole('textbox', { name: 'Your post', exact: true }).count(), 0);
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.getByTestId('welcome-card').waitFor();
-  await page.getByRole('button', { name: 'Share a first moment', exact: true }).click();
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Your post');
-  assert.equal(await page.getByRole('textbox', { name: 'Your post', exact: true }).evaluate(el => el === document.activeElement), true);
-  await page.getByRole('button', { name: 'Dismiss getting started' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Add Frog', exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Take a quick tour of Pond' }).click();
+  await page.getByText('Step 1 of 4').waitFor();
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Frog', exact: true }).click();
+  await page.getByText('Frog is now in your friends list.').waitFor();
   const editor = page.getByRole('textbox', { name: 'Your post', exact: true });
   await page.getByTestId('writing-space').screenshot({ path: path.join(out, 'simple-composer-desktop.png') });
   await editor.fill('A small moment worth keeping.');
@@ -97,9 +122,11 @@ async function run() {
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await page.getByTestId('post-preview').getByText('A small moment worth keeping.', { exact: true }).waitFor();
   await page.screenshot({ path: path.join(out, 'preview-desktop.png') });
-  await page.reload(); await editor.waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue your Pond tour' }).click();
+  await editor.waitFor();
   assert.equal(await editor.locator('strong').innerText(), 'A small moment worth keeping.');
-  assert.equal(await page.getByTestId('welcome-card').count(), 0);
+  await page.getByText('Step 3 of 4').waitFor();
   await page.getByRole('button', { name: 'Save for later', exact: true }).click();
   await page.getByRole('button', { name: 'Start a post', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('[aria-label="Your post"]')?.textContent === '');
@@ -117,6 +144,9 @@ async function run() {
   state.failPost = false;
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.getByText('Your moment is in the pond.', { exact: true }).waitFor();
+  await page.getByText('Step 4 of 4').waitFor();
+  await page.getByRole('button', { name: 'Go to my feed' }).click();
+  await page.getByTestId('welcome-card').waitFor({ state: 'hidden' });
   snapshot = await book(page);
   assert.equal(snapshot.drafts.filter(d => d.content).length, 1);
   assert.equal(snapshot.drafts.find(d => d.content).content, 'A second thought');
@@ -143,7 +173,13 @@ async function run() {
   await page.getByRole('button', { name: 'Load More', exact: true }).click();
   await page.getByRole('button', { name: 'Mark caught up', exact: true }).click();
   await page.getByText('You’re all caught up.', { exact: true }).waitFor();
-  assert.equal(await page.evaluate(id => localStorage.getItem('pond.catchup.v1:' + id), uid), posts[0].created_at);
+  assert.equal(checkpoints.get(uid), posts[0].created_at);
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await fixtures(phone, checkpoints);
+  const phonePage = await phone.newPage();
+  await phonePage.goto(url);
+  await phonePage.getByText('You’re all caught up.', { exact: true }).waitFor();
+  await phone.close();
   await page.reload(); await page.getByText('You’re all caught up.', { exact: true }).waitFor();
   assert.equal(await page.getByText('A quiet moment 0', { exact: true }).count(), 0);
   await page.getByRole('button', { name: 'Browse older moments', exact: true }).click();
@@ -154,6 +190,13 @@ async function run() {
   posts.unshift({ ...posts[0], id: 'new-arrival', content: 'A new hello', created_at: new Date().toISOString() });
   await page.reload(); await page.getByText('A new hello', { exact: true }).waitFor();
   assert.equal(await page.getByText('A quiet moment 0', { exact: true }).count(), 0);
+  state.failSync = true;
+  await page.getByRole('button', { name: 'Mark caught up', exact: true }).click();
+  await page.getByText('Your reading progress couldn’t sync.').waitFor();
+  assert.equal(checkpoints.get(uid), posts[1].created_at);
+  state.failSync = false;
+  await page.reload(); await page.getByText('You’re all caught up.', { exact: true }).waitFor();
+  assert.equal(checkpoints.get(uid), posts[0].created_at);
   // Night lighting and a full daily allowance keep drafts usable.
   state.dailyCount = 5;
   await page.evaluate(() => localStorage.setItem('pond.appearance.v1', JSON.stringify({ lighting: 'night', atmosphere: 'still' })));

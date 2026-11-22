@@ -12,6 +12,7 @@ import LandingScreen from './src/screens/LandingScreen';
 import appConfig from './app.json';
 import LoginScreen from './src/screens/LoginScreen';
 import FeedScreen from './src/screens/FeedScreen';
+import WelcomeTourScreen from './src/screens/WelcomeTourScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import UserProfileScreen from './src/screens/UserProfileScreen';
@@ -182,6 +183,7 @@ function AppContent() {
             // App Group
             <Stack.Group>
               <Stack.Screen name="Feed" component={FeedScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="WelcomeTour" component={WelcomeTourScreen} options={{ title: "Welcome to Pond" }} />
               <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: "pond" }} />
               <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "pond" }} />
               <Stack.Screen name="UserProfile" component={UserProfileScreen} options={{ title: "pond" }} />

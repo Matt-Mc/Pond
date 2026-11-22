@@ -53,7 +53,7 @@ function ComposerAction({ label, icon, accessibilityLabel, expanded, disabled, o
 
 interface CreatePostBoxProps {
   onPostCreated: (postId?: string) => void;
-  focusRequest?: number;
+  startExpanded?: boolean;
 }
 
 export default function CreatePostBox(props: CreatePostBoxProps) {
@@ -61,7 +61,7 @@ export default function CreatePostBox(props: CreatePostBoxProps) {
   return user ? <WritingSpace key={user.id} userId={user.id} {...props} /> : null;
 }
 
-function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProps & { userId: string }) {
+function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePostBoxProps & { userId: string }) {
   const toast = useToast();
   const { profile } = useAuth();
   const { palette: p } = usePondTheme();
@@ -73,7 +73,7 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
     selectedPond.recipient_ids.join(',') === active.audience.recipientIds.join(','));
   const audienceLabel = !active.audience ? 'All friends' : selectedPond?.name || 'Selected Pond';
   const [preview, setPreview] = useState(false);
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(startExpanded);
   const [editorFocus, setEditorFocus] = useState(0);
   const [eventError, setEventError] = useState('');
   const [panel, setPanel] = useState<'audience' | 'drafts' | 'more' | null>(null);
@@ -103,7 +103,6 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
     const timer = setTimeout(() => { void refreshCount(); }, midnight.getTime() - Date.now() + 100);
     return () => clearTimeout(timer);
   }, [refreshCount, todayPostCount]);
-  React.useEffect(() => { if (focusRequest) { setOpened(true); setPreview(false); setPanel(null); setEditorFocus(value => value + 1); } }, [focusRequest]);
 
   const quietly = (promise: Promise<void>) => { void promise.catch(() => {}); };
   const addImages = async (uris: string[]) => {
