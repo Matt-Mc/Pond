@@ -1,3 +1,4 @@
+import { useMiniProfile } from '../components/MiniProfile';
 import RequestNotice from '../components/RequestNotice';
 import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -23,7 +24,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
   const [loading, setLoading] = useState(true);
 
   const onBack = () => navigation.goBack();
-  const onNavigateToUserProfile = (userId: string) => navigation.navigate('UserProfile', { userId });
+  const openProfile = useMiniProfile();
 
   const performSearch = useCallback(async () => {
     if (!searchQuery?.trim()) {
@@ -80,9 +81,6 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
     performSearch();
   }, [performSearch]);
 
-  const handleUserPress = (userId: string) => {
-    onNavigateToUserProfile(userId);
-  };
 
   const Container = PondScreen;
 
@@ -119,7 +117,7 @@ export default function SearchResultsScreen({ navigation, route }: ScreenProps<'
               return (
                 <Pressable
                   key={result.id}
-                  onPress={() => handleUserPress(result.id)}
+                  accessibilityRole="button" onPress={event => openProfile(result.id, result, event)}
                   className="mb-4 p-4 bg-pond-surface border border-pond-sand/50 rounded-3xl shadow-soft-xs"
                 >
                   {({ pressed, hovered }: any) => (

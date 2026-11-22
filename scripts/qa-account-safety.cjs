@@ -40,6 +40,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
     page.on('dialog', dialog => dialog.accept());
     await page.goto(url);
     await page.getByLabel('My profile', { exact: true }).click({ timeout: 90000 });
+    await page.getByRole('button', { name: 'View full profile' }).click();
     await page.getByText('A post with a photo', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByText('Failed to delete post: Simulated delete failure', { exact: true }).waitFor();
@@ -96,6 +97,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
     });
     await deletionPage.goto(url);
     await deletionPage.getByLabel('My profile', { exact: true }).click();
+    await deletionPage.getByRole('button', { name: 'View full profile' }).click();
     await deletionPage.getByLabel('Settings', { exact: true }).click();
     await deletionPage.evaluate(id => new Promise((resolve, reject) => {
       const open = indexedDB.open('pond-writing', 1);

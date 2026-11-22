@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, Platform } from 'react-native';
 import Avatar from './Avatar';
+import { useMiniProfile } from './MiniProfile';
 import PostContent from './PostContent';
 import ImageGallery from './ImageGallery';
 import PostReactions from './PostReactions';
@@ -21,7 +22,6 @@ interface PostCardProps {
     commentPreview?: PostCommentPreview;
     onAddReaction: (emoji: string) => void;
     onRemoveReaction: (emoji: string) => void;
-    onNavigateToProfile: (userId: string) => void;
     onEdit?: (post: PostWithProfile) => void;
     onDelete?: (postId: string, imageUrls?: string | string[]) => void;
     onPinChange?: (postId: string, pinned: boolean) => void;
@@ -34,12 +34,12 @@ export default function PostCard({
     commentPreview,
     onAddReaction,
     onRemoveReaction,
-    onNavigateToProfile,
     onEdit,
     onDelete,
     onPinChange,
 }: PostCardProps) {
     const displayName = post.profiles?.display_name || 'Anonymous';
+    const openProfile = useMiniProfile();
     const avatarUrl = post.profiles?.avatar_url;
     const isOwner = currentUserId === post.user_id;
 
@@ -75,7 +75,8 @@ export default function PostCard({
             {/* Header */}
             <View className="flex-row flex-wrap gap-2 items-center justify-between mb-4">
                 <Pressable
-                    onPress={() => onNavigateToProfile(post.user_id)}
+                    accessibilityRole="button" accessibilityLabel={`Open ${displayName}’s mini profile`}
+                    onPress={event => openProfile(post.user_id, post.profiles, event)}
                     className="flex-row items-center"
                 >
                     <Avatar
@@ -149,7 +150,6 @@ export default function PostCard({
                 <CommentSection
                     postId={post.id}
                     postOwnerId={post.user_id}
-                    onNavigateToProfile={onNavigateToProfile}
                     initialPreview={commentPreview}
                 />
             </View>

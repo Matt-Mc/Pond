@@ -1,3 +1,4 @@
+import { useMiniProfile } from '../components/MiniProfile';
 import RequestNotice from '../components/RequestNotice';
 import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -23,6 +24,7 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   const onBack = () => navigation.goBack();
+  const openProfile = useMiniProfile();
 
   const fetchFriendRequests = useCallback(async () => {
     if (!user?.id) return;
@@ -130,7 +132,7 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
     <View className="flex-row items-center justify-between py-4 border-b border-pond-sand/30">
       <TouchableOpacity
         className="flex-row items-center flex-1"
-        onPress={() => navigation.navigate('UserProfile', { userId: item.requester_id })}
+        accessibilityRole="button" onPress={event => openProfile(item.requester_id, item.profile, event)}
       >
         <Avatar
           avatarUrl={item.profile?.avatar_url}

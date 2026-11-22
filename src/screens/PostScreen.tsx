@@ -147,7 +147,6 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
                         commentPreview={commentPreview}
                         onAddReaction={handleAddReaction}
                         onRemoveReaction={handleRemoveReaction}
-                        onNavigateToProfile={(userId) => navigation.navigate('UserProfile', { userId })}
                     />
                 </PondScrollView>
             ) : null}

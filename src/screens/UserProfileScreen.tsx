@@ -444,7 +444,6 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
                   }
                 }}
                 currentUserId={user?.id || ''}
-                onNavigateToProfile={() => { }} // Already on profile
                 onPinChange={isOwnProfile ? (id, pinned) => setPosts(current => current.map(item =>
                   item.id === id ? { ...item, is_pinned: pinned } : item)) : undefined}
                 reactions={postReactions[post.id] || []}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, Platform } from 'react-native';
+import { GestureResponderEvent, View, Text, ScrollView, Platform } from 'react-native';
+import { useMiniProfile } from './MiniProfile';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import Avatar from './Avatar';
@@ -16,9 +17,7 @@ import { Pressable } from '../../components/ui/pressable';
 // }
 
 interface FeedHeaderProps {
-  onNavigateToProfile: () => void;
   onNavigateToSettings: () => void;
-  onNavigateToUserProfile: (userId: string) => void;
   onNavigateToSearch: (query: string) => void;
   onNavigateToNotifications: () => void;
 }
@@ -29,7 +28,8 @@ interface SearchResult {
   avatar_url?: string;
 }
 
-export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, onNavigateToUserProfile, onNavigateToSearch, onNavigateToNotifications }: FeedHeaderProps) {
+export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, onNavigateToNotifications }: FeedHeaderProps) {
+  const openProfile = useMiniProfile();
   const { user, profile, signOut } = useAuth();
   const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
@@ -79,11 +79,11 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     }
   }, [toast]);
 
-  const handleSelectUser = (userId: string) => {
+  const handleSelectUser = (result: SearchResult, event: GestureResponderEvent) => {
+    openProfile(result.id, result, event);
     setSearchQuery('');
     setSearchResults([]);
     setShowResults(false);
-    onNavigateToUserProfile(userId);
   };
 
   const handleSearchSubmit = () => {
@@ -109,10 +109,10 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
     <View className="bg-pond-surface/98 border-b border-pond-sand-subtle py-3 backdrop-blur-sm" style={{ zIndex: 100 }}>
       {/* Top Bar content */}
       <View className="flex-row items-center justify-between px-4 w-full max-w-3xl mx-auto" style={{ zIndex: 100 }}>
-        {/* Profile picture - click to go to profile */}
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel="My profile"
-          onPress={onNavigateToProfile}
+          onPress={event => { if (user) openProfile(user.id, profile || undefined, event); }}
           className="flex-row items-center relative"
         >
           <Avatar avatarUrl={profile?.avatar_url} displayName={displayName} size="sm" />
@@ -169,7 +169,7 @@ export default function FeedHeader({ onNavigateToProfile, onNavigateToSettings, 
                     return (
                       <Pressable
                         key={result.id}
-                        onPress={() => handleSelectUser(result.id)}
+                        accessibilityRole="button" onPress={event => handleSelectUser(result, event)}
                         className="flex-row items-center px-4 py-3 border-b border-pond-sand-subtle last:border-0 hover:bg-pond-surface-muted transition-colors duration-gentle"
                       >
                         <Avatar avatarUrl={result.avatar_url} displayName={result.display_name || 'U'} size="xs" className="mr-1 sm:mr-3" />

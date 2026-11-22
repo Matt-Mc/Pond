@@ -20,6 +20,36 @@ import { usePersonalPonds } from '../lib/personalPonds';
 import { emptyEvent, eventFields } from '../lib/eventDetails';
 import { showConfirm } from '../lib/alerts';
 import { useFocusEffect } from '@react-navigation/native';
+import Svg, { Path } from 'react-native-svg';
+
+const iconPaths = {
+  photo: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4 M15.5 9h.01',
+  more: 'M5 12h.2 M12 12h.2 M19 12h.2',
+  down: 'm6 9 6 6 6-6',
+  close: 'm6 6 12 12 M18 6 6 18',
+};
+
+function ComposerIcon({ name, color }: { name: keyof typeof iconPaths; color: string }) {
+  return <Svg width={18} height={18} viewBox="0 0 24 24" aria-hidden accessible={false}>
+    <Path d={iconPaths[name]} fill="none" stroke={color} strokeWidth={name === 'more' ? 3.5 : 1.8}
+      strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>;
+}
+
+function ComposerAction({ label, icon, accessibilityLabel, expanded, disabled, onPress }: {
+  label?: string; icon?: keyof typeof iconPaths; accessibilityLabel?: string;
+  expanded?: boolean; disabled?: boolean; onPress: () => void;
+}) {
+  const { palette: p } = usePondTheme();
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel || label}
+    accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => ({ minWidth: 44, minHeight: 44, paddingHorizontal: 10, borderRadius: 12,
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+      backgroundColor: pressed || expanded ? p.surfaceMuted : 'transparent', opacity: disabled ? 0.5 : 1 })}>
+    {icon && <ComposerIcon name={icon} color={p.accent} />}
+    {label && <Text style={{ color: p.accent, fontFamily: 'Manrope_600SemiBold', fontSize: 14 }}>{label}</Text>}
+  </Pressable>;
+}
 
 interface CreatePostBoxProps {
   onPostCreated: (postId?: string) => void;
@@ -46,7 +76,8 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
   const [opened, setOpened] = useState(false);
   const [editorFocus, setEditorFocus] = useState(0);
   const [eventError, setEventError] = useState('');
-  const [shelfOpen, setShelfOpen] = useState(false);
+  const [panel, setPanel] = useState<'audience' | 'drafts' | 'more' | null>(null);
+  const [showFormatting, setShowFormatting] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
   const [addingImages, setAddingImages] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -57,7 +88,8 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
   const full = todayPostCount !== null && todayPostCount >= 5;
   const locked = isPosting || addingImages || !drafts.ready;
   const expanded = opened || hasDraftContent(active);
-  const openWriter = () => { setOpened(true); setPreview(false); setEditorFocus(value => value + 1); };
+  const openWriter = () => { setPanel(null); setOpened(true); setPreview(false); setEditorFocus(value => value + 1); };
+  React.useEffect(() => { setShowFormatting(false); setEventError(''); }, [active.id]);
 
   const refreshCount = React.useCallback(async () => {
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
@@ -71,7 +103,7 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
     const timer = setTimeout(() => { void refreshCount(); }, midnight.getTime() - Date.now() + 100);
     return () => clearTimeout(timer);
   }, [refreshCount, todayPostCount]);
-  React.useEffect(() => { if (focusRequest) { setOpened(true); setPreview(false); setShelfOpen(false); setEditorFocus(value => value + 1); } }, [focusRequest]);
+  React.useEffect(() => { if (focusRequest) { setOpened(true); setPreview(false); setPanel(null); setEditorFocus(value => value + 1); } }, [focusRequest]);
 
   const quietly = (promise: Promise<void>) => { void promise.catch(() => {}); };
   const addImages = async (uris: string[]) => {
@@ -133,7 +165,7 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
       // Clear only after publication is confirmed, preserving other drafts.
       try { await drafts.remove(active.id); }
       catch { toast.showWarning('Posted, but the saved draft could not be cleared on this device.'); }
-      setPreview(false); setShelfOpen(false); setTodayPostCount((count || 0) + 1);
+      setPreview(false); setPanel(null); setOpened(false); setTodayPostCount((count || 0) + 1);
       onPostCreated(data.id); toast.showSuccess('Your moment is in the pond.');
     } catch (error) {
       if (active.audience && (error as { message?: string }).message?.includes('This Pond changed')) {
@@ -156,30 +188,67 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
     },
   } : {};
 
+  const closeWriter = async () => {
+    try {
+      if (hasDraftContent(active)) {
+        await drafts.retry();
+        await drafts.start();
+        toast.showSuccess('Saved for another moment. Find it in Drafts.');
+      } else if (active.audience) {
+        await drafts.update({ audience: undefined });
+      }
+      setPanel(null); setOpened(false); setPreview(false); setShowFormatting(false);
+    } catch { toast.showError('Your draft couldn’t be saved yet. Please retry.'); }
+  };
+
+  const toggleEvent = async () => {
+    if (active.event && !await showConfirm('Remove event details?', 'Keep your note and photos, and remove the event fields from this draft?')) return;
+    setEventError(''); setPanel(null); setPreview(false);
+    quietly(drafts.update({ event: active.event ? undefined : emptyEvent() }));
+  };
+  const publishLabel = active.event ? 'Share event' : 'Post';
+
   return <View {...dropProps} testID="writing-space" style={{ backgroundColor: p.surface, borderRadius: 24, borderWidth: 1, borderColor: isDragging ? p.accent : p.border, marginBottom: 24, overflow: 'hidden' }}>
-    <View style={{ padding: expanded ? 20 : 16, paddingBottom: expanded ? 14 : 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View style={{ paddingHorizontal: 18, paddingTop: expanded ? 16 : 12, paddingBottom: expanded ? 4 : 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Avatar avatarUrl={profile?.avatar_url} displayName={profile?.display_name || 'You'} size="sm" />
-      <Pressable accessibilityRole="button" accessibilityLabel="Start a post" aria-expanded={expanded} disabled={locked} onPress={openWriter} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ color: p.text, fontFamily: 'Manrope_600SemiBold', fontSize: 17 }}>Share a moment</Text>
-        <Text style={{ color: p.subtext, fontSize: 12, marginTop: 3 }}>{expanded ? 'With your friends · At your own pace' : 'What’s on your mind?'}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Drafts (${savedDrafts.length})`} accessibilityState={{ expanded: shelfOpen, disabled: locked }} disabled={locked}
-        onPress={() => setShelfOpen(!shelfOpen)} style={[actionStyle, { backgroundColor: shelfOpen ? p.surfaceMuted : 'transparent' }]}>
-        <Text style={{ color: p.accent, fontSize: 13, fontFamily: 'Manrope_600SemiBold' }}>Drafts{savedDrafts.length ? ` ${savedDrafts.length}` : ''}</Text>
-      </Pressable>
-      {expanded && !hasDraftContent(active) && <Pressable accessibilityRole="button" accessibilityLabel="Close composer" disabled={locked} style={actionStyle}
-        onPress={() => { if (active.audience) quietly(drafts.update({ audience: undefined })); setOpened(false); setShelfOpen(false); }}><Text style={{ color: p.subtext, fontSize: 18 }}>×</Text></Pressable>}
+      {expanded ? <>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Share with ${audienceLabel}`}
+            accessibilityState={{ expanded: panel === 'audience', disabled: locked }} disabled={locked}
+            onPress={() => setPanel(panel === 'audience' ? null : 'audience')}
+            style={({ pressed }) => ({ minHeight: 44, maxWidth: '100%', alignSelf: 'flex-start', justifyContent: 'center', opacity: pressed ? 0.65 : 1 })}>
+            <Text style={{ color: p.subtext, fontSize: 12 }}>Share with</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text numberOfLines={1} style={{ flexShrink: 1, color: p.accent, fontFamily: 'Manrope_700Bold', fontSize: 16 }}>{audienceLabel}</Text>
+              <ComposerIcon name="down" color={p.accent} />
+            </View>
+          </Pressable>
+        </View>
+        {hasDraftContent(active)
+          ? <ComposerAction label="Save for later" disabled={locked} onPress={closeWriter} />
+          : <ComposerAction icon="close" accessibilityLabel="Close composer" disabled={locked} onPress={closeWriter} />}
+      </> : <>
+        <Pressable accessibilityRole="button" accessibilityLabel="Start a post" disabled={locked} onPress={openWriter}
+          style={({ pressed }) => ({ flex: 1, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.65 : 1 })}>
+          <Text style={{ color: p.text, fontFamily: 'Manrope_600SemiBold', fontSize: 17 }}>Share a moment</Text>
+        </Pressable>
+        {savedDrafts.length > 0 && <ComposerAction label={`Drafts (${savedDrafts.length})`} expanded={panel === 'drafts'}
+          disabled={locked} onPress={() => setPanel(panel === 'drafts' ? null : 'drafts')} />}
+      </>}
     </View>
     {drafts.loadError ? <View style={{ padding: 20 }}>
       <Text accessibilityRole="alert" style={{ color: p.danger }}>Your saved drafts couldn’t be opened. Retry to protect your writing.</Text>
       <Button variant="outline" onPress={drafts.load}><ButtonText>Retry drafts</ButtonText></Button>
     </View> : !drafts.ready ? <ActivityIndicator color={p.accent} style={{ padding: 30 }} /> : <>
-      {shelfOpen && <View style={{ backgroundColor: p.pageSoft, padding: 16, gap: 8, borderTopWidth: 1, borderColor: p.border }}>
-        <Text style={{ color: p.subtext, fontSize: 12 }}>Private drafts · Saved on this device</Text>
+      {panel === 'drafts' && <View style={{ backgroundColor: p.pageSoft, padding: 16, gap: 8, borderTopWidth: 1, borderColor: p.border }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ flex: 1, color: p.subtext, fontSize: 13 }}>Drafts on this device</Text>
+          <ComposerAction icon="close" accessibilityLabel="Close drafts" onPress={() => setPanel(null)} />
+        </View>
         <ScrollView style={{ maxHeight: 230 }} keyboardShouldPersistTaps="handled">
           {savedDrafts.length === 0 && <Text style={{ color: p.subtext, paddingVertical: 12 }}>Start a thought below. We’ll keep it here for you.</Text>}
           {savedDrafts.map(draft => <View key={draft.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-            <Pressable accessibilityRole="button" disabled={locked} onPress={() => { quietly(drafts.open(draft.id)); setPreview(false); setShelfOpen(false); }}
+            <Pressable accessibilityRole="button" disabled={locked} onPress={() => { quietly(drafts.open(draft.id)); openWriter(); }}
               style={{ flex: 1, backgroundColor: p.surface, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: draft.id === active.id ? p.accent : p.border }}>
               <Text numberOfLines={1} style={{ color: p.text, fontSize: 14 }}>{draft.event ? draft.event.title.trim() || 'An event in the making' : draft.content.replace(/[#*_>`]/g, '').trim() || 'A photo moment'}</Text>
               <Text style={{ color: p.subtext, fontSize: 11, marginTop: 4 }}>{draft.id === active.id ? 'Writing now · ' : ''}{new Date(draft.updatedAt).toLocaleDateString()}{draft.imageUris.length ? ` · ${draft.imageUris.length} photos` : ''}</Text>
@@ -189,41 +258,26 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
             }}><Text style={{ color: p.danger, fontSize: 18 }}>×</Text></Pressable>
           </View>)}
         </ScrollView>
-        <Pressable accessibilityRole="button" disabled={locked} style={actionStyle} onPress={() => { quietly(drafts.start()); openWriter(); setShelfOpen(false); }}>
+        <Pressable accessibilityRole="button" disabled={locked} style={actionStyle} onPress={() => { quietly(drafts.start()); openWriter(); }}>
           <Text style={{ color: p.accent, fontWeight: '600' }}>+ Start another thought</Text>
         </Pressable>
       </View>}
       {expanded && <>
-      <PostAudiencePicker key={active.id} ponds={ponds} label={audienceLabel} status={pondStatus} disabled={locked}
-        needsReview={pondStatus === 'ready' && !audienceMatches} onRetry={reloadPonds}
-        onChoose={pond => quietly(drafts.update({ audience: pond ? { pondId: pond.id, recipientIds: pond.recipient_ids } : undefined }))} />
-      <View style={{ flexDirection: 'row', paddingHorizontal: 20, paddingBottom: 12, gap: 8 }}>
-        {(['Moment', 'Event'] as const).map(label => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label === 'Event' ? 'Plan an event' : 'Write a moment'}
-          aria-pressed={Boolean(active.event) === (label === 'Event')}
-          accessibilityState={{ selected: Boolean(active.event) === (label === 'Event'), disabled: locked }} disabled={locked} style={[actionStyle, { backgroundColor: Boolean(active.event) === (label === 'Event') ? p.surfaceMuted : 'transparent' }]}
-          onPress={async () => {
-            if (label === 'Moment' && active.event && !await showConfirm('Remove event details?', 'Keep your note and photos, and remove the event fields from this draft?')) return;
-            setEventError(''); quietly(drafts.update({ event: label === 'Event' ? active.event || emptyEvent() : undefined }));
-          }}><Text style={{ color: p.accent, fontSize: 13 }}>{label === 'Event' ? '+ Event' : 'Moment'}</Text></Pressable>)}
-      </View>
+      <PostAudiencePicker ponds={ponds} open={panel === 'audience'} status={pondStatus} disabled={locked}
+        needsReview={pondStatus === 'ready' && !audienceMatches} onRetry={reloadPonds} onDismiss={() => setPanel(null)}
+        onChoose={pond => {
+          quietly(drafts.update({ audience: pond ? { pondId: pond.id, recipientIds: pond.recipient_ids } : undefined }));
+          setPanel(null);
+        }} />
       {active.event && <View style={{ padding: 20, paddingTop: 4, backgroundColor: p.pageSoft }}>
         <EventForm value={active.event} disabled={locked} onChange={event => { setEventError(''); quietly(drafts.update({ event })); }} />
         {!!eventError && <Text accessibilityRole="alert" style={{ color: p.danger, marginTop: 12 }}>{eventError}</Text>}
       </View>}
-      <View style={{ paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: p.border }}>
-        <Text style={{ fontSize: 11, letterSpacing: 1.3, color: p.subtext }}>{active.event ? 'A NOTE (OPTIONAL)' : 'YOUR NOTE'}</Text>
-        <View style={{ flexDirection: 'row' }}>
-          {(['Write', 'Preview'] as const).map(label => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: preview === (label === 'Preview'), disabled: locked }}
-            disabled={locked} onPress={() => setPreview(label === 'Preview')} style={[actionStyle, { borderBottomWidth: preview === (label === 'Preview') ? 2 : 0, borderColor: p.accent, borderRadius: 0 }]}>
-            <Text style={{ fontSize: 12, color: preview === (label === 'Preview') ? p.accent : p.subtext }}>{label}</Text>
-          </Pressable>)}
-        </View>
-      </View>
       <View style={{ display: preview ? 'none' : 'flex' }}>
         <PostEditor key={active.id} value={active.content} onChange={content => quietly(drafts.update({ content }))} disabled={locked}
-          focusRequest={editorFocus} onImages={uris => { void addImages(uris); }} />
+          showFormatting={showFormatting} focusRequest={editorFocus} onImages={uris => { void addImages(uris); }} />
       </View>
-      {preview && <View testID="post-preview" style={{ padding: 20, minHeight: 170 }}>
+      {preview && <View testID="post-preview" style={{ padding: 20, minHeight: 112 }}>
         {active.content.trim() ? <PostContent content={active.content} /> : <Text style={{ color: p.subtext }}>{active.imageUris.length ? 'Your photos will appear below.' : 'Your words will appear here as your friends will see them.'}</Text>}
       </View>}
       {active.imageUris.length > 0 && <ScrollView horizontal style={{ marginHorizontal: 20, marginBottom: 16 }} contentContainerStyle={{ gap: 10 }}>
@@ -237,27 +291,32 @@ function WritingSpace({ userId, onPostCreated, focusRequest }: CreatePostBoxProp
       </ScrollView>}
       {isDragging && <Text style={{ color: p.accent, padding: 16, textAlign: 'center' }}>Drop your photos into this moment</Text>}
       {full && <Text style={{ color: p.subtext, paddingHorizontal: 20, paddingBottom: 12, fontSize: 13 }}>Five moments shared today. Keep writing; your draft will be here tomorrow.</Text>}
-      <View style={{ paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderColor: p.border, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Pressable disabled={locked || active.imageUris.length >= 5} accessibilityRole="button" accessibilityLabel="Add photos" style={[actionStyle, { opacity: locked || active.imageUris.length >= 5 ? 0.5 : 1 }]} onPress={pickImages}>
-          <Text style={{ color: p.accent, fontSize: 13 }}>{addingImages ? 'Preparing photos…' : `+ Photos${active.imageUris.length ? ` ${active.imageUris.length}/5` : ''}`}</Text>
-        </Pressable>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          {hasDraftContent(active) && <Pressable accessibilityRole="button" disabled={locked} onPress={async () => {
-            try { await drafts.retry(); await drafts.start(); setPreview(false); toast.showSuccess('Saved for another moment. Find it in Drafts.'); }
-            catch { toast.showError('Your draft couldn’t be saved yet. Please retry.'); }
-          }} style={actionStyle}><Text style={{ color: p.subtext, fontSize: 13 }}>Save for later</Text></Pressable>}
-          <Button isDisabled={locked || !audienceMatches || !hasDraftContent(active) || full} onPress={post} style={{ borderRadius: 24, paddingHorizontal: 22, maxWidth: '100%' }}>
-            <ButtonText numberOfLines={1}>{isPosting ? active.imageUris.length ? `Sharing ${uploadProgress}/${active.imageUris.length}…` : 'Sharing…' : active.audience ? `Post to ${audienceLabel}` : active.event ? 'Share event' : 'Share moment'}</ButtonText>
-          </Button>
-        </View>
+      <View style={{ marginHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderColor: p.border, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        {preview
+          ? <ComposerAction label="Back to writing" disabled={locked} onPress={openWriter} />
+          : <ComposerAction icon="photo" label={addingImages ? 'Preparing…' : 'Photos'} accessibilityLabel="Add photos"
+              disabled={locked || active.imageUris.length >= 5} onPress={pickImages} />}
+        {!preview && <ComposerAction icon="more" label="More" expanded={panel === 'more'} disabled={locked}
+          onPress={() => setPanel(panel === 'more' ? null : 'more')} />}
+        <Button accessibilityLabel={active.audience ? `${publishLabel} to ${audienceLabel}` : publishLabel} isDisabled={locked || !audienceMatches || !hasDraftContent(active) || full} onPress={post}
+          style={{ marginLeft: 'auto', borderRadius: 24, minHeight: 44, paddingHorizontal: 24 }}>
+          <ButtonText>{isPosting ? active.imageUris.length ? `Sharing ${uploadProgress}/${active.imageUris.length}…` : 'Sharing…' : publishLabel}</ButtonText>
+        </Button>
       </View>
-      <View style={{ paddingHorizontal: 20, paddingBottom: 14, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-        <Text accessibilityLiveRegion="polite" style={{ color: drafts.status === 'error' ? p.danger : p.subtext, fontSize: 11 }}>
-          {drafts.status === 'error' ? 'Draft not saved. Keep this window open and copy your writing before leaving.' : drafts.status === 'saving' ? 'Saving…' : hasDraftContent(active) ? 'Saved on this device' : 'Room for a thought. No need to rush.'}
-        </Text>
-        {drafts.status === 'error' ? <Pressable accessibilityRole="button" onPress={() => quietly(drafts.retry())} style={actionStyle}><Text style={{ color: p.accent }}>Retry save</Text></Pressable>
-          : todayPostCount !== null && <Text style={{ color: p.subtext, fontSize: 11 }}>{Math.max(0, 5 - todayPostCount)} moments left today</Text>}
-      </View>
+      {panel === 'more' && <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, backgroundColor: p.pageSoft, paddingHorizontal: 16, paddingVertical: 8 }}>
+        <ComposerAction label={showFormatting ? 'Hide formatting' : 'Format text'} disabled={locked}
+          onPress={() => { setPanel(null); setShowFormatting(!showFormatting); }} />
+        <ComposerAction label={active.event ? 'Remove event' : 'Plan an event'} disabled={locked} onPress={toggleEvent} />
+        <ComposerAction label="Preview" disabled={locked || !hasDraftContent(active)} onPress={() => { setPanel(null); setPreview(true); }} />
+        <ComposerAction label={`Drafts (${savedDrafts.length})`} disabled={locked} onPress={() => setPanel('drafts')} />
+      </View>}
+      {(hasDraftContent(active) || drafts.status === 'error' || todayPostCount === 4) && <View style={{ paddingHorizontal: 20, paddingBottom: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        {(hasDraftContent(active) || drafts.status === 'error') && <Text accessibilityLiveRegion="polite" style={{ color: drafts.status === 'error' ? p.danger : p.subtext, fontSize: 12 }}>
+          {drafts.status === 'error' ? 'Draft not saved. Keep this window open and copy your writing before leaving.' : drafts.status === 'saving' ? 'Saving…' : 'Saved on this device'}
+        </Text>}
+        {drafts.status === 'error' && <ComposerAction label="Retry save" onPress={() => quietly(drafts.retry())} />}
+        {todayPostCount === 4 && <Text style={{ color: p.subtext, fontSize: 12 }}>1 moment left today</Text>}
+      </View>}
       </>}
     </>}
   </View>;

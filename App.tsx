@@ -26,6 +26,7 @@ import ConnectionInviteScreen from './src/screens/ConnectionInviteScreen';
 import { clearInviteReturn, initialInviteKey } from './src/lib/inviteReturn';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import PostScreen from './src/screens/PostScreen';
+import { MiniProfileProvider } from './src/components/MiniProfile';
 import InstallPWA from './src/components/InstallPWA';
 import { useFonts } from 'expo-font';
 import { Merriweather_400Regular } from '@expo-google-fonts/merriweather/400Regular';
@@ -157,6 +158,7 @@ function AppContent() {
           document.documentElement.classList.remove('pond-starting');
         }
       }}>
+        <MiniProfileProvider key={user?.id || 'guest'} viewerId={user?.id}>
         <Stack.Navigator
           key={user?.id || 'guest'}
           screenOptions={{ headerShown: false, animation: motionScale ? 'fade' : 'none' }}
@@ -193,6 +195,7 @@ function AppContent() {
             </Stack.Group>
           )}
         </Stack.Navigator>
+        </MiniProfileProvider>
       </NavigationContainer>
 
       <InstallPWA />

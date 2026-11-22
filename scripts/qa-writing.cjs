@@ -73,6 +73,9 @@ async function run() {
   await page.screenshot({ path: path.join(out, 'compact-composer-mobile.png') });
   await page.getByRole('button', { name: 'Start a post', exact: true }).click();
   await page.getByRole('textbox', { name: 'Your post', exact: true }).waitFor();
+  assert.equal(await page.getByRole('group', { name: 'Text formatting' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Plan an event' }).count(), 0);
+  await page.getByTestId('writing-space').screenshot({ path: path.join(out, 'simple-composer-mobile.png') });
   await page.getByRole('button', { name: 'Close composer', exact: true }).click();
   assert.equal(await page.getByRole('textbox', { name: 'Your post', exact: true }).count(), 0);
   await page.setViewportSize({ width: 1280, height: 1000 });
@@ -82,11 +85,15 @@ async function run() {
   assert.equal(await page.getByRole('textbox', { name: 'Your post', exact: true }).evaluate(el => el === document.activeElement), true);
   await page.getByRole('button', { name: 'Dismiss getting started' }).click();
   const editor = page.getByRole('textbox', { name: 'Your post', exact: true });
+  await page.getByTestId('writing-space').screenshot({ path: path.join(out, 'simple-composer-desktop.png') });
   await editor.fill('A small moment worth keeping.');
   await editor.press('Control+a');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Format text', exact: true }).click();
   await page.getByRole('button', { name: 'Bold', exact: true }).click();
   assert.equal(await editor.locator('strong').innerText(), 'A small moment worth keeping.');
   await saved(page);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await page.getByTestId('post-preview').getByText('A small moment worth keeping.', { exact: true }).waitFor();
   await page.screenshot({ path: path.join(out, 'preview-desktop.png') });
@@ -98,16 +105,17 @@ async function run() {
   await page.waitForFunction(() => document.querySelector('[aria-label="Your post"]')?.textContent === '');
   await editor.fill('A second thought'); await saved(page);
   let snapshot = await book(page); assert.equal(snapshot.drafts.filter(d => d.content).length, 2);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Drafts (2)', exact: true }).click();
   await page.getByRole('button', { name: /A small moment worth keeping/ }).click();
   await editor.locator('strong').waitFor();
   // A failed publish must leave the draft and its formatting untouched.
   state.failPost = true;
-  await page.getByRole('button', { name: 'Share moment', exact: true }).click();
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.getByText('Your post could not be shared. Your writing is still here; try again when you’re ready.', { exact: true }).waitFor();
   assert.equal(await editor.locator('strong').count(), 1);
   state.failPost = false;
-  await page.getByRole('button', { name: 'Share moment', exact: true }).click();
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.getByText('Your moment is in the pond.', { exact: true }).waitFor();
   snapshot = await book(page);
   assert.equal(snapshot.drafts.filter(d => d.content).length, 1);
@@ -151,7 +159,7 @@ async function run() {
   await page.evaluate(() => localStorage.setItem('pond.appearance.v1', JSON.stringify({ lighting: 'night', atmosphere: 'still' })));
   await page.reload(); await editor.waitFor();
   await page.getByText('Five moments shared today. Keep writing; your draft will be here tomorrow.', { exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Share moment', exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole('button', { name: 'Post', exact: true }).isDisabled(), true);
   await editor.fill('Still writing after five posts'); await saved(page);
   await page.screenshot({ path: path.join(out, 'composer-night.png') });
   // Another account on the same browser must not see this account's drafts.
