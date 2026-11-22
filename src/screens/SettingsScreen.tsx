@@ -282,7 +282,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
     const confirmed = await showConfirm(
       'Remove Profile Picture',
-      'Are you sure you want to remove your profile picture?'
+      'Remove this picture from your profile? Choose Save Changes to update your profile. Pond then tries to delete the previously saved file. Its public link can still work if file removal fails.'
     );
 
     if (!confirmed) return;
@@ -292,7 +292,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
       // The saved photo remains available until Save Changes succeeds.
       setAvatarUrl(null);
 
-      toast.showSuccess('Profile picture removed! Remember to click "Save Changes" to save your changes.');
+      toast.showSuccess('Choose Save Changes to finish removing your profile picture.');
     } catch (error) {
       console.error('Error removing profile picture:', error);
       toast.showError('Failed to remove profile picture. Please try again.');
@@ -524,6 +524,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
             <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
               {/* Profile Picture */}
               <Text className="text-pond-text font-medium mb-3">Profile Picture</Text>
+              <Text className="text-pond-subtext text-sm mb-3">Anyone can view an uploaded profile picture without signing in.</Text>
               <View className="flex-row items-center mb-4">
                 <Avatar avatarUrl={avatarUrl} displayName={displayName} size="lg" className="mr-4" />
 

@@ -26,7 +26,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           }}
         >
           <Text style={{ color: palette.textSoft, fontSize: 12, fontWeight: '600' }}>
-            Last Updated: November 21, 2026
+            Last Updated: November 22, 2026
           </Text>
         </View>
 
@@ -42,7 +42,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">How Pond Works</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">Slow Social Media:</Text>
           <Text className="text-pond-subtext text-base mb-1">• You can post up to 5 times per day (per account)</Text>
-          <Text className="text-pond-subtext text-base mb-1">• Posts automatically delete after 30 days unless you pin them to your profile</Text>
+          <Text className="text-pond-subtext text-base mb-1">• Unpinned posts become eligible for nightly cleanup 30 days after publication</Text>
           <Text className="text-pond-subtext text-base mb-1">• Feeds are chronological - no algorithms</Text>
           <Text className="text-pond-subtext text-base mb-4">• Connections are mutual - you both need to accept</Text>
 
@@ -71,6 +71,11 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-text text-base font-semibold mb-2">Ownership:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">You own what you post.</Text>
 
+          <Text className="text-pond-text text-base font-semibold mb-2">Who can see your photos</Text>
+          <Text className="text-pond-subtext text-base mb-4 leading-6">
+            Anyone can view your profile picture without signing in. You and your current friends can see photos on “All friends” posts, including friends you add later. When you share with a selected Pond, the recipients are set when you publish. They can view that post while they are your friends. Pinning keeps the same audience rule. People who have seen a photo may keep their own copies.
+          </Text>
+
           <Text className="text-pond-text text-base font-semibold mb-2">License to Us:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
             By posting, you give Pond permission to store, display, and share your content with its audience, including while it is pinned to your profile. This license ends when the content is deleted.
@@ -78,7 +83,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
 
           <Text className="text-pond-text text-base font-semibold mb-2">Deletion:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            The nightly cleanup deletes unpinned posts once they are 30 days old. You can delete a pinned post at any time. Unpinning restores the original expiry date. Download anything important before it's gone!
+            You can delete a post at any time. Its comments, reactions and photos disappear from the post when it is deleted. Pond then tries to remove the photo files. Nightly cleanup also removes expired posts, using the original posting date if you unpin one. A separate cleanup removes leftover photo files once they are unreferenced and more than 30 days have passed since upload and the last file update. This can take longer if cleanup fails. Daily posting counts and earlier comment notifications can remain. Pond has no option to restore a deleted post.
           </Text>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Our Rights</Text>
@@ -142,7 +147,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Termination</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">You can leave anytime:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            Delete your account in settings. All your data will be removed.
+            You can delete your account in settings. Pond removes your uploaded photos before it finishes deleting your login, profile, posts, comments, reactions, connections and posting history. Sign-in and security records can retain your account ID, email address and IP address. Your account ID may remain in the audience list on someone else’s post. The app clears drafts on the device you use. Other devices and people who saved your content may still have copies.
           </Text>
 
           <Text className="text-pond-text text-base font-semibold mb-2">We can terminate accounts:</Text>
@@ -170,7 +175,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-text text-xl font-bold mb-4">Quick Summary</Text>
           <Text className="text-pond-subtext text-base mb-1">✓ Be respectful and follow the law</Text>
           <Text className="text-pond-subtext text-base mb-1">✓ You can post 5 times per day</Text>
-          <Text className="text-pond-subtext text-base mb-1">✓ Unpinned posts auto-delete after 30 days</Text>
+          <Text className="text-pond-subtext text-base mb-1">✓ Nightly cleanup covers unpinned posts once they are 30 days old</Text>
           <Text className="text-pond-subtext text-base mb-1">✓ We can remove content or ban accounts that break rules</Text>
           <Text className="text-pond-subtext text-base mb-1">✓ This is a hobby project - use at your own risk</Text>
           <Text className="text-pond-subtext text-base mb-4">✓ You own your content, but grant us permission to display it</Text>

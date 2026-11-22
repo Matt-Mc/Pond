@@ -26,13 +26,13 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
           }}
         >
           <Text style={{ color: palette.textSoft, fontSize: 12, fontWeight: '600' }}>
-            Last Updated: November 21, 2026
+            Last Updated: November 22, 2026
           </Text>
         </View>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">The Short Version</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            Pond is a hobby project built on respect for your privacy. We collect only what's needed to run the app, we don't sell your data, we don't track you for ads, and your posts automatically delete after 30 days unless you pin them.
+            Your profile picture is public. Photos you attach to a post follow that post’s audience. We don’t sell your data or track you for ads.
           </Text>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">What Information We Collect</Text>
@@ -67,15 +67,29 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
           <Text className="text-pond-subtext text-base mb-1">• Track you across other websites</Text>
           <Text className="text-pond-subtext text-base mb-4">• Share it except as described below</Text>
 
-          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">30-Day Auto-Deletion</Text>
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Who can see your photos</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            Pond deletes unpinned posts during the nightly cleanup once they are 30 days old. Pinning keeps a post and its photos on your profile for the same audience. You can delete it at any time. If you unpin it, the 30 days count from the original posting date. Once deleted, posts cannot be recovered. We don't keep backups of deleted posts.
+            Anyone can view your profile picture through its link as soon as you upload it, even before you choose Save Changes. Viewing it doesn’t require signing in. When you save a replacement or remove a saved picture and save the change, Pond tries to delete the previous file. Its link can still work if file removal fails. A picture you upload but never save to your profile can also remain in storage until you delete your account.
+          </Text>
+          <Text className="text-pond-subtext text-base mb-4 leading-6">
+            When you share with “All friends,” you and your current friends can see the post and its photos. This includes friends you add later. When you share with a selected Pond, you and the friends included when you publish can see it. Editing that Pond’s member list later doesn’t change the audience for the old post. If a friendship ends, that person loses access. Pinning keeps the same audience rule. Anyone who saw a photo may have saved a copy or taken a screenshot.
+          </Text>
+
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">When you delete a post or it expires</Text>
+          <Text className="text-pond-subtext text-base mb-4 leading-6">
+            You can delete any of your posts, including pinned posts. Deletion removes the post, its comments and reactions, and access to its photos through that post. Pond then tries to remove the attached files. If that step is interrupted or fails, a file can stay in storage and you may still be able to access your upload. Pond has no option to restore a deleted post.
+          </Text>
+          <Text className="text-pond-subtext text-base mb-4 leading-6">
+            Unpinned posts become eligible for nightly cleanup 30 days after you publish them. Unpinning uses the original posting date. A separate nightly cleanup removes leftover post photos once more than 30 days have passed since upload and since the last file update, and Pond can no longer find a reference to the file. A recent update, an existing reference, or a failed cleanup can keep a file in storage longer.
+          </Text>
+          <Text className="text-pond-subtext text-base mb-4 leading-6">
+            Deleting a post leaves the daily count of posts you made. An earlier comment notification may also remain, with the commenter’s display name and the IDs of the commenter, comment and post.
           </Text>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Who We Share Information With</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">Your Connections:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            They can see your profile, posts, comments, and reactions.
+            Friends can see posts and attached photos shared with them, along with comments and reactions on those posts.
           </Text>
 
           <Text className="text-pond-text text-base font-semibold mb-2">Supabase:</Text>
@@ -95,11 +109,15 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Your Rights</Text>
           <Text className="text-pond-subtext text-base mb-2 leading-6">You can:</Text>
           <Text className="text-pond-subtext text-base mb-1">• Update your profile information anytime</Text>
-          <Text className="text-pond-subtext text-base mb-1">• Delete your account (and all your data) anytime</Text>
+          <Text className="text-pond-subtext text-base mb-1">• Delete your account anytime</Text>
           <Text className="text-pond-subtext text-base mb-4">• Request a copy of your data by emailing us</Text>
 
+          <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">When you delete your account</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            To delete your account, use the account settings or email us at mccarty.matthew15@gmail.com.
+            Use account settings or email us at mccarty.matthew15@gmail.com. Pond removes your uploaded post photos and profile pictures before it finishes deleting your login, profile, posts, comments, reactions, connections and posting history. If deletion is interrupted, retry it in settings. The app also clears drafts on the device you use. Drafts on other devices and copies people have saved can remain.
+          </Text>
+          <Text className="text-pond-subtext text-base mb-4 leading-6">
+            Sign-in and security records remain after account deletion. They can include your account ID, email address and IP address. Your account ID may also remain in the original audience list on someone else’s post.
           </Text>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Data Security</Text>
@@ -134,7 +152,7 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
 
           <Text className="text-pond-text text-base font-bold mb-4">Bottom Line:</Text>
           <Text className="text-pond-subtext text-base mb-8 leading-6">
-            We collect what we need to run Pond, protect your privacy, and automatically delete unpinned posts after 30 days. No ads, no tracking, no selling data.
+            Unpinned posts become eligible for nightly cleanup after 30 days. Stored photos and sign-in records follow the rules above. No ads, no tracking, no selling data.
           </Text>
       </View>
     </PublicPageShell>
