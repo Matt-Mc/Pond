@@ -43,8 +43,34 @@ const searchTags = `
     '@context': 'https://schema.org', '@type': 'WebSite', name: 'Pond', url: home,
   })}</script>`;
 
-// React replaces this public introduction when it mounts the interactive landing or signed-in feed.
-const landing = `<div id="root"><div class="pond-public">
+// Decide before the first paint. The public introduction also works if the bundle fails.
+const startup = `
+  <style>
+    #pond-entry { position: fixed; inset: 0; z-index: 1; overflow: auto; background: #fff9f1; }
+    #pond-entry .pond-public { min-height: 100%; }
+    #pond-entry [role="status"] { display: none; }
+    .pond-starting #pond-entry .pond-public { display: none; }
+    .pond-starting #pond-entry { display: grid; place-items: center; background: rgb(var(--pond-page, 255 249 241)); }
+    .pond-starting #pond-entry [role="status"] { display: block; font: 700 2rem system-ui, sans-serif; letter-spacing: -.08em; color: rgb(var(--pond-text, 38 61 48)); animation: pond-wordmark 0s 350ms backwards; }
+    @keyframes pond-wordmark { from { visibility: hidden; } to { visibility: visible; } }
+    @media (prefers-color-scheme: dark) {
+      .pond-starting #pond-entry { background: rgb(var(--pond-page, 14 35 54)); }
+      .pond-starting #pond-entry [role="status"] { color: rgb(var(--pond-text, 234 241 235)); }
+    }
+  </style>
+  <script>
+    document.documentElement.classList.add('pond-starting');
+    window.addEventListener('error', function restoreIntro(event) {
+      const source = event.target instanceof HTMLScriptElement ? event.target.src : event.filename;
+      if (source && source.startsWith(location.origin + '/_expo/static/js/')) {
+        document.documentElement.classList.remove('pond-starting');
+        window.removeEventListener('error', restoreIntro, true);
+      }
+    }, true);
+  </script>`;
+const landing = `<div id="pond-entry">
+  <div role="status" aria-label="Loading Pond">pond.</div>
+  <div class="pond-public">
   <header><span class="pond-mark">pond.</span><a href="/login">Log in</a></header>
   <main>
     <h1>Take it slow. Stay close.</h1>
@@ -52,7 +78,7 @@ const landing = `<div id="root"><div class="pond-public">
     <a class="pond-action" href="/signup">Create an account</a>
     <p><a href="/slow-social-media.html">What is slow social media?</a></p>
   </main>
-</div></div>`;
+</div></div>${root}`;
 fs.writeFileSync(path.join(dist, 'index.html'), shell
-  .replace('</head>', searchTags + '\n</head>')
+  .replace('</head>', searchTags + startup + '\n</head>')
   .replace(root, landing));

@@ -103,6 +103,11 @@ function AppContent() {
     return null;
   }
 
+  // Keep the web startup view until the first route is known, including on session restores.
+  if (loading && typeof document !== 'undefined' && document.getElementById('pond-entry')) {
+    return null;
+  }
+
   if (loading && (showLoadingScreen || inviteKey)) {
     return (
       <View
@@ -146,7 +151,12 @@ function AppContent() {
 
   return (
     <>
-      <NavigationContainer>
+      <NavigationContainer onReady={() => {
+        if (typeof document !== 'undefined') {
+          document.getElementById('pond-entry')?.remove();
+          document.documentElement.classList.remove('pond-starting');
+        }
+      }}>
         <Stack.Navigator
           key={user?.id || 'guest'}
           screenOptions={{ headerShown: false, animation: motionScale ? 'fade' : 'none' }}
