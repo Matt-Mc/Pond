@@ -26,13 +26,13 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
           }}
         >
           <Text style={{ color: palette.textSoft, fontSize: 12, fontWeight: '600' }}>
-            Last Updated: October 31, 2025
+            Last Updated: November 21, 2026
           </Text>
         </View>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">The Short Version</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            Pond is a hobby project built on respect for your privacy. We collect only what's needed to run the app, we don't sell your data, we don't track you for ads, and your posts automatically delete after 30 days.
+            Pond is a hobby project built on respect for your privacy. We collect only what's needed to run the app, we don't sell your data, we don't track you for ads, and your posts automatically delete after 30 days unless you pin them.
           </Text>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">What Information We Collect</Text>
@@ -69,7 +69,7 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">30-Day Auto-Deletion</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            All posts automatically delete after 30 days - this is a core feature. Once deleted, posts cannot be recovered. We don't keep backups of deleted posts.
+            Pond deletes unpinned posts during the nightly cleanup once they are 30 days old. Pinning keeps a post and its photos on your profile for the same audience. You can delete it at any time. If you unpin it, the 30 days count from the original posting date. Once deleted, posts cannot be recovered. We don't keep backups of deleted posts.
           </Text>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Who We Share Information With</Text>
@@ -134,7 +134,7 @@ export default function PrivacyPolicyScreen({ navigation }: ScreenProps<'Privacy
 
           <Text className="text-pond-text text-base font-bold mb-4">Bottom Line:</Text>
           <Text className="text-pond-subtext text-base mb-8 leading-6">
-            We collect what we need to run Pond, protect your privacy, and automatically delete your posts after 30 days. No ads, no tracking, no selling data.
+            We collect what we need to run Pond, protect your privacy, and automatically delete unpinned posts after 30 days. No ads, no tracking, no selling data.
           </Text>
       </View>
     </PublicPageShell>
