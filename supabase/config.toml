@@ -1,0 +1,3 @@
+[functions.delete-old-images]
+entrypoint = "./functions/delete-old-images/index.js"
+verify_jwt = true
