@@ -201,7 +201,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
 
     const confirmed = await showConfirm(
       'Delete Post',
-      'Are you sure you want to delete this post?'
+      'Delete this post and its comments and reactions? You can’t restore it. Any attached photos disappear from the post immediately. Removing the stored files can take longer. Daily posting counts and earlier comment notifications can remain.'
     );
     if (!confirmed) return;
 

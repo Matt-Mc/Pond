@@ -62,7 +62,10 @@ export default function DeleteAccountSection({ userId }: { userId: string }) {
         {confirming ? <>
           <Text className="text-pond-text text-base font-semibold">Delete your Pond account?</Text>
           <Text className="text-pond-subtext text-sm my-2">
-            This permanently removes your profile, posts, photos, comments, and connections. Your drafts on this device will also be erased.
+            Pond removes your uploaded photos first, then deletes your login, profile, posts, comments, reactions, connections and posting history. You can’t undo this. If deletion is interrupted, retry it here.
+          </Text>
+          <Text className="text-pond-subtext text-sm mb-2">
+            Sign-in records can keep your account ID, email and IP address. Your ID may also remain in the audience list on someone else’s post. Pond clears drafts on this device. Other devices and people who saved photos may still have copies.
           </Text>
           {needsCode && !deleted && <>
             <Text className="text-pond-text mt-2">Authenticator code</Text>
@@ -86,7 +89,7 @@ export default function DeleteAccountSection({ userId }: { userId: string }) {
         </> : <TouchableOpacity accessibilityRole="button" accessibilityLabel="Delete Account"
           onPress={() => setConfirming(true)} className="py-2">
           <Text className="text-pond-danger text-base font-medium mb-1">Delete Account</Text>
-          <Text className="text-pond-subtext text-sm">Permanently delete your account and all your data. This action cannot be undone.</Text>
+          <Text className="text-pond-subtext text-sm">Review what Pond removes and which records remain before you confirm.</Text>
         </TouchableOpacity>}
       </View>
     </View>
