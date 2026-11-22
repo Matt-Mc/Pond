@@ -81,9 +81,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   const endOfCatchup = reachedCheckpoint(posts, checkpoint, hasMore);
   const canLoadMore = hasMore && (allPosts || !endOfCatchup);
 
-  const onNavigateToProfile = () => navigation.navigate('Profile');
   const onNavigateToSettings = () => navigation.navigate('Settings');
-  const onNavigateToUserProfile = (userId: string) => navigation.navigate('UserProfile', { userId });
   const onNavigateToSearch = (query: string) => navigation.navigate('SearchResults', { query });
   const onNavigateToNotifications = () => navigation.navigate('Notifications');
 
@@ -277,9 +275,7 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
   return (
     <Container variant="content" className="flex-1 bg-pond-page">
       <FeedHeader
-        onNavigateToProfile={onNavigateToProfile}
         onNavigateToSettings={onNavigateToSettings}
-        onNavigateToUserProfile={onNavigateToUserProfile}
         onNavigateToSearch={onNavigateToSearch}
         onNavigateToNotifications={onNavigateToNotifications}
       />
@@ -386,7 +382,6 @@ export default function FeedScreen({ navigation }: ScreenProps<'Feed'>) {
                     commentPreview={postComments[post.id]}
                     onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
                     onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
-                    onNavigateToProfile={onNavigateToUserProfile}
                   />
                 </View>
               ))}

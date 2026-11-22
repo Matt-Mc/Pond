@@ -5,7 +5,7 @@ import { Markdown } from '@tiptap/markdown';
 import Placeholder from '@tiptap/extension-placeholder';
 import { PostEditorProps } from './PostEditor.types';
 
-export default function PostEditor({ value, onChange, disabled, focusRequest, onImages }: PostEditorProps) {
+export default function PostEditor({ value, onChange, disabled, focusRequest, onImages, showFormatting }: PostEditorProps) {
   const change = useRef(onChange);
   const addImages = useRef(onImages);
   change.current = onChange;
@@ -19,7 +19,7 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, underline: false,
         link: { openOnClick: false, defaultProtocol: 'https', protocols: ['http', 'https', 'mailto'] } }),
       Markdown,
-      Placeholder.configure({ placeholder: 'A small moment. A passing thought. Something worth sharing…' }),
+      Placeholder.configure({ placeholder: 'What’s on your mind?' }),
     ],
     content: value,
     contentType: 'markdown',
@@ -68,7 +68,7 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
   };
 
   return <div className="pond-editor-shell">
-    <div className="pond-format-bar" role="group" aria-label="Text formatting">
+    {showFormatting && <div className="pond-format-bar" role="group" aria-label="Text formatting">
       {tool('Bold', <b>B</b>, editor.isActive('bold'), () => editor.chain().focus().toggleBold().run())}
       {tool('Italic', <i>I</i>, editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run())}
       <span className="pond-format-divider" />
@@ -86,8 +86,8 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
         {tool('Undo', '↶', false, () => editor.chain().focus().undo().run())}
         {tool('Redo', '↷', false, () => editor.chain().focus().redo().run())}
       </>}
-    </div>
-    {linkOpen && <form className="pond-link-form" onSubmit={applyLink}>
+    </div>}
+    {showFormatting && linkOpen && <form className="pond-link-form" onSubmit={applyLink}>
       <label htmlFor="pond-post-link">Link address</label>
       <input id="pond-post-link" autoFocus value={url} disabled={disabled} placeholder="https://…" onChange={event => setUrl(event.target.value)}
         onKeyDown={event => { if (event.key === 'Escape') { setLinkOpen(false); editor.commands.focus(); } }} />

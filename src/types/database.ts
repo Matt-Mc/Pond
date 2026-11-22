@@ -27,9 +27,12 @@ export interface Profile {
   display_name?: string;
   avatar_url?: string;
   bio?: string;
+  banner_colour?: BannerColour;
   created_at: string;
   updated_at: string;
 }
+
+export type BannerColour = 'pond' | 'sky' | 'lilac' | 'peach' | 'rose' | 'slate';
 
 export interface ProfileSettings {
   id: string;

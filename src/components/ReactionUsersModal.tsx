@@ -1,6 +1,7 @@
-import { View, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar';
+import { useMiniProfile } from './MiniProfile';
 import LoadingFrog from './LoadingFrog';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types/database';
@@ -18,6 +19,7 @@ interface ReactionUsersModalProps {
 const PAGE_SIZE = 50;
 
 export default function ReactionUsersModal({ visible, onClose, emoji, postId, count }: ReactionUsersModalProps) {
+  const openProfile = useMiniProfile();
   const [users, setUsers] = useState<Pick<Profile, 'id' | 'display_name' | 'avatar_url'>[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -69,10 +71,12 @@ export default function ReactionUsersModal({ visible, onClose, emoji, postId, co
         <Text className="text-lg font-semibold text-pond-text">{emoji} {total} {total === 1 ? 'reaction' : 'reactions'}</Text>
       </ModalHeader>
       <ModalBody className="max-h-80">
-        {users.map(user => <View key={user.id} className="flex-row items-center p-3">
+        {users.map(user => <Pressable key={user.id} accessibilityRole="button" onPress={event => {
+          openProfile(user.id, user, event); onClose();
+        }} className="flex-row items-center p-3">
           <Avatar avatarUrl={user.avatar_url || undefined} displayName={user.display_name || 'Pond member'} size="sm" className="mr-3" />
           <Text className="text-pond-text font-medium">{user.display_name || 'Pond member'}</Text>
-        </View>)}
+        </Pressable>)}
         {loading && <LoadingFrog message="Loading reactions..." />}
         {error && <Text accessibilityRole="alert" className="text-pond-text py-3">Reactions couldn’t be loaded. Please try again.</Text>}
         {!loading && (error || offset < total) && <Button variant="outline" onPress={() => void fetchUsers(offset, generation.current)}>

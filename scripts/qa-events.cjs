@@ -41,8 +41,8 @@ async function run() {
     });
     const page = await context.newPage(), errors = []; page.on('pageerror', error => errors.push(error.message)); page.on('dialog', dialog => dialog.accept()); page.setDefaultTimeout(15000);
     await page.goto(url); await page.getByRole('button', { name: 'Start a post', exact: true }).click({ timeout: 90000 });
-    await page.getByRole('button', { name: 'Plan an event', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Dismiss getting started' }).click();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'Plan an event', exact: true }).click();
     await page.getByRole('button', { name: 'Share event', exact: true }).click();
     await page.getByText('Give your event a name.', { exact: true }).waitFor(); assert.equal(base.writes.length, 0);

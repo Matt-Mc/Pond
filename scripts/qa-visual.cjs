@@ -131,6 +131,7 @@ async function installFixtures(context,signedIn){
  await app.screenshot({path:path.join(out,'notifications-day.png')});
  await app.getByText('Back',{exact:true}).click();
  await app.getByLabel('My profile',{exact:true}).click();
+ await app.getByRole('button', { name: 'View full profile' }).click();
  await app.getByText('Activity',{exact:true}).click();
  await app.getByText('Contribution History',{exact:true}).waitFor();
  await app.screenshot({path:path.join(out,'profile-activity.png')});
@@ -170,6 +171,7 @@ async function installFixtures(context,signedIn){
  await app.setViewportSize({width:390,height:844});
  await app.screenshot({path:path.join(out,'feed-mobile.png')});
  await app.getByLabel('My profile',{exact:true}).click();
+ await app.getByRole('button', { name: 'View full profile' }).click();
  await app.getByLabel('Settings',{exact:true}).click();
  await app.getByRole('radio',{name:'Full atmosphere',exact:true}).click();
  await app.waitForFunction(()=>document.documentElement.dataset.pondMotion==='on');

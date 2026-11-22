@@ -1,3 +1,4 @@
+import { useMiniProfile } from '../components/MiniProfile';
 import RequestNotice from '../components/RequestNotice';
 import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -22,7 +23,7 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
   const [refreshing, setRefreshing] = useState(false);
 
   const onBack = () => navigation.goBack();
-  const onNavigateToUserProfile = (userId: string) => navigation.navigate('UserProfile', { userId });
+  const openProfile = useMiniProfile();
 
   const fetchFriends = useCallback(async () => {
     if (!user?.id) return;
@@ -87,7 +88,7 @@ export default function FriendsScreen({ navigation }: ScreenProps<'Friends'>) {
   const renderItem = ({ item }: { item: PondFriend }) => (
     <TouchableOpacity
       className="flex-row items-center p-5 mb-3 bg-pond-surface rounded-2xl border border-pond-border"
-      onPress={() => onNavigateToUserProfile(item.id)}
+      accessibilityRole="button" onPress={event => openProfile(item.id, item, event)}
     >
       <Avatar
         avatarUrl={item.avatar_url}

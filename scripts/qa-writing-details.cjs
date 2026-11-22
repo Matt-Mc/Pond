@@ -22,6 +22,8 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
 
   // Nested formatting, links, lists and a heading round-trip through the actual writer and reader.
   await editor.fill('Small things, lately');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Format text', exact: true }).click();
   await page.getByRole('button', { name: 'More formatting', exact: true }).click();
   await page.getByRole('button', { name: 'Heading', exact: true }).click();
   await editor.locator('h2').waitFor();
@@ -46,6 +48,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
   await page.getByRole('button', { name: 'More formatting', exact: true }).click();
   await saved(page);
   await page.getByTestId('writing-space').screenshot({ path: path.resolve('.expo/qa-writing/rich-composer-desktop.png') });
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   const preview = page.getByTestId('post-preview');
   for (const text of ['Small things, lately', 'Something to read', 'Someone to catch up with', 'There is no hurry.']) await preview.getByText(text, { exact: true }).waitFor();
@@ -53,6 +56,8 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
   await page.reload(); await editor.locator('h2').waitFor();
   assert.equal(await editor.locator('li').count(), 2);
   await page.setViewportSize({ width: 360, height: 1100 });
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: 'Format text', exact: true }).click();
   await page.getByTestId('writing-space').screenshot({ path: path.resolve('.expo/qa-writing/rich-composer-mobile.png') });
   const toolbar = page.getByRole('group', { name: 'Text formatting' });
   assert.ok(await toolbar.evaluate(el => el.scrollWidth <= el.clientWidth), 'toolbar overflows');

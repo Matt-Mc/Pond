@@ -558,7 +558,6 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                         commentPreview={postComments[post.id]}
                         onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
                         onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
-                        onNavigateToProfile={() => { }}
                         onEdit={startEditPost}
                         onDelete={handleDeletePost}
                         onPinChange={(id, pinned) => setPosts(current => current.map(item =>

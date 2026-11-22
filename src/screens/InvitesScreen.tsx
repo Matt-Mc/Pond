@@ -1,3 +1,4 @@
+import { OpenProfile, useMiniProfile } from '../components/MiniProfile';
 import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Platform, Share, RefreshControl } from 'react-native';
@@ -41,7 +42,7 @@ export default function InvitesScreen({ navigation }: ScreenProps<'Invites'>) {
   const [activeTab, setActiveTab] = useState<TabType>('share');
 
   const onBack = () => navigation.goBack();
-  const onNavigateToUserProfile = (userId: string) => navigation.navigate('UserProfile', { userId });
+  const onNavigateToUserProfile = useMiniProfile();
 
   useEffect(() => {
     if (user) {
@@ -322,7 +323,7 @@ function ShareTab({ inviteCode, inviteUrl, onCopyCode, onCopyLink, onShare, onCr
 
 interface ReferralsTabProps {
   referrals: UserReferralWithProfile[];
-  onNavigateToUserProfile: (userId: string) => void;
+  onNavigateToUserProfile: OpenProfile;
 }
 
 function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps) {
@@ -339,7 +340,7 @@ function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps)
         referrals.map((referral) => (
           <TouchableOpacity
             key={referral.id}
-            onPress={() => onNavigateToUserProfile(referral.invitee_id)}
+            accessibilityRole="button" onPress={event => onNavigateToUserProfile(referral.invitee_id, referral.invitee_profile, event)}
             className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-4 mb-3 shadow-soft-xs"
           >
             <View className="flex-row items-center">
@@ -377,7 +378,7 @@ function ReferralsTab({ referrals, onNavigateToUserProfile }: ReferralsTabProps)
 interface LeaderboardTabProps {
   topInviters: TopInviter[];
   currentUserId: string;
-  onNavigateToUserProfile: (userId: string) => void;
+  onNavigateToUserProfile: OpenProfile;
 }
 
 function LeaderboardTab({ topInviters, currentUserId, onNavigateToUserProfile }: LeaderboardTabProps) {
@@ -397,7 +398,7 @@ function LeaderboardTab({ topInviters, currentUserId, onNavigateToUserProfile }:
           return (
             <TouchableOpacity
               key={inviter.user_id}
-              onPress={() => onNavigateToUserProfile(inviter.user_id)}
+              accessibilityRole="button" onPress={event => onNavigateToUserProfile(inviter.user_id, inviter, event)}
               className={`bg-pond-surface border rounded-3xl p-4 mb-3 shadow-soft-xs ${isCurrentUser ? 'border-pond-accent' : 'border-pond-sand/50'
                 }`}
             >

@@ -2,6 +2,7 @@ import { usePondTheme } from '../lib/theme/PondThemeContext';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Platform, Pressable } from 'react-native';
 import Avatar from './Avatar';
+import { useMiniProfile } from './MiniProfile';
 import { Comment, PostCommentPreview } from '../types/database';
 import { getComments, addComment, deleteComment } from '../lib/comments';
 import { useAuth } from '../lib/AuthContext';
@@ -12,13 +13,13 @@ import { Pressable as GluestackPressable } from '../../components/ui/pressable';
 interface CommentSectionProps {
     postId: string;
     postOwnerId: string;
-    onNavigateToProfile?: (userId: string) => void;
     initialPreview?: PostCommentPreview;
 }
 
 const VISIBLE_COMMENTS_COUNT = 3;
 
-export default function CommentSection({ postId, postOwnerId, onNavigateToProfile, initialPreview }: CommentSectionProps) {
+export default function CommentSection({ postId, postOwnerId, initialPreview }: CommentSectionProps) {
+    const openProfile = useMiniProfile();
     const { palette } = usePondTheme();
     const { user, profile } = useAuth();
     const [comments, setComments] = useState<Comment[]>(initialPreview?.comments || []);
@@ -180,7 +181,8 @@ export default function CommentSection({ postId, postOwnerId, onNavigateToProfil
                         return (
                             <View key={comment.id} className="mb-3 flex-row items-start">
                                 <Pressable
-                                    onPress={() => onNavigateToProfile?.(comment.user_id)}
+                                    accessibilityRole="button" accessibilityHint={`Open ${comment.user_display_name}’s mini profile`}
+                                    onPress={event => openProfile(comment.user_id, { display_name: comment.user_display_name, avatar_url: comment.user_avatar_url }, event)}
                                     style={({ hovered }: any) => [
                                         {
                                             flex: 1,
