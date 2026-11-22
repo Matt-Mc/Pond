@@ -26,7 +26,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           }}
         >
           <Text style={{ color: palette.textSoft, fontSize: 12, fontWeight: '600' }}>
-            Last Updated: October 31, 2025
+            Last Updated: November 21, 2026
           </Text>
         </View>
 
@@ -42,7 +42,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">How Pond Works</Text>
           <Text className="text-pond-text text-base font-semibold mb-2">Slow Social Media:</Text>
           <Text className="text-pond-subtext text-base mb-1">• You can post up to 5 times per day (per account)</Text>
-          <Text className="text-pond-subtext text-base mb-1">• All posts automatically delete after 30 days</Text>
+          <Text className="text-pond-subtext text-base mb-1">• Posts automatically delete after 30 days unless you pin them to your profile</Text>
           <Text className="text-pond-subtext text-base mb-1">• Feeds are chronological - no algorithms</Text>
           <Text className="text-pond-subtext text-base mb-4">• Connections are mutual - you both need to accept</Text>
 
@@ -73,12 +73,12 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
 
           <Text className="text-pond-text text-base font-semibold mb-2">License to Us:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            By posting, you give Pond permission to store, display, and share your content with your connections until it auto-deletes (30 days). This license ends when the content is deleted.
+            By posting, you give Pond permission to store, display, and share your content with its audience, including while it is pinned to your profile. This license ends when the content is deleted.
           </Text>
 
           <Text className="text-pond-text text-base font-semibold mb-2">Deletion:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
-            Remember - posts automatically delete after 30 days and cannot be recovered. Download anything important before it's gone!
+            The nightly cleanup deletes unpinned posts once they are 30 days old. You can delete a pinned post at any time. Unpinning restores the original expiry date. Download anything important before it's gone!
           </Text>
 
           <Text className="text-pond-text text-xl font-heading font-bold mt-6 mb-3">Our Rights</Text>
@@ -108,7 +108,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-subtext text-base mb-1">• The service may have bugs or downtime</Text>
           <Text className="text-pond-subtext text-base mb-1">• Features may change or be removed</Text>
           <Text className="text-pond-subtext text-base mb-1">• We might shut down if it becomes unsustainable</Text>
-          <Text className="text-pond-subtext text-base mb-4">• We're not liable for lost content (remember: 30-day auto-delete!)</Text>
+          <Text className="text-pond-subtext text-base mb-4">• We're not liable for lost content</Text>
 
           <Text className="text-pond-text text-base font-semibold mb-2">Limitation of Liability:</Text>
           <Text className="text-pond-subtext text-base mb-4 leading-6">
@@ -170,7 +170,7 @@ export default function TermsOfUseScreen({ navigation }: ScreenProps<'TermsOfUse
           <Text className="text-pond-text text-xl font-bold mb-4">Quick Summary</Text>
           <Text className="text-pond-subtext text-base mb-1">✓ Be respectful and follow the law</Text>
           <Text className="text-pond-subtext text-base mb-1">✓ You can post 5 times per day</Text>
-          <Text className="text-pond-subtext text-base mb-1">✓ Posts auto-delete after 30 days</Text>
+          <Text className="text-pond-subtext text-base mb-1">✓ Unpinned posts auto-delete after 30 days</Text>
           <Text className="text-pond-subtext text-base mb-1">✓ We can remove content or ban accounts that break rules</Text>
           <Text className="text-pond-subtext text-base mb-1">✓ This is a hobby project - use at your own risk</Text>
           <Text className="text-pond-subtext text-base mb-4">✓ You own your content, but grant us permission to display it</Text>

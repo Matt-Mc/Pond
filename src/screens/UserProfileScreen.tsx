@@ -10,6 +10,8 @@ import { getPostReactions, getPostReactionSummaries, addReaction, removeReaction
 import { checkFriendshipStatus, sendFriendRequest, cancelFriendRequest, acceptFriendRequest, removeFriend, FriendshipStatus } from '../lib/friendships';
 import { useToast } from '../lib/ToastContext';
 import PostCard from '../components/PostCard';
+import ProfilePosts from '../components/ProfilePosts';
+import { getProfilePosts } from '../lib/profilePosts';
 import PostingHistoryChart from '../components/PostingHistoryChart';
 import { getContributionData } from '../lib/postingHistory';
 import { ScreenProps } from '../navigation/types';
@@ -72,14 +74,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
       const isSelf = user.id === userId;
 
       if (isFriend || isSelf) {
-        const { data: postsData, error: postsError } = await supabase
-          .from('posts')
-          .select('*')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: false });
-
-        if (postsError) throw postsError;
-        const nextPosts = postsData || [];
+        const nextPosts = await getProfilePosts(userId);
         setPosts(nextPosts);
 
         const postIds = nextPosts.map(post => post.id);
@@ -188,6 +183,7 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
 
       if (success) {
         toast.showSuccess('Friend request accepted!');
+        await loadUserProfile();
       } else {
         // Revert
         setFriendshipStatus('pending');
@@ -426,25 +422,15 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
             </View>
           </View>
 
-          {/* Contribution Chart */}
-          {contributionData.length > 0 && (
-            <View className="mb-8">
-              <Text className="text-xl font-heading font-bold text-pond-text mb-4">Activity</Text>
-              <PostingHistoryChart data={contributionData} />
-            </View>
-          )}
-
-          {/* Posts */}
-          <Text className="text-xl font-heading font-bold text-pond-text mb-6">Posts</Text>
-
-          {loading ? (
-            <View className="py-8">
-              <Text className="text-pond-subtext text-center text-base">
-                Loading posts...
-              </Text>
-            </View>
-          ) : posts.length > 0 ? (
-            posts.map((post) => (
+          <ProfilePosts
+            posts={isOwnProfile || friendshipStatus === 'accepted' ? posts.filter(post => post.user_id === userId) : []}
+            activity={contributionData.length > 0 && (
+              <View className="mb-8">
+                <Text className="text-xl font-heading font-bold text-pond-text mb-4">Activity</Text>
+                <PostingHistoryChart data={contributionData} />
+              </View>
+            )}
+            renderPost={post => (
               <PostCard
                 key={post.id}
                 post={{
@@ -459,21 +445,24 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
                 }}
                 currentUserId={user?.id || ''}
                 onNavigateToProfile={() => { }} // Already on profile
+                onPinChange={isOwnProfile ? (id, pinned) => setPosts(current => current.map(item =>
+                  item.id === id ? { ...item, is_pinned: pinned } : item)) : undefined}
                 reactions={postReactions[post.id] || []}
                 commentPreview={postComments[post.id]}
                 onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
                 onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
               />
-            ))
-          ) : (
-            <View className="py-8">
-              <Text className="text-pond-subtext text-center text-base">
-                {!isOwnProfile && friendshipStatus !== 'accepted'
-                  ? 'Posts are only visible to friends'
-                  : 'No posts yet.'}
-              </Text>
-            </View>
-          )}
+            )}
+            emptyState={
+              <View className="py-8">
+                <Text className="text-pond-subtext text-center text-base">
+                  {!isOwnProfile && friendshipStatus !== 'accepted'
+                    ? 'Posts are only visible to friends'
+                    : 'No posts yet.'}
+                </Text>
+              </View>
+            }
+          />
         </View>
       </PondScrollView>
     </Container>

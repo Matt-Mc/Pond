@@ -101,6 +101,26 @@ test('social access migration closes forgery and ordinary-post visibility gaps i
         where id='${post}';
     `);
     const photoQuery = `select name from storage.objects where bucket_id='post-images' and split_part(name,'/',1)='${a}' order by name`;
+    await db.exec('create role service_role bypassrls; grant select, delete on posts to service_role;');
+    await db.exec(fs.readFileSync('supabase/migrations/20261122042304_profile_pins.sql', 'utf8'));
+    assert.deepEqual(await as(a, 'select is_pinned from posts'), [{ is_pinned: false }]);
+    await db.exec(`update posts set created_at=now()-interval '60 days';
+      insert into posts(id,user_id,content,created_at) values
+        (gen_random_uuid(),'${a}','Old unpinned',now()-interval '30 days'),
+        (gen_random_uuid(),'${a}','New unpinned',now()-interval '29 days'),
+        (gen_random_uuid(),'${a}','Old text pin',now()-interval '32 days');`);
+    await as(a, "update posts set is_pinned=true where content in ('Old text pin','Private note')");
+    assert.equal((await as(b, 'update posts set is_pinned=false returning id')).length, 0);
+    await assert.rejects(as(a, 'select expire_unpinned_posts()'), /permission denied/);
+    const expire = () => db.exec('set role service_role; select expire_unpinned_posts(); reset role;');
+    await expire();
+    assert.deepEqual(await as(b, 'select content from posts order by content'), [
+      { content: 'New unpinned' }, { content: 'Old text pin' }, { content: 'Private note' },
+    ]);
+    assert.equal((await as(c, 'select * from posts where is_pinned')).length, 0);
+    await as(a, "update posts set is_pinned=false where content='Old text pin'");
+    await expire();
+    assert.equal((await as(a, "select * from posts where content='Old text pin'")).length, 0);
     for (const operation of ['object.get_authenticated', 'object.get_authenticated_info']) {
       await db.query("select set_config('test.storage_operation',$1,false)", [operation]);
       assert.equal((await as(a, photoQuery)).length, 3);

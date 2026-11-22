@@ -6,6 +6,7 @@ import ImageGallery from './ImageGallery';
 import PostReactions from './PostReactions';
 import CommentSection from './CommentSection';
 import EventCard from './EventCard';
+import ProfilePinButton from './ProfilePinButton';
 import PublishedAudience from './PublishedAudience';
 import { PostCommentPreview, PostWithProfile, ReactionGroup } from '../types/database';
 import ScalePressable from './ScalePressable';
@@ -23,6 +24,7 @@ interface PostCardProps {
     onNavigateToProfile: (userId: string) => void;
     onEdit?: (post: PostWithProfile) => void;
     onDelete?: (postId: string, imageUrls?: string | string[]) => void;
+    onPinChange?: (postId: string, pinned: boolean) => void;
 }
 
 export default function PostCard({
@@ -35,6 +37,7 @@ export default function PostCard({
     onNavigateToProfile,
     onEdit,
     onDelete,
+    onPinChange,
 }: PostCardProps) {
     const displayName = post.profiles?.display_name || 'Anonymous';
     const avatarUrl = post.profiles?.avatar_url;
@@ -70,7 +73,7 @@ export default function PostCard({
     return (
         <View className="group bg-pond-surface rounded-3xl p-5 sm:p-6 mb-6 shadow-soft border border-pond-border-light hover:shadow-soft-md transition-shadow duration-gentle">
             {/* Header */}
-            <View className="flex-row items-center justify-between mb-4">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-4">
                 <Pressable
                     onPress={() => onNavigateToProfile(post.user_id)}
                     className="flex-row items-center"
@@ -94,6 +97,7 @@ export default function PostCard({
                 {/* Actions (Edit/Delete) */}
                 {isOwner && (
                     <View className={`flex-row gap-2 items-center flex-wrap`}>
+                        {onPinChange && <ProfilePinButton post={post} onChange={onPinChange} />}
                         {onEdit && (
                             <Button
                                 onPress={() => onEdit(post)}

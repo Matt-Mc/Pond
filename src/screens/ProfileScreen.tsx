@@ -16,6 +16,8 @@ import { useToast } from '../lib/ToastContext';
 import PostReactions from '../components/PostReactions';
 import PostContent from '../components/PostContent';
 import PostCard from '../components/PostCard';
+import ProfilePosts from '../components/ProfilePosts';
+import { getProfilePosts } from '../lib/profilePosts';
 import { getPostReactions, getPostReactionSummaries, addReaction, removeReaction, optimisticallyAddReaction, optimisticallyRemoveReaction } from '../lib/reactions';
 import { getPostCommentsBatch } from '../lib/comments';
 import { getFriendsCount } from '../lib/friendships';
@@ -66,17 +68,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
     if (!user?.id) return;
 
     try {
-      const { data, error } = await supabase
-        .from('posts')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        throw error;
-      }
-
-      const nextPosts = data || [];
+      const nextPosts = await getProfilePosts(user.id);
       setPosts(nextPosts);
 
       const postIds = nextPosts.map(post => post.id);
@@ -539,8 +531,16 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                   <View className="py-12">
                     <Text className="text-pond-subtext text-center">Loading posts...</Text>
                   </View>
-                ) : posts.length > 0 ? (
-                  posts.map((post) => (
+                ) : (
+                  <ProfilePosts posts={posts} emptyState={
+                    <View className="py-12 bg-pond-surface rounded-3xl border border-pond-sand/30 items-center p-8">
+                      <Text className="text-4xl mb-4">📝</Text>
+                      <LoadingFrog message="No posts yet." showQuote={true} />
+                      <Text className="text-pond-subtext text-center">
+                        Share your thoughts with the pond! Your posts will appear here.
+                      </Text>
+                    </View>
+                  } renderPost={post => (
                     <View key={post.id} className="mb-6">
                       <PostCard
                         post={{
@@ -561,6 +561,8 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                         onNavigateToProfile={() => { }}
                         onEdit={startEditPost}
                         onDelete={handleDeletePost}
+                        onPinChange={(id, pinned) => setPosts(current => current.map(item =>
+                          item.id === id ? { ...item, is_pinned: pinned } : item))}
                       />
 
                       {/* Edit Mode Overlay */}
@@ -599,15 +601,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                         </View>
                       )}
                     </View>
-                  ))
-                ) : (
-                  <View className="py-12 bg-pond-surface rounded-3xl border border-pond-sand/30 items-center p-8">
-                    <Text className="text-4xl mb-4">📝</Text>
-                    <LoadingFrog message="No posts yet." showQuote={true} />
-                    <Text className="text-pond-subtext text-center">
-                      Share your thoughts with the pond! Your posts will appear here.
-                    </Text>
-                  </View>
+                  )} />
                 )}
               </View>
             )}
