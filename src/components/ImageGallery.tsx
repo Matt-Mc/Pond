@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Platform, ScrollView, Image, Dimensions } from 'react-native';
-import LazyImage from './LazyImage';
+import { View, Text, Platform, ScrollView, Dimensions } from 'react-native';
+import PrivatePostImage from './PrivatePostImage';
 import { Pressable } from '../../components/ui/pressable';
 import { 
   Modal, 
@@ -54,27 +54,6 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
     };
   }, [imageHeight, urls.length]);
 
-  useEffect(() => {
-    if (urls.length === 1) {
-      Image.getSize(urls[0], (width, height) => {
-        // Calculate aspect ratio
-        const aspectRatio = width / height;
-        // Get screen width (approximate for container width, usually screen width minus padding)
-        // We can assume a max container width of roughly the screen width minus margins
-        const screenWidth = Dimensions.get('window').width;
-        const containerWidth = Math.min(screenWidth - 48, 800); // 48 for padding, 800 max width
-
-        // Calculate height needed to contain the image at full width
-        const calculatedHeight = containerWidth / aspectRatio;
-
-        // Clamp to max height
-        setImageHeight(Math.min(calculatedHeight, MAX_HEIGHT));
-      }, (error) => {
-        console.error("Failed to get image size", error);
-      });
-    }
-  }, [urls]);
-
   const openFullScreen = (url: string) => {
     const index = urls.indexOf(url);
     setSelectedImageIndex(index >= 0 ? index : null);
@@ -109,8 +88,15 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
               className="bg-pond-surface rounded-xl overflow-hidden border border-pond-sand/30 w-full"
               style={{ height: imageHeight }}
             >
-              <LazyImage
-                source={{ uri: urls[0] }}
+              <PrivatePostImage
+                key={urls[0]}
+                reference={urls[0]}
+                onLoad={({ nativeEvent: { source } }) => {
+                  if (source?.width && source.height) {
+                    const width = Math.min(Dimensions.get('window').width - 48, 800);
+                    setImageHeight(Math.min(width * source.height / source.width, MAX_HEIGHT));
+                  }
+                }}
                 style={{
                   width: '100%',
                   height: '100%',
@@ -134,8 +120,9 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
                   className="bg-pond-sand/20 rounded-xl overflow-hidden border border-pond-sand/30"
                   style={{ width: 272, height: 204 }}
                 >
-                  <LazyImage
-                    source={{ uri: url }}
+                  <PrivatePostImage
+                    key={url}
+                    reference={url}
                     style={{
                       width: '100%',
                       height: '100%',
@@ -195,8 +182,9 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
               onPress={closeFullScreen}
             >
               {selectedImage && (
-                <LazyImage
-                  source={{ uri: selectedImage }}
+                <PrivatePostImage
+                  key={selectedImage}
+                  reference={selectedImage}
                   style={{
                     width: '95%',
                     maxWidth: '95%',
