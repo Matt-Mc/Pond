@@ -6,6 +6,7 @@ import ImageGallery from './ImageGallery';
 import PostReactions from './PostReactions';
 import CommentSection from './CommentSection';
 import EventCard from './EventCard';
+import PublishedAudience from './PublishedAudience';
 import { PostCommentPreview, PostWithProfile, ReactionGroup } from '../types/database';
 import ScalePressable from './ScalePressable';
 import { showConfirm } from '../lib/alerts';
@@ -118,6 +119,7 @@ export default function PostCard({
             </View>
 
             {/* Content */}
+            {post.recipient_ids && <PublishedAudience key={post.id} recipients={post.recipient_ids} />}
             {post.event_title && <EventCard post={post} currentUserId={currentUserId} />}
             {!!post.content && <View className="mb-4">
                 <PostContent content={post.content} />

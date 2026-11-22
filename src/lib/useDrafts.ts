@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readDraftStorage, writeDraftStorage } from './draftStorage';
-import { DraftBook, emptyDraftBook, parseDraftBook, updateActiveDraft, startDraft, removeDraft, PostDraft } from './drafts';
+import { DraftBook, DraftUpdates, emptyDraftBook, parseDraftBook, updateActiveDraft, startDraft, removeDraft } from './drafts';
 
 export function useDrafts(userId: string) {
   const [book, setBook] = useState<DraftBook>(emptyDraftBook);
@@ -66,7 +66,7 @@ export function useDrafts(userId: string) {
   return {
     book, ready, loadError, status, load,
     active: book.drafts.find(draft => draft.id === book.activeId)!,
-    update: (updates: Partial<Pick<PostDraft, 'content' | 'imageUris' | 'event'>>) => commit(updateActiveDraft(current.current, updates)),
+    update: (updates: DraftUpdates) => commit(updateActiveDraft(current.current, updates)),
     start: () => commit(startDraft(current.current)),
     open: (id: string) => commit({ ...current.current, activeId: id }),
     remove: (id: string) => commit(removeDraft(current.current, id)),

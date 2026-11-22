@@ -6,6 +6,7 @@ export interface PostDraft {
   imageUris: string[];
   updatedAt: string;
   event?: EventDraft;
+  audience?: { pondId: string; recipientIds: string[] };
 }
 
 export interface DraftBook {
@@ -31,6 +32,9 @@ export function parseDraftBook(raw: string | null): DraftBook {
     !value.drafts.every((draft: PostDraft) => draft && typeof draft.id === 'string' &&
       typeof draft.content === 'string' && typeof draft.updatedAt === 'string' &&
       Array.isArray(draft.imageUris) && draft.imageUris.every(uri => typeof uri === 'string') &&
+      (draft.audience === undefined || (draft.audience && typeof draft.audience.pondId === 'string' &&
+        Array.isArray(draft.audience.recipientIds) && draft.audience.recipientIds.length > 0 &&
+        draft.audience.recipientIds.every(id => typeof id === 'string'))) &&
       (draft.event === undefined || isEventDraft(draft.event))) ||
     !value.drafts.some((draft: PostDraft) => draft.id === value.activeId)) {
     // Never replace an unreadable book with an empty one: it may contain recoverable writing.
@@ -39,7 +43,9 @@ export function parseDraftBook(raw: string | null): DraftBook {
   return value;
 }
 
-export function updateActiveDraft(book: DraftBook, updates: Partial<Pick<PostDraft, 'content' | 'imageUris' | 'event'>>): DraftBook {
+export type DraftUpdates = Partial<Pick<PostDraft, 'content' | 'imageUris' | 'event' | 'audience'>>;
+
+export function updateActiveDraft(book: DraftBook, updates: DraftUpdates): DraftBook {
   return { ...book, drafts: book.drafts.map(draft => draft.id === book.activeId
     ? { ...draft, ...updates, updatedAt: new Date().toISOString() } : draft) };
 }

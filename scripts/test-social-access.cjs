@@ -109,6 +109,38 @@ test('social access migration closes forgery and ordinary-post visibility gaps i
     }
     assert.deepEqual((await db.query('select public from storage.buckets order by id')).rows,
       [{public:false},{public:true}]);
+    await db.exec(fs.readFileSync('supabase/migrations/20261122041624_personal_ponds.sql', 'utf8'));
+    const otherFriendship = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const pondPost = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const [{ id: pondId }] = await as(a, `insert into personal_ponds(name,friendship_ids)
+      values('WoW',array['${friendship}'::uuid]) returning id`);
+    await as(a, `insert into friendships(id,user_id_1,user_id_2,requester_id,status)
+      values('${otherFriendship}','${a}','${c}','${a}','pending')`);
+    await assert.rejects(as(a, `update personal_ponds set friendship_ids=array['${otherFriendship}'::uuid]`), /current friends/);
+    await as(c, "update friendships set status='accepted'");
+    const publish = (id, viewer, recipient) => as(viewer, `insert into posts(id,user_id,pond_id,recipient_ids,content,image_url)
+      values('${id}','${viewer}','${pondId}',array['${recipient}'::uuid],'Raid night',array['${a}/unused.jpg'])`);
+    await publish(pondPost, a, b);
+    await as(b, `insert into post_comments(post_id,user_id,content) values('${pondPost}','${b}','Ready')`);
+    await as(b, `insert into post_reactions(post_id,user_id,emoji) values('${pondPost}','${b}','🌿')`);
+    for (const viewer of [a, b, c]) {
+      const included = viewer !== c;
+      assert.equal((await as(viewer, `select * from posts where id='${pondPost}'`)).length, Number(included));
+      assert.equal((await as(viewer, 'select * from get_feed_page(0,10)')).some(row => row.id === pondPost), included);
+      assert.equal((await as(viewer, `select * from post_comments where post_id='${pondPost}'`)).length, Number(included));
+      assert.equal((await as(viewer, `select * from post_reactions where post_id='${pondPost}'`)).length, Number(included));
+      assert.equal((await as(viewer, photoQuery)).some(row => row.name.endsWith('/unused.jpg')), included);
+      assert.equal((await as(viewer, 'select * from personal_pond_choices')).length, Number(viewer === a));
+    }
+    assert.equal((await as(c, `select * from posts where id='${post}'`)).length, 1, 'ordinary all-friends post');
+    await assert.rejects(publish(otherFriendship, b, a), /Pond changed/);
+    await assert.rejects(as(a, `update posts set recipient_ids=null, pond_id=null where id='${pondPost}'`), /cannot change/);
+    await as(a, `update personal_ponds set friendship_ids=array['${friendship}'::uuid,'${otherFriendship}'::uuid]`);
+    await assert.rejects(publish(otherFriendship, a, b), /Pond changed/, 'stale composer audience');
+    assert.equal((await as(c, `select * from posts where id='${pondPost}'`)).length, 0);
+    await as(a, 'delete from personal_ponds');
+    assert.equal((await as(b, `select * from posts where id='${pondPost}'`)).length, 1);
+    assert.equal((await as(c, `select * from posts where id='${pondPost}'`)).length, 0);
     await as(b, 'delete from friendships');
     assert.equal((await as(b, photoQuery)).length, 0);
     assert.equal((await as(a, photoQuery)).length, 3);

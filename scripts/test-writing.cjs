@@ -26,6 +26,14 @@ test('an unreadable draft book fails closed rather than erasing recoverable writ
   for (const raw of ['{', 'null', '{"activeId":"lost","drafts":[]}']) assert.throws(() => parseDraftBook(raw));
   assert.equal(parseDraftBook(null).drafts.length, 1);
 });
+test('the selected audience stays with its draft and fresh writing starts with all friends', () => {
+  const audience = { pondId: 'wow', recipientIds: ['friend'] };
+  const book = updateActiveDraft(emptyDraftBook(), { content: 'Raid night', audience });
+  const restored = parseDraftBook(JSON.stringify(startDraft(book)));
+  assert.deepEqual(restored.drafts.find(d => d.id === book.activeId).audience, audience);
+  assert.equal(restored.drafts.find(d => d.id === restored.activeId).audience, undefined);
+  assert.throws(() => parseDraftBook(JSON.stringify(updateActiveDraft(book, { audience: {} }))));
+});
 test('empty writing spaces do not accumulate in the draft shelf', () => {
   let book = emptyDraftBook();
   for (let i = 0; i < 20; i++) book = startDraft(book);
