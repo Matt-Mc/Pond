@@ -93,6 +93,7 @@ test('social access migration closes forgery and ordinary-post visibility gaps i
       set test.storage_operation='object.get_authenticated';
     `);
     await db.exec(fs.readFileSync('supabase/migrations/20261122033033_private_post_photos.sql', 'utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/20261122033628_private_post_photo_metadata.sql', 'utf8'));
     await db.exec(`
       insert into storage.objects values ('post-images','${a}/legacy.jpg'),('post-images','${a}/new.jpg'),
         ('post-images','${a}/unused.jpg');
@@ -100,9 +101,12 @@ test('social access migration closes forgery and ordinary-post visibility gaps i
         where id='${post}';
     `);
     const photoQuery = `select name from storage.objects where bucket_id='post-images' and split_part(name,'/',1)='${a}' order by name`;
-    assert.equal((await as(a, photoQuery)).length, 3);
-    assert.deepEqual((await as(b, photoQuery)).map(row => row.name), [a+'/legacy.jpg', a+'/new.jpg']);
-    for (const viewer of [c, null]) assert.equal((await as(viewer, photoQuery)).length, 0);
+    for (const operation of ['object.get_authenticated', 'object.get_authenticated_info']) {
+      await db.query("select set_config('test.storage_operation',$1,false)", [operation]);
+      assert.equal((await as(a, photoQuery)).length, 3);
+      assert.deepEqual((await as(b, photoQuery)).map(row => row.name), [a+'/legacy.jpg', a+'/new.jpg']);
+      for (const viewer of [c, null]) assert.equal((await as(viewer, photoQuery)).length, 0);
+    }
     assert.deepEqual((await db.query('select public from storage.buckets order by id')).rows,
       [{public:false},{public:true}]);
     await as(b, 'delete from friendships');
