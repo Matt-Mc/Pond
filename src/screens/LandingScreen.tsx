@@ -1,82 +1,84 @@
-import React from 'react';
-import { Pressable, PressableStateCallbackType, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import React, { useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import PondScreen from '../components/PondScreen';
 import FloatingLogoMark from '../components/FloatingLogoMark';
 import { ScreenProps } from '../navigation/types';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
 
+function CatchUpExample() {
+  const { palette } = usePondTheme();
+  const [caughtUp, setCaughtUp] = useState(false);
+
+  return (
+    <View style={[styles.example, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <View style={[styles.exampleHeader, { backgroundColor: palette.surfaceMuted }]}>
+        <Text role="heading" aria-level={2} style={[styles.exampleTitle, { color: palette.text }]}>A sample catch-up</Text>
+        <FloatingLogoMark size={66} />
+      </View>
+      <View style={styles.thread}>
+        <Text style={[styles.name, { color: palette.text }]}>Maya <Text style={[styles.meta, { color: palette.subtext }]}> ·  Saturday morning</Text></Text>
+        <Text style={[styles.update, { color: palette.text }]}>Dad finally wrote down his pancake recipe. The first instruction is “use the blue mug.”</Text>
+        <View style={[styles.reply, { borderColor: palette.accentSubtle }]}>
+          <Text style={[styles.name, { color: palette.text }]}>Jules</Text>
+          <Text style={[styles.replyBody, { color: palette.textSoft }]}>Please tell me you still have the mug.</Text>
+        </View>
+      </View>
+      <View style={[styles.exampleEnd, { borderColor: palette.border }]}>
+        {caughtUp ? (
+          <Text accessibilityRole="alert" style={[styles.label, { color: palette.accent }]}>✓  You’re all caught up.</Text>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => setCaughtUp(true)}
+            style={({ pressed }) => [styles.outline, { borderColor: palette.accent, opacity: pressed ? 0.7 : 1 }]}>
+            <Text style={[styles.label, { color: palette.accent }]}>Mark caught up</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
 export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
   const { width } = useWindowDimensions();
-  const compact = width < 600;
-  const { palette, motionScale } = usePondTheme();
-
-  const goToLogin = () => {
-    navigation.navigate('Login');
-    if (typeof window !== 'undefined') {
-      window.history.replaceState({}, '', '/login');
-    }
-  };
+  const stacked = width < 820;
+  const { palette } = usePondTheme();
+  const authLink = (mode: 'signup' | 'login') => Platform.OS === 'web'
+    ? { href: mode === 'signup' ? '/signup' : '/login' }
+    : { onPress: () => navigation.push('Login', { mode }) };
 
   return (
     <PondScreen variant="quiet">
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={[styles.page, { backgroundColor: palette.page }]}
-      >
-        <View style={[styles.wrap, { paddingHorizontal: compact ? 24 : 48 }]}>
-          <View style={styles.header}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.page, { backgroundColor: palette.page }]}>
+        <View style={[styles.wrap, { paddingHorizontal: width < 600 ? 22 : 44 }]}>
+          <View style={[styles.header, { borderColor: palette.border }]}>
             <Text accessibilityLabel="Pond" style={[styles.wordmark, { color: palette.text }]}>pond.</Text>
-            {!compact && (
-              <Text style={[styles.small, { color: palette.subtext }]}>A slower kind of social.</Text>
-            )}
+            <Pressable accessibilityRole="link" {...authLink('login')} style={styles.textLink}>
+              <Text style={[styles.label, { color: palette.accent }]}>Log in</Text>
+            </Pressable>
           </View>
-
-          <View style={[styles.main, { minHeight: compact ? 530 : 570 }]}>
-            <Animated.View
-              entering={motionScale ? FadeIn.duration(700) : undefined}
-              style={styles.introduction}
-            >
-              <FloatingLogoMark size={compact ? 112 : 132} />
-              <View style={styles.heading}>
-                <Text
-                  role="heading"
-                  aria-level={1}
-                  style={[styles.title, { color: palette.text, fontSize: compact ? 40 : 54, lineHeight: compact ? 56 : 73 }]}
-                >
-                  Take it slow
-                </Text>
-                <Text style={[styles.title, { color: palette.accent, fontSize: compact ? 40 : 54, lineHeight: compact ? 56 : 73 }]}>
-                  Stay close.
-                </Text>
+          <View style={[styles.main, stacked ? styles.stacked : styles.columns]}>
+            <View style={[styles.intro, !stacked && styles.column]}>
+              <View role="heading" aria-level={1}>
+                <Text style={[styles.title, { color: palette.text, fontSize: stacked ? 42 : 54 }]}>Take it slow</Text>
+                <Text style={[styles.title, { color: palette.accent, fontSize: stacked ? 42 : 54 }]}>Stay close.</Text>
               </View>
               <Text style={[styles.description, { color: palette.textSoft }]}>
-                A quiet place to share everyday moments with the people who matter.
+                Share a little of your week with friends. Read their updates, leave a reply, and pick up where you left off.
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={goToLogin}
-                style={({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
-                  styles.login,
-                  { backgroundColor: hovered ? palette.actionHover : palette.action, opacity: pressed ? 0.75 : 1 },
-                ]}
-              >
-                <Text style={[styles.loginLabel, { color: palette.onAccent }]}>Log in to Pond</Text>
+              <Pressable accessibilityRole="link" {...authLink('signup')}
+                style={({ pressed }) => [styles.signup, { backgroundColor: pressed ? palette.actionHover : palette.action }]}>
+                <Text style={[styles.label, { color: palette.onAccent }]}>Create an account</Text>
               </Pressable>
-              <Text style={[styles.note, { color: palette.subtext }]}>
-                Five posts a day. A small circle of friends.
-              </Text>
-            </Animated.View>
+            </View>
+            <View style={[styles.preview, !stacked && styles.column]}><CatchUpExample /></View>
           </View>
-
-          <View style={[styles.footer, { flexDirection: compact ? 'column-reverse' : 'row', columnGap: 24 }]}>
-            <Text style={[styles.small, { color: palette.subtext }]}>© {new Date().getFullYear()} Pond</Text>
+          <View style={[styles.footer, { borderColor: palette.border }]}>
+            <Text style={[styles.meta, { color: palette.subtext }]}>© {new Date().getFullYear()} Pond</Text>
             <View style={styles.footerLinks}>
-              <Pressable accessibilityRole="button" onPress={() => navigation.navigate('PrivacyPolicy')} style={styles.footerLink}>
-                <Text style={[styles.small, { color: palette.subtext }]}>Privacy Policy</Text>
+              <Pressable accessibilityRole="button" onPress={() => navigation.navigate('PrivacyPolicy')} style={styles.textLink}>
+                <Text style={[styles.meta, { color: palette.textSoft }]}>Privacy Policy</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => navigation.navigate('TermsOfUse')} style={styles.footerLink}>
-                <Text style={[styles.small, { color: palette.subtext }]}>Terms of Use</Text>
+              <Pressable accessibilityRole="button" onPress={() => navigation.navigate('TermsOfUse')} style={styles.textLink}>
+                <Text style={[styles.meta, { color: palette.textSoft }]}>Terms of Use</Text>
               </Pressable>
             </View>
           </View>
@@ -88,19 +90,31 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1 },
-  wrap: { flexGrow: 1, width: '100%', maxWidth: 1216, alignSelf: 'center' },
-  header: { minHeight: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  wordmark: { fontFamily: 'Manrope_600SemiBold', fontSize: 28, letterSpacing: -1.4 },
-  small: { fontFamily: 'Manrope_400Regular', fontSize: 11, lineHeight: 20 },
-  main: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 44 },
-  introduction: { alignItems: 'center', width: '100%', maxWidth: 550 },
-  heading: { marginTop: 28, alignItems: 'center' },
-  title: { fontFamily: 'Merriweather_400Regular', letterSpacing: -1.5, textAlign: 'center' },
-  description: { fontFamily: 'Manrope_400Regular', fontSize: 15, lineHeight: 27, textAlign: 'center', maxWidth: 350, marginTop: 21 },
-  login: { minWidth: 184, minHeight: 50, paddingHorizontal: 30, paddingVertical: 14, borderRadius: 25, alignItems: 'center', justifyContent: 'center', marginTop: 29 },
-  loginLabel: { fontFamily: 'Manrope_600SemiBold', fontSize: 13, lineHeight: 22 },
-  note: { fontFamily: 'Manrope_400Regular', fontSize: 11, lineHeight: 21, marginTop: 19, textAlign: 'center' },
-  footer: { minHeight: 84, paddingBottom: 18, alignItems: 'center', justifyContent: 'space-between' },
-  footerLinks: { flexDirection: 'row', gap: 25, flexWrap: 'wrap', justifyContent: 'center' },
-  footerLink: { minHeight: 44, justifyContent: 'center' },
+  wrap: { flexGrow: 1, width: '100%', maxWidth: 1180, alignSelf: 'center' },
+  header: { minHeight: 78, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1 },
+  wordmark: { fontFamily: 'Manrope_700Bold', fontSize: 32, letterSpacing: -2 },
+  main: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
+  columns: { flexDirection: 'row', gap: 58, paddingVertical: 60 },
+  stacked: { gap: 32, paddingVertical: 36 },
+  column: { flex: 1, minWidth: 0 },
+  intro: { width: '100%', maxWidth: 480, alignItems: 'flex-start' },
+  title: { fontFamily: 'Merriweather_400Regular', letterSpacing: -1.8 },
+  description: { fontFamily: 'Manrope_400Regular', fontSize: 17, lineHeight: 28, marginTop: 18, maxWidth: 390 },
+  signup: { minHeight: 50, paddingHorizontal: 26, paddingVertical: 13, borderRadius: 25, justifyContent: 'center', marginTop: 24 },
+  label: { fontFamily: 'Manrope_700Bold', fontSize: 15, lineHeight: 22 },
+  preview: { width: '100%', maxWidth: 480 },
+  example: { borderWidth: 1, borderRadius: 22, overflow: 'hidden' },
+  exampleHeader: { paddingHorizontal: 22, paddingVertical: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  exampleTitle: { fontFamily: 'Merriweather_400Regular', fontSize: 19, flexShrink: 1 },
+  thread: { padding: 24 },
+  name: { fontFamily: 'Manrope_700Bold', fontSize: 14, lineHeight: 22 },
+  meta: { fontFamily: 'Manrope_400Regular', fontSize: 12, lineHeight: 20 },
+  update: { fontFamily: 'Merriweather_400Regular', fontSize: 19, lineHeight: 30, marginTop: 9 },
+  reply: { marginTop: 18, borderLeftWidth: 2, paddingLeft: 15 },
+  replyBody: { fontFamily: 'Manrope_400Regular', fontSize: 15, lineHeight: 23, marginTop: 2 },
+  exampleEnd: { marginHorizontal: 24, minHeight: 76, paddingVertical: 12, borderTopWidth: 1, alignItems: 'flex-start', justifyContent: 'center' },
+  outline: { minHeight: 44, paddingHorizontal: 17, justifyContent: 'center', borderRadius: 22, borderWidth: 1 },
+  footer: { minHeight: 76, borderTopWidth: 1, paddingVertical: 10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
+  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 },
+  textLink: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
 });

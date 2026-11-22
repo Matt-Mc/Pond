@@ -10,11 +10,16 @@ import { inviteReturnUrl } from '../lib/inviteReturn';
 type AuthMode = 'login' | 'signup';
 
 export default function LoginScreen({ navigation, route }: ScreenProps<'Login'>) {
-  const invite = route.params;
+  const params = route.params;
+  const invite = params && 'inviteKey' in params ? params : undefined;
   const { palette, nightBlend } = usePondTheme();
   const { signInWithEmail, signUpWithEmail, signInWithProvider, loading: authLoading } = useAuth();
   const toast = useToast();
-  const [authMode, setAuthMode] = useState<AuthMode>(invite ? 'signup' : 'login');
+  const [authMode, setAuthMode] = useState<AuthMode>(() => {
+    if (invite) return 'signup';
+    if (params && 'mode' in params) return params.mode;
+    return typeof window !== 'undefined' && window.location?.pathname === '/signup' ? 'signup' : 'login';
+  });
   const [formError, setFormError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,6 +31,14 @@ export default function LoginScreen({ navigation, route }: ScreenProps<'Login'>)
   const isBusy = authLoading || isEmailSubmitting || isGoogleSigningIn;
   const accentForeground = palette.onAccent;
   const pageTitle = isSignupMode ? 'Create your account' : 'Welcome back';
+
+  const selectMode = (mode: AuthMode) => {
+    setAuthMode(mode);
+    setFormError(null);
+    if (!invite && typeof window !== 'undefined' && window.history) {
+      window.history.replaceState(window.history.state, '', mode === 'signup' ? '/signup' : '/login');
+    }
+  };
 
   const navigateToLanding = () => {
     if (invite) { navigation.goBack(); return; }
@@ -61,7 +74,7 @@ export default function LoginScreen({ navigation, route }: ScreenProps<'Login'>)
         if (requiresEmailConfirmation) {
           setPassword('');
           setConfirmPassword('');
-          setAuthMode('login');
+          selectMode('login');
           toast.showSuccess('Account created. Check your email to confirm your account.');
           setIsEmailSubmitting(false);
         }
@@ -125,7 +138,9 @@ export default function LoginScreen({ navigation, route }: ScreenProps<'Login'>)
           }}
         >
           <TouchableOpacity
-            onPress={() => setAuthMode('login')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: !isSignupMode, disabled: isBusy }}
+            onPress={() => selectMode('login')}
             disabled={isBusy}
             style={{
               flex: 1,
@@ -148,7 +163,9 @@ export default function LoginScreen({ navigation, route }: ScreenProps<'Login'>)
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => setAuthMode('signup')}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSignupMode, disabled: isBusy }}
+            onPress={() => selectMode('signup')}
             disabled={isBusy}
             style={{
               flex: 1,
