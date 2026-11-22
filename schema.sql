@@ -864,7 +864,7 @@ BEGIN
 
         -- Generate 8-character code using random uppercase letters and numbers
         -- Format: 4 letters + 4 numbers for readability (e.g., ABCD1234)
-        new_code := upper(substring(encode(gen_random_bytes(4), 'hex'), 1, 8));
+        new_code := upper(substring(encode(extensions.gen_random_bytes(4), 'hex'), 1, 8));
 
         -- Ensure we have at least some letters for readability
         -- Replace numbers in first 4 positions with random letters
