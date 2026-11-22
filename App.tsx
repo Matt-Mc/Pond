@@ -9,6 +9,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './src/navigation/types';
 import LandingScreen from './src/screens/LandingScreen';
+import appConfig from './app.json';
 import LoginScreen from './src/screens/LoginScreen';
 import FeedScreen from './src/screens/FeedScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
@@ -160,7 +161,7 @@ function AppContent() {
           {!user ? (
             // Auth Group
             <Stack.Group>
-              <Stack.Screen name="Landing" component={LandingScreen} options={{ title: "pond" }} />
+              <Stack.Screen name="Landing" component={LandingScreen} options={{ title: appConfig.expo.web.name }} />
               <Stack.Screen name="Login" component={LoginScreen} options={{ title: "pond" }} />
               <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={{ title: "pond" }} />
               <Stack.Screen name="TermsOfUse" component={TermsOfUseScreen} options={{ title: "pond" }} />

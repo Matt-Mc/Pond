@@ -20,7 +20,8 @@
     "qa:invites": "node scripts/qa-connection-invites.cjs",
     "qa:writing": "node scripts/qa-writing.cjs && node scripts/qa-writing-details.cjs",
     "qa:visual": "node scripts/qa-visual.cjs",
-    "qa:pwa": "node scripts/qa-pwa.cjs"
+    "qa:pwa": "node scripts/qa-pwa.cjs",
+    "qa:seo": "node scripts/qa-seo.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

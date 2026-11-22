@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { A } from '@expo/html-elements';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import PondScreen from '../components/PondScreen';
 import FloatingLogoMark from '../components/FloatingLogoMark';
 import { ScreenProps } from '../navigation/types';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
+import appConfig from '../../app.json';
 
 function CatchUpExample() {
   const { palette } = usePondTheme();
@@ -62,7 +64,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
                 <Text style={[styles.title, { color: palette.accent, fontSize: stacked ? 42 : 54 }]}>Stay close.</Text>
               </View>
               <Text style={[styles.description, { color: palette.textSoft }]}>
-                Share a little of your week with friends. Read their updates, leave a reply, and pick up where you left off.
+                {appConfig.expo.web.description}
               </Text>
               <Pressable accessibilityRole="link" {...authLink('signup')}
                 style={({ pressed }) => [styles.signup, { backgroundColor: pressed ? palette.actionHover : palette.action }]}>
@@ -74,6 +76,11 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
           <View style={[styles.footer, { borderColor: palette.border }]}>
             <Text style={[styles.meta, { color: palette.subtext }]}>© {new Date().getFullYear()} Pond</Text>
             <View style={styles.footerLinks}>
+              {Platform.OS === 'web' && (
+                <View style={styles.textLink}>
+                  <A href="/slow-social-media.html" style={[styles.meta, { color: palette.textSoft }]}>What is slow social media?</A>
+                </View>
+              )}
               <Pressable accessibilityRole="button" onPress={() => navigation.navigate('PrivacyPolicy')} style={styles.textLink}>
                 <Text style={[styles.meta, { color: palette.textSoft }]}>Privacy Policy</Text>
               </Pressable>
