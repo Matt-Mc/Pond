@@ -82,7 +82,32 @@ test('social access migration closes forgery and ordinary-post visibility gaps i
     await assert.rejects(as(c, `insert into post_reactions(post_id,user_id,emoji) values('${post}','${c}','🌿')`), /row-level security/);
     await as(b, `insert into storage.objects values('post-images','${b}/photo.jpg')`);
     await assert.rejects(as(b, `insert into storage.objects values('post-images','${a}/photo.jpg')`), /row-level security/);
+    await db.exec(`
+      create table storage.buckets(id text primary key, public boolean);
+      insert into storage.buckets values('post-images',true),('profile-pictures',true);
+      grant select on storage.objects to authenticated, anon;
+      create function storage.allow_only_operation(text) returns boolean language sql stable as
+        $$ select current_setting('test.storage_operation',true) = $1 $$;
+      create function storage.allow_any_operation(text[]) returns boolean language sql stable as
+        $$ select current_setting('test.storage_operation',true) = any($1) $$;
+      set test.storage_operation='object.get_authenticated';
+    `);
+    await db.exec(fs.readFileSync('supabase/migrations/20261122033033_private_post_photos.sql', 'utf8'));
+    await db.exec(`
+      insert into storage.objects values ('post-images','${a}/legacy.jpg'),('post-images','${a}/new.jpg'),
+        ('post-images','${a}/unused.jpg');
+      update posts set image_url=array['https://example.test/storage/v1/object/public/post-images/${a}/legacy.jpg','${a}/new.jpg']
+        where id='${post}';
+    `);
+    const photoQuery = `select name from storage.objects where bucket_id='post-images' and split_part(name,'/',1)='${a}' order by name`;
+    assert.equal((await as(a, photoQuery)).length, 3);
+    assert.deepEqual((await as(b, photoQuery)).map(row => row.name), [a+'/legacy.jpg', a+'/new.jpg']);
+    for (const viewer of [c, null]) assert.equal((await as(viewer, photoQuery)).length, 0);
+    assert.deepEqual((await db.query('select public from storage.buckets order by id')).rows,
+      [{public:false},{public:true}]);
     await as(b, 'delete from friendships');
+    assert.equal((await as(b, photoQuery)).length, 0);
+    assert.equal((await as(a, photoQuery)).length, 3);
     assert.equal((await as(b, 'select * from posts')).length, 0);
     assert.equal((await as(b, 'select * from post_comments')).length, 0);
     await as(a, 'delete from posts');

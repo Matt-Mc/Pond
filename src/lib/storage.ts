@@ -56,7 +56,7 @@ async function compressImage(uri: string): Promise<string> {
  * Upload an image to Supabase Storage
  * @param uri - The local URI of the image
  * @param userId - The ID of the user uploading the image
- * @returns The public URL of the uploaded image
+ * @returns The object path of the uploaded post photo
  */
 export async function uploadPostImage(uri: string, userId: string): Promise<string> {
   try {
@@ -69,92 +69,55 @@ export async function uploadPostImage(uri: string, userId: string): Promise<stri
     const fileExt = 'jpg'; // We're always converting to JPEG
     const fileName = `${userId}/${timestamp}_${random}.${fileExt}`;
 
-    let file: Blob | File;
-
-    if (Platform.OS === 'web') {
-      // For web, fetch the blob from the URI
-      const response = await fetch(compressedUri);
-      file = await response.blob();
-    } else {
-      // For mobile, we need to convert the URI to a blob
-      // file:// URIs on mobile might need to be read differently if not using fetch, but fetch usually works for file:// in RN.
-      // However, expo-image-manipulator returns a uri that can be fetched.
-      const response = await fetch(compressedUri);
-      const blob = await response.blob();
-      file = blob;
-    }
-
-    // Upload to Supabase Storage
-    const { data, error } = await supabase.storage
-      .from('post-images')
-      .upload(fileName, file, {
-        contentType: `image/${fileExt}`,
-        cacheControl: '3600',
-        upsert: false,
-      });
+    const response = await fetch(compressedUri);
+    const file = Platform.OS === 'web' ? await response.blob() : await response.arrayBuffer();
+    const { error } = await supabase.storage.from('post-images').upload(fileName, file, {
+      contentType: 'image/jpeg',
+      cacheControl: '0',
+      upsert: false,
+    });
 
     if (error) {
       throw error;
     }
 
-    // Get the public URL
-    const { data: { publicUrl } } = supabase.storage
-      .from('post-images')
-      .getPublicUrl(fileName);
-
-    return publicUrl;
+    return fileName;
   } catch (error) {
     console.error('Error uploading image:', error);
     throw error;
   }
 }
 
-/**
- * Delete an image from Supabase Storage
- * @param imageUrl - The public URL of the image to delete
- * @param userId - The ID of the user who owns the image
- */
-export async function deletePostImage(imageUrl: string, userId: string): Promise<void> {
-  try {
-    // Extract the file path from the URL
-    const url = new URL(imageUrl);
-    const pathParts = url.pathname.split('/');
-
-    // Debug logging
-    console.log('Delete Image Debug:');
-    console.log('- Full URL:', imageUrl);
-    console.log('- Pathname:', url.pathname);
-    console.log('- Path parts:', pathParts);
-    console.log('- User ID:', userId);
-
-    // Find the bucket name and get everything after it
-    const bucketIndex = pathParts.indexOf('post-images');
-    if (bucketIndex === -1) {
-      throw new Error('Invalid image URL: bucket not found');
-    }
-
-    const fileName = pathParts.slice(bucketIndex + 1).join('/'); // Gets "userId/filename.jpg"
-    console.log('- Extracted fileName:', fileName);
-
-    // Only delete if the file belongs to this user
-    if (!fileName.startsWith(userId)) {
-      console.error('Authorization failed:', { fileName, userId, startsWith: fileName.startsWith(userId) });
-      throw new Error('Unauthorized to delete this image');
-    }
-
-    const { error } = await supabase.storage
-      .from('post-images')
-      .remove([fileName]);
-
-    if (error) {
-      throw error;
-    }
-
-    console.log('Image deleted successfully:', fileName);
-  } catch (error) {
-    console.error('Error deleting image:', error);
-    throw error;
+// Older clients stored the public URL. Only interpret URLs from this project's bucket.
+export function postPhotoPath(reference: string): string {
+  const prefix = process.env.EXPO_PUBLIC_SUPABASE_URL + '/storage/v1/object/public/post-images/';
+  const path = reference.startsWith(prefix) ? decodeURIComponent(reference.slice(prefix.length)) : reference;
+  if (!/^[a-f0-9-]{36}\/[^?#:%\\]+$/i.test(path) ||
+      path.split('/').some(part => !part || part === '.' || part === '..')) {
+    throw new Error('Invalid post photo reference');
   }
+  return path;
+}
+
+export async function downloadPostPhoto(reference: string, signal: AbortSignal): Promise<Blob> {
+  const path = postPhotoPath(reference).split('/').map(encodeURIComponent).join('/');
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Sign in to view this photo');
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL + '/storage/v1/object/authenticated/post-images/' + path;
+  const response = await fetch(url, {
+    headers: { Authorization: 'Bearer ' + session.access_token, apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY! },
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok) throw new Error('Photo unavailable');
+  return response.blob();
+}
+
+export async function deletePostImage(reference: string, userId: string): Promise<void> {
+  const path = postPhotoPath(reference);
+  if (path.split('/')[0] !== userId) throw new Error('Unauthorized to delete this image');
+  const { error } = await supabase.storage.from('post-images').remove([path]);
+  if (error) throw error;
 }
 
 /**
