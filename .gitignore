@@ -47,4 +47,6 @@ yarn-error.*
 # supabase
 /supabase/*
 !/supabase/migrations/
+!/supabase/config.toml
+!/supabase/functions/
 pond/
