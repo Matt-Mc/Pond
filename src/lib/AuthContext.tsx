@@ -12,8 +12,8 @@ interface AuthContextType {
   loading: boolean;
   isAuthenticated: boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (email: string, password: string) => Promise<{ requiresEmailConfirmation: boolean }>;
-  signInWithProvider: (provider: Provider) => Promise<void>;
+  signUpWithEmail: (email: string, password: string, redirectTo?: string) => Promise<{ requiresEmailConfirmation: boolean }>;
+  signInWithProvider: (provider: Provider, redirectTo?: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   setCachedProfile: (updates: Partial<Profile>) => void;
@@ -150,10 +150,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const signUpWithEmail = useCallback(async (email: string, password: string) => {
+  const signUpWithEmail = useCallback(async (email: string, password: string, redirectTo?: string) => {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
+      options: redirectTo ? { emailRedirectTo: redirectTo } : undefined,
     });
 
     if (error) {
@@ -165,9 +166,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signInWithProvider = useCallback(async (provider: Provider) => {
+  const signInWithProvider = useCallback(async (provider: Provider, returnUrl?: string) => {
     const redirectUrl = Platform.OS === 'web' 
-      ? `${window.location.origin}/`
+      ? returnUrl || `${window.location.origin}/`
       : 'pond://auth/callback';
 
     const { error } = await supabase.auth.signInWithOAuth({
