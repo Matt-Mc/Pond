@@ -47,10 +47,8 @@ function AppContent() {
   const { palette, isDarkStatusBar, motionScale } = usePondTheme();
   const [showLoadingScreen, setShowLoadingScreen] = useState(false);
   const [inviteKey, setInviteKey] = useState(initialInviteKey);
-  const initialPublicRoute =
-    typeof window !== 'undefined' && window.location.pathname === '/login'
-      ? 'Login'
-      : 'Landing';
+  const publicPath = typeof window !== 'undefined' ? window.location?.pathname : undefined;
+  const initialPublicRoute = publicPath === '/login' || publicPath === '/signup' ? 'Login' : 'Landing';
 
   const [fontsLoaded, fontError] = useFonts({
     Merriweather_400Regular,
@@ -95,10 +93,10 @@ function AppContent() {
   }, [user, loading, inviteKey]);
 
   useEffect(() => {
-    if (user && typeof window !== 'undefined' && window.location.pathname === '/login') {
+    if (user && (publicPath === '/login' || publicPath === '/signup')) {
       window.history.replaceState({}, '', '/');
     }
-  }, [user]);
+  }, [user, publicPath]);
 
   if (!fontsLoaded && !fontError) {
     return null;
