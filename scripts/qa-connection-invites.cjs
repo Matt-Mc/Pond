@@ -22,7 +22,12 @@ const callback = '#access_token=fixture&refresh_token=fixture&token_type=bearer&
     await sender.route('**/rpc/create_personal_invite', route => route.fulfill({ json: key }));
     const share = await sender.newPage();
     await share.goto(origin);
-    await share.getByRole('button', { name: 'Connect with a friend' }).click();
+    await share.getByRole('button', { name: 'Take a quick tour of Pond' }).click();
+    await share.getByRole('button', { name: 'Get started' }).click();
+    await share.getByRole('button', { name: 'Skip this step' }).click();
+    await share.getByRole('textbox', { name: 'Your post', exact: true }).fill('Hello from my pond');
+    await share.getByRole('button', { name: 'Post', exact: true }).click();
+    await share.getByRole('button', { name: 'Invite a friend', exact: true }).click();
     await share.getByRole('button', { name: 'Create personal link' }).click();
     await share.getByText(inviteUrl, { exact: true }).waitFor();
     await sender.close();
@@ -108,7 +113,7 @@ const callback = '#access_token=fixture&refresh_token=fixture&token_type=bearer&
     await google.page.getByRole('button', { name: 'Accept connection' }).click();
     await google.page.getByText(/Jamie hasn’t shared an update yet/).waitFor();
     await google.page.getByRole('button', { name: 'Continue to Pond' }).click();
-    await google.page.getByText('Settle into your pond').waitFor();
+    await google.page.getByTestId('welcome-card').waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS: sender creates a personal link, invite survives email confirmation in a fresh browser and Google callback, explicit acceptance opens the first update, recipient replies, skip leaves friendship untouched.');
   } finally { await browser.close(); }

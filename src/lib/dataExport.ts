@@ -8,6 +8,7 @@ import { showAlert } from './alerts';
 interface UserData {
   profile: Profile | null;
   profileSettings: ProfileSettings | null;
+  caughtUpThrough: string | null;
   posts: Post[];
   personalPonds: { id: string; name: string; recipient_ids: string[] }[];
   reactions: Reaction[];
@@ -61,6 +62,9 @@ export async function exportUserData(userId: string): Promise<UserData> {
   // Older installations have no Ponds to include yet.
   if (pondError && !['42P01', 'PGRST205'].includes(pondError.code)) throw pondError;
 
+  const checkpoint = await supabase.from('catchup_checkpoints').select('read_through').eq('user_id', userId).maybeSingle();
+  if (checkpoint.error && !['42P01', 'PGRST205'].includes(checkpoint.error.code)) throw checkpoint.error;
+
   // Fetch user's reactions (reactions they made on any posts)
   const { data: reactions, error: reactionsError } = await supabase
     .from('post_reactions')
@@ -108,6 +112,7 @@ export async function exportUserData(userId: string): Promise<UserData> {
   return {
     profile: profile || null,
     profileSettings: profileSettings || null,
+    caughtUpThrough: checkpoint.data?.read_through || null,
     posts: posts || [],
     personalPonds: personalPonds || [],
     reactions: reactions || [],

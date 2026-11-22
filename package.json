@@ -19,7 +19,7 @@
     "qa:events": "node scripts/qa-events.cjs",
     "qa:ponds": "node scripts/qa-personal-ponds.cjs",
     "qa:invites": "node scripts/qa-connection-invites.cjs",
-    "qa:writing": "node scripts/qa-writing.cjs && node scripts/qa-writing-details.cjs",
+    "qa:writing": "node scripts/qa-writing.cjs && node scripts/qa-writing-details.cjs && node scripts/qa-tour-motion.cjs",
     "qa:visual": "node scripts/qa-visual.cjs",
     "qa:pwa": "node scripts/qa-pwa.cjs",
     "qa:seo": "node scripts/qa-seo.cjs"

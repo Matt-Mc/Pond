@@ -7,6 +7,7 @@ require.extensions['.ts'] = (module, filename) => module._compile(ts.transpileMo
 }).outputText, filename);
 const { emptyDraftBook, updateActiveDraft, startDraft, removeDraft, parseDraftBook } = require('../src/lib/drafts.ts');
 const { catchupPosts, reachedCheckpoint, parseCheckpoint } = require('../src/lib/catchup.ts');
+const { PGlite } = require('@electric-sql/pglite');
 
 test('setting aside writing retains text, formatting and photo bytes after serialization', () => {
   let book = emptyDraftBook();
@@ -52,5 +53,72 @@ test('posts arriving after the fetched snapshot remain new when that snapshot is
   const checkpoint = '2026-09-05T12:00:00Z';
   const arriving = { id: 'new', created_at: '2026-09-05T12:00:01Z' };
   assert.deepEqual(catchupPosts([arriving, { id: 'read', created_at: checkpoint }], checkpoint), [arriving]);
+  const close = { created_at: '2026-09-05T12:00:00.000002Z' };
+  assert.deepEqual(catchupPosts([close], '2026-09-05T12:00:00.000001Z'), [close]);
   assert.throws(() => parseCheckpoint('invalid'));
+});
+
+test('Frog accepts only its own requests and account reading progress advances across sessions', async () => {
+  const db = new PGlite();
+  const frog = 'ad792795-cb5f-4fc9-8244-45d379db32f6';
+  const member = '11111111-1111-4111-8111-111111111111';
+  const friend = '22222222-2222-4222-8222-222222222222';
+  const migration = name => fs.readFileSync('supabase/migrations/' + name + '.sql', 'utf8');
+  const schema = fs.readFileSync('schema.sql', 'utf8');
+  const login = async id => {
+    await db.exec('reset role; set role authenticated');
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [id]);
+  };
+  try {
+    await db.exec(`create role anon; create role authenticated; create schema auth;
+      create function auth.uid() returns uuid language sql stable as $$
+        select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+      create table auth.users(id uuid primary key, instance_id uuid, aud text, role text,
+        email text, banned_until timestamptz, raw_app_meta_data jsonb, raw_user_meta_data jsonb,
+        created_at timestamptz, updated_at timestamptz);
+      grant usage on schema auth, public to authenticated;
+    `);
+    for (const table of ['profiles','profile_settings','friendships','notifications']) {
+      const ddl = schema.match(new RegExp('CREATE TABLE (?:public\\.)?' + table + ' \\([\\s\\S]*?\\);', 'i'))[0];
+      await db.exec(ddl);
+    }
+    await db.exec(migration('20261122023002_fix_signup_profile_display_name'));
+    await db.exec(migration('20261122023110_qualify_signup_profile_settings'));
+    await db.exec(`create trigger profile_signup after insert on auth.users for each row execute function handle_new_user();
+      create trigger settings_signup after insert on profiles for each row execute function create_profile_settings_for_new_profile();
+      grant select, insert, delete on friendships to authenticated;
+      alter table friendships enable row level security;
+      create policy read_pair on friendships for select using (auth.uid() in (user_id_1,user_id_2));
+      create policy request_pair on friendships for insert with check (requester_id=auth.uid() and status='pending');
+      create policy remove_pair on friendships for delete using (auth.uid() in (user_id_1,user_id_2));
+      insert into auth.users (id) values ('${member}'),('${friend}');`);
+    const triggers = schema.slice(schema.indexOf('CREATE OR REPLACE FUNCTION notify_friend_request_received()'),
+      schema.indexOf('EXECUTE FUNCTION notify_friend_request_accepted();') + 'EXECUTE FUNCTION notify_friend_request_accepted();'.length);
+    await db.exec(triggers);
+    await db.exec(migration('20261122234929_account_catchup_checkpoint'));
+    await db.exec(migration('20261122234934_frog_mascot'));
+    assert.equal((await db.query('select display_name from profiles where id=$1', [frog])).rows[0].display_name, 'Frog');
+    assert.equal((await db.query('select count(*)::int as n from friendships')).rows[0].n, 0);
+    await login(member);
+    const request = id => db.query("insert into friendships (user_id_1,user_id_2,requester_id,status) values ($1,$2,$1,'pending')", [member,id]);
+    await request(frog);
+    await request(friend);
+    const status = async id => (await db.query('select status from friendships where user_id_2=$1', [id])).rows[0].status;
+    assert.equal(await status(frog), 'accepted');
+    assert.equal(await status(friend), 'pending');
+    await db.query('delete from friendships where user_id_2=$1', [frog]);
+    await request(frog);
+    assert.equal(await status(frog), 'accepted');
+    const sync = async (id, through = null) =>
+      (await db.query('select public.sync_catchup($1,$2)::text as saved', [id,through])).rows[0].saved;
+    assert.equal(await sync(member), null);
+    const newest = await sync(member, '2026-11-22T15:01:00Z');
+    assert.equal(await sync(member, '2026-11-10T15:01:00Z'), newest);
+    await login(friend);
+    assert.equal(await sync(friend), null);
+    assert.equal((await db.query('select * from catchup_checkpoints')).rows.length, 0);
+    await assert.rejects(sync(member), /Account changed/);
+    await login(member);
+    assert.equal(await sync(member), newest);
+  } finally { await db.close(); }
 });

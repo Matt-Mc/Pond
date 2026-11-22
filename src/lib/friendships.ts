@@ -1,5 +1,7 @@
 import { supabase } from './supabase';
 
+export const FROG_ID = 'ad792795-cb5f-4fc9-8244-45d379db32f6';
+
 export type FriendshipStatus = 'none' | 'pending' | 'accepted';
 
 interface FriendshipStatusResult {
