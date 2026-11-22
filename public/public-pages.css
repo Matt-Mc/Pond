@@ -1,0 +1,29 @@
+.pond-public {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0 clamp(20px, 5vw, 64px) 4rem;
+  background: #fff9f1;
+  color: #263d30;
+  font: 1rem/1.65 system-ui, sans-serif;
+}
+.pond-public header {
+  max-width: 68rem;
+  margin: auto;
+  min-height: 4.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #cbd6c9;
+}
+.pond-public a { color: #385d43; text-underline-offset: .2em; }
+.pond-public a:focus-visible { outline: 3px solid #42684f; outline-offset: 4px; }
+.pond-public .pond-mark { font-size: 2rem; font-weight: 700; letter-spacing: -.08em; text-decoration: none; }
+.pond-public main { max-width: 39rem; margin: clamp(2rem, 7vw, 5rem) auto 0; }
+.pond-public h1, .pond-public h2 { font-family: Georgia, serif; font-weight: 400; text-wrap: balance; }
+.pond-public h1 { font-size: clamp(2.65rem, 6vw, 4.15rem); line-height: 1.07; letter-spacing: -.045em; margin: 0 0 1.5rem; }
+.pond-public h2 { margin: 2.25rem 0 .5rem; font-size: 1.65rem; line-height: 1.24; }
+.pond-public p { margin: .75rem 0; }
+.pond-public .intro { font-size: 1.18rem; line-height: 1.6; }
+.pond-public .pond-action { display: inline-block; margin: 1rem 0; padding: .7rem 1.5rem; color: white; background: #3f6248; border-radius: 2rem; font-weight: 600; text-decoration: none; }
+#root > .pond-public { overflow: auto; }

@@ -16,13 +16,10 @@ module.exports = {
   sourcemap: false,
   importScripts: ['privacy-cache-cleanup.js'],
 
-  // Navigation fallback for SPA
-  navigateFallback: '/index.html',
-  navigateFallbackDenylist: [
-    /^\/api\//,
-    /^\/auth\//,
-    /^\/_/,
-    /^\/offline\.html$/
+  // Public documents are served by the precache. Only app URLs use the shell.
+  navigateFallback: '/app.html',
+  navigateFallbackAllowlist: [
+    /^\/(?:login|signup|[1-5]|invite(?:\/[^?]*)?)\/?(?:\?|$)/
   ],
 
   // Runtime caching strategies

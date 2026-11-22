@@ -26,9 +26,9 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro",
-      "name": "pond",
+      "name": "Pond | Slow social media for close friends",
       "shortName": "Pond",
-      "description": "A slow social media platform focused on meaningful connections and thoughtful content",
+      "description": "Pond is a slow social network for close friends. Share a photo or a story from your week, reply to friends, and mark your feed caught up when you’re done.",
       "themeColor": "#3A6B58",
       "backgroundColor": "#F5F3EF",
       "display": "standalone",

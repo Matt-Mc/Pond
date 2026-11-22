@@ -48,8 +48,16 @@
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "source": "/:page(login|signup|[1-5])",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/invite/:path*",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/auth/:path*",
+      "destination": "/app.html"
     }
   ]
 }

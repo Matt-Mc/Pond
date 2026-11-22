@@ -1,6 +1,6 @@
 # Pond 🌊
 
-A Slow Social Media platform built on the ethos of [Slow Social Media](https://herman.bearblog.dev/slow-social-media/). Pond is designed to encourage thoughtful, meaningful connections and reduce the addictive patterns of traditional social media.
+[Pond](https://pondsocial.ca/) is a slow social network for close friends, inspired by the ethos of [Slow Social Media](https://herman.bearblog.dev/slow-social-media/). Share a story or photo from your week, reply to your friends, and mark your feed caught up when you’re done.
 
 ## Features
 
