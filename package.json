@@ -14,7 +14,7 @@
     "test:writing": "node --test scripts/test-writing.cjs",
     "test:feed": "node --test scripts/test-feed.cjs",
     "test:events": "node --test scripts/test-events.cjs",
-    "test:social": "node --test scripts/test-social-access.cjs scripts/test-private-cache.cjs scripts/test-connection-invites.cjs",
+    "test:social": "node --test scripts/test-social-access.cjs scripts/test-private-cache.cjs scripts/test-connection-invites.cjs scripts/test-account-deletion.cjs",
     "qa:social": "node scripts/qa-social.cjs && node scripts/qa-account-safety.cjs",
     "qa:events": "node scripts/qa-events.cjs",
     "qa:invites": "node scripts/qa-connection-invites.cjs",

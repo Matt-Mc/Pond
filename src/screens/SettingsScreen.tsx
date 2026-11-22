@@ -1,4 +1,5 @@
 import AppearanceSettings from '../components/AppearanceSettings';
+import DeleteAccountSection from '../components/DeleteAccountSection';
 import PondScreen, { PondScrollView } from '../components/PondScreen';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, Alert, Linking, Platform } from 'react-native';
@@ -342,12 +343,6 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
     }
   };
 
-  const handleDeleteAccount = () => {
-    if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
-      toast.showInfo('Account deletion coming soon!');
-    }
-  };
-
   // 2FA Functions
   const check2FAStatus = async () => {
     try {
@@ -502,6 +497,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
     {profileLoading ? <LoadingFrog message="Loading your settings..." /> : <View className="py-6">
       <Text accessibilityRole="alert" className="text-pond-text mb-4">Your settings couldn’t be loaded. Please retry before editing.</Text>
       <Button onPress={() => void loadProfile()}><ButtonText>Retry loading settings</ButtonText></Button>
+      {user && <DeleteAccountSection key={user.id} userId={user.id} />}
     </View>}
   </Container>;
 
@@ -888,22 +884,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
             </View>
           </View>
 
-          {/* Danger Zone */}
-          <View className="mb-12">
-            <Text className="text-2xl font-heading font-semibold text-pond-danger mb-4">Danger Zone</Text>
-
-            <View className="bg-pond-surface border border-pond-danger/30 rounded-3xl p-6 shadow-soft-xs">
-              <TouchableOpacity
-                onPress={handleDeleteAccount}
-                className="py-2"
-              >
-                <Text className="text-pond-danger text-base font-medium mb-1">Delete Account</Text>
-                <Text className="text-pond-subtext text-sm">
-                  Permanently delete your account and all your data. This action cannot be undone.
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          {user && <DeleteAccountSection key={user.id} userId={user.id} />}
 
           {/* Admin Dashboard Link (if admin) */}
           {isAdminUser && (

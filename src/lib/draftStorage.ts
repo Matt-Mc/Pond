@@ -1,5 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+export function removeDraftStorage(key: string): Promise<void> {
+  return AsyncStorage.removeItem(key);
+}
+
 export async function readDraftStorage(key: string): Promise<string | null> {
   return AsyncStorage.getItem(key);
 }
