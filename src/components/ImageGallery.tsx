@@ -151,6 +151,7 @@ export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
 
       {/* Full-screen modal */}
       <Modal
+        useRNModal
         isOpen={selectedImage !== null}
         onClose={closeFullScreen}
         size="full"
