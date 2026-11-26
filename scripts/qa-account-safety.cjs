@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const { fixtures, book, uid } = require('./qa-writing.cjs');
 const url = process.env.POND_PREVIEW_URL || 'http://localhost:8082';
 assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
@@ -14,6 +15,8 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
     const profile = { id: uid, display_name: 'Alex', bio: '', avatar_url: 'https://pond-preview.supabase.co/storage/v1/object/public/profile-pictures/' + uid + '/avatar.jpg' };
     const post = { id: 'own-post', user_id: uid, content: 'A post with a photo', created_at: new Date().toISOString(),
       image_url: ['https://pond-preview.supabase.co/storage/v1/object/public/post-images/' + uid + '/photo.jpg'] };
+    await context.route('**/storage/v1/object/authenticated/post-images/**', route =>
+      route.fulfill({ path: path.resolve('assets/frog.png'), contentType: 'image/png' }));
     await context.route('https://pond-preview.supabase.co/**', async route => {
       const request = route.request(), u = new URL(request.url()), name = u.pathname.split('/').pop();
       if (request.method() === 'OPTIONS') return route.fallback();
@@ -42,6 +45,11 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
     await page.getByLabel('My profile', { exact: true }).click({ timeout: 90000 });
     await page.getByRole('button', { name: 'View full profile' }).click();
     await page.getByText('A post with a photo', { exact: true }).waitFor();
+    await page.getByLabel('Post photo', { exact: true }).click();
+    const expandedPhoto = page.locator('[role="dialog"]').getByLabel('Post photo', { exact: true });
+    await expandedPhoto.waitFor({ timeout: 10000 });
+    await page.getByLabel('Close image', { exact: true }).click();
+    await expandedPhoto.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByText('Failed to delete post: Simulated delete failure', { exact: true }).waitFor();
     assert.deepEqual(operations, ['delete-post']);
