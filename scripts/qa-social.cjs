@@ -39,15 +39,35 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
     await page.goto(url);
     await page.getByRole('button', { name: 'Add a reaction', exact: true }).first().waitFor({ timeout: 90000 });
     fs.mkdirSync('.expo/qa-social', { recursive: true });
+    const touch = await context.newCDPSession(page);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
+      const isPhone = width === 390;
+      await touch.send('Emulation.setTouchEmulationEnabled', { enabled: isPhone });
       await page.getByRole('button', { name: 'Add a reaction', exact: true }).first().click();
-      await page.getByRole('button', { name: 'Next emoji category', exact: true }).click();
-      assert.equal(await page.getByRole('button', { name: 'People & body', exact: true }).getAttribute('aria-pressed'), 'true');
-      await page.getByRole('button', { name: 'Previous emoji category', exact: true }).click();
-      assert.equal(await page.getByRole('button', { name: 'Smileys & emotion', exact: true }).getAttribute('aria-pressed'), 'true');
-      await page.getByRole('button', { name: 'Food & drink', exact: true }).click();
+      const quick = page.getByRole('region', { name: 'Quick picks', exact: true });
+      assert.equal(await quick.getByRole('button', { name: 'thumbs up', exact: true }).getAttribute('aria-pressed'), 'true');
+      await page.screenshot({ path: '.expo/qa-social/picker-' + width + '.png' });
       const choices = page.getByLabel('Emoji choices', { exact: true });
+      if (isPhone) {
+        assert.equal(await page.getByRole('textbox', { name: 'Search emoji' }).evaluate(el => el === document.activeElement), false);
+        const box = await choices.boundingBox();
+        const x = Math.round(box.x + box.width / 2), start = Math.round(box.y + box.height - 20);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: start }] });
+        for (const distance of [45, 90, 135, 180, 225]) {
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: start - distance }] });
+        }
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else {
+        await choices.hover();
+        await page.mouse.wheel(0, 640);
+      }
+      await page.waitForFunction(() => document.querySelector('[aria-label="Emoji choices"]').scrollTop > 100);
+      const food = choices.getByRole('region', { name: 'Food & drink' });
+      await food.getByRole('button').first().scrollIntoViewIfNeeded();
+      assert.ok(await choices.evaluate(el => el.scrollTop > el.clientHeight));
+      const search = page.getByRole('textbox', { name: 'Search emoji' });
+      assert.equal(await search.isVisible(), true);
       const first = choices.getByRole('button').first(); await first.focus(); await first.press('ArrowRight');
       assert.equal(await choices.getByRole('button').nth(1).evaluate(el => el === document.activeElement), true);
       await page.getByRole('textbox', { name: 'Search emoji' }).fill('thumbs up');
@@ -57,15 +77,14 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
       await page.getByRole('combobox', { name: 'Emoji skin tone' }).selectOption('');
       const box = await page.getByRole('dialog').boundingBox();
       assert.ok(box.width <= 480 && box.x >= 0 && box.x + box.width <= width);
-      await page.screenshot({ path: '.expo/qa-social/picker-' + width + '.png' });
       await page.getByRole('button', { name: 'Close emoji picker' }).click();
     }
     await page.getByRole('button', { name: 'Add a reaction', exact: true }).first().click();
     await page.getByRole('textbox', { name: 'Search emoji' }).fill('seedling');
-    await page.getByRole('button', { name: 'seedling', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Search emoji' }).press('Enter');
     await page.getByRole('button', { name: 'Add a reaction', exact: true }).first().click();
-    await page.getByRole('button', { name: 'Recently used emoji', exact: true }).click();
-    await page.getByRole('button', { name: 'seedling', exact: true }).waitFor();
+    assert.equal(await page.getByLabel('Emoji choices', { exact: true }).getByRole('button').first().getAttribute('aria-label'), 'seedling');
+    await page.getByRole('region', { name: 'Recently used' }).getByRole('button', { name: 'seedling', exact: true }).waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('button', { name: 'Close emoji picker' }).count(), 0);
     await page.getByRole('button', { name: 'View people who reacted with 👍' }).click();
@@ -91,6 +110,6 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
     assert.equal(await page.getByText(/^Thread comment /).count(), 6);
     assert.equal(await page.getByText('Show less', { exact: true }).count(), 1);
     assert.deepEqual(errors, []);
-    console.log('PASS: desktop/mobile emoji arrows, categories, keyboard, selected state, bounds; reaction details failure/retry; comment write preservation, expansion, failure/retry.');
+    console.log('PASS: desktop/mobile quick picks, categories, keyboard, recents, selected state, bounds; reaction details failure/retry; comment write preservation, expansion, failure/retry.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
