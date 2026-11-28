@@ -149,7 +149,7 @@ export default function CommentSection({ postId, postOwnerId, initialPreview }: 
     const hiddenCount = Math.max(totalCount - VISIBLE_COMMENTS_COUNT, 0);
 
     return (
-        <View className="mt-4 pt-4 border-t border-pond-border-light">
+        <View className="mt-2 pt-3 border-t border-pond-border-light">
             {!!errorMessage && <Text accessibilityRole="alert" className="text-pond-text mb-3">{errorMessage}</Text>}
             {/* Comments List */}
             {totalCount > 0 && (
@@ -267,18 +267,18 @@ export default function CommentSection({ postId, postOwnerId, initialPreview }: 
 
             {/* Add Comment Input */}
             {user && (
-                <View className="flex-row items-center rounded-2xl border border-pond-border bg-pond-surface px-2 py-2 shadow-soft-xs">
+                <View className="flex-row items-center">
                     <Avatar
                         avatarUrl={profile?.avatar_url}
                         displayName={profile?.display_name || user.user_metadata?.display_name || 'You'}
-                        size="sm"
+                        size="xs"
                         className="mr-2"
                     />
                     <View className="flex-1 flex-row items-center">
                         <Input
                             variant="rounded"
                             size="sm"
-                            className="flex-1 border-0 bg-pond-page-soft px-3 py-2"
+                            className="flex-1 min-h-[44px] border-pond-border-light bg-pond-page-soft px-3"
                         >
                             <InputField
                                 value={newComment}

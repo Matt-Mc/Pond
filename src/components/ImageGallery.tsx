@@ -1,263 +1,76 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, Platform, ScrollView, Dimensions } from 'react-native';
+import React, { useState } from 'react';
+import { Text, useWindowDimensions, View } from 'react-native';
 import PrivatePostImage from './PrivatePostImage';
 import { Pressable } from '../../components/ui/pressable';
-import { 
-  Modal, 
-  ModalBackdrop, 
-  ModalContent, 
-  ModalCloseButton,
-  ModalBody 
-} from '../../components/ui/modal';
+import { Modal, ModalBackdrop, ModalContent, ModalCloseButton } from '../../components/ui/modal';
 
 interface ImageGalleryProps {
-  imageUrls: string | string[];
+  imageUrls: string[];
+  aspectRatio: number;
+  onSinglePhotoRatio: (ratio: number) => void;
 }
 
-export default function ImageGallery({ imageUrls }: ImageGalleryProps) {
-  const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
-  const [imageHeight, setImageHeight] = useState<number>(300); // Default height
-  const [modalDimensions, setModalDimensions] = useState<{ width: number; height: number }>({ width: 600, height: 520 });
+export default function ImageGallery({ imageUrls, aspectRatio, onSinglePhotoRatio }: ImageGalleryProps) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const { width, height } = useWindowDimensions();
+  const count = imageUrls.length;
+  const single = count === 1;
+  const current = selected === null ? undefined : imageUrls[selected];
 
-  const urls = Array.isArray(imageUrls) ? imageUrls : [imageUrls];
-  const MAX_HEIGHT = 510; // Reduced by ~15% from 600
-  const selectedImage = selectedImageIndex !== null ? urls[selectedImageIndex] : null;
-  
-  // Calculate modal dimensions to ensure it's always larger than post images
-  useEffect(() => {
-    const calculateModalDimensions = () => {
-      const screenWidth = Dimensions.get('window').width;
-      const screenHeight = Dimensions.get('window').height;
-      
-      // For single images: ensure modal is at least 1.3x larger than post image
-      // For multiple images: ensure modal is at least 1.3x larger than post image (204px)
-      const postImageHeight = urls.length === 1 ? imageHeight : 204;
-      const minModalHeight = Math.max(postImageHeight * 1.3, 600); // At least 1.3x larger, minimum 600px
-      
-      // Use 95% of screen dimensions, but ensure it's larger than post image
-      const modalWidth = Math.min(screenWidth * 0.95, 1200); // Max 1200px width
-      const modalHeight = Math.min(
-        Math.max(minModalHeight, screenHeight * 0.9), // At least minModalHeight, up to 90% of screen
-        screenHeight * 0.95 // Cap at 95% of screen height
-      );
-      
-      setModalDimensions({ width: modalWidth, height: modalHeight });
-    };
-
-    calculateModalDimensions();
-    
-    // Listen for dimension changes (useful for web window resizing)
-    const subscription = Dimensions.addEventListener('change', calculateModalDimensions);
-    
-    return () => {
-      subscription?.remove();
-    };
-  }, [imageHeight, urls.length]);
-
-  const openFullScreen = (url: string) => {
-    const index = urls.indexOf(url);
-    setSelectedImageIndex(index >= 0 ? index : null);
+  const tile = (index: number) => {
+    const overflow = index === 3 ? count - 4 : 0;
+    return <Pressable key={index} accessibilityLabel={`Open photo ${index + 1} of ${count}`}
+      onPress={() => setSelected(index)} className="flex-1 overflow-hidden bg-pond-surface-muted">
+      <PrivatePostImage reference={imageUrls[index]} onAspectRatio={single ? onSinglePhotoRatio : undefined}
+        style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      {overflow > 0 && <View pointerEvents="none" className="absolute inset-0 items-center justify-center bg-black/50">
+        <Text className="text-white text-2xl font-heading font-semibold">+{overflow}</Text>
+      </View>}
+    </Pressable>;
   };
 
-  const closeFullScreen = () => {
-    setSelectedImageIndex(null);
-  };
-
-  const goToPrevious = () => {
-    if (selectedImageIndex !== null && selectedImageIndex > 0) {
-      setSelectedImageIndex(selectedImageIndex - 1);
-    }
-  };
-
-  const goToNext = () => {
-    if (selectedImageIndex !== null && selectedImageIndex < urls.length - 1) {
-      setSelectedImageIndex(selectedImageIndex + 1);
-    }
-  };
-
-  return (
-    <>
-      {/* Horizontal slider for images */}
-      {/* Images */}
-      {urls.length > 0 && (
-        <View className="mb-3">
-          {urls.length === 1 ? (
-            /* Single Image - Dynamic Height */
-            <Pressable
-              onPress={() => openFullScreen(urls[0])}
-              className="bg-pond-surface rounded-xl overflow-hidden border border-pond-sand/30 w-full"
-              style={{ height: imageHeight }}
-            >
-              <PrivatePostImage
-                key={urls[0]}
-                reference={urls[0]}
-                onLoad={({ nativeEvent: { source } }) => {
-                  if (source?.width && source.height) {
-                    const width = Math.min(Dimensions.get('window').width - 48, 800);
-                    setImageHeight(Math.min(width * source.height / source.width, MAX_HEIGHT));
-                  }
-                }}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: 12,
-                }}
-                resizeMode="contain"
-              />
-            </Pressable>
-          ) : (
-            /* Multiple Images - Carousel */
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={Platform.OS === 'web'}
-              contentContainerStyle={{ gap: 12, paddingRight: 20 }}
-              style={Platform.OS === 'web' ? { paddingBottom: 10 } : {}}
-            >
-              {urls.map((url, index) => (
-                <Pressable
-                  key={index}
-                  onPress={() => openFullScreen(url)}
-                  className="bg-pond-sand/20 rounded-xl overflow-hidden border border-pond-sand/30"
-                  style={{ width: 272, height: 204 }}
-                >
-                  <PrivatePostImage
-                    key={url}
-                    reference={url}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      borderRadius: 12,
-                    }}
-                    resizeMode="cover"
-                  />
-                  {/* Image indicator */}
-                  <View className="absolute bottom-2 right-2 bg-slate-800/80 px-2 py-1 rounded">
-                    <Text className="text-white text-xs">
-                      {index + 1}/{urls.length}
-                    </Text>
-                  </View>
-                </Pressable>
-              ))}
-            </ScrollView>
-          )}
-
-          {urls.length > 1 && (
-            <Text className="text-pond-subtext text-xs mt-2 ml-1">
-              {urls.length} images • Swipe to see all
-            </Text>
-          )}
+  return <>
+    <View className={`w-full overflow-hidden gap-1 ${count >= 4 ? 'flex-col' : 'flex-row'}`}
+      style={{ aspectRatio: single ? aspectRatio : count === 2 ? 1.6 : 1.4 }}>
+      {single ? tile(0) : count >= 4 ? <>
+        <View className="flex-1 flex-row gap-1">{tile(0)}{tile(1)}</View>
+        <View className="flex-1 flex-row gap-1">{tile(2)}{tile(3)}</View>
+      </> : <>
+        <View className="flex-1 gap-1">
+          {tile(0)}
         </View>
-      )}
+        <View className="flex-1 gap-1">
+          {tile(1)}
+          {count === 3 && tile(2)}
+        </View>
+      </>}
+    </View>
 
-      {/* Full-screen modal */}
-      <Modal
-        useRNModal
-        isOpen={selectedImage !== null}
-        onClose={closeFullScreen}
-        size="full"
-      >
-        <ModalBackdrop />
-        <ModalContent 
-          className="bg-black/95 border-0 p-0"
-          style={{ 
-            height: modalDimensions.height, 
-            width: modalDimensions.width, 
-            maxWidth: '95%',
-            justifyContent: 'center', 
-            alignItems: 'center' 
-          }}
-        >
-          <ModalBody 
-            className="p-0"
-            style={{ height: modalDimensions.height, width: '100%' }}
-            contentContainerStyle={{ 
-              height: modalDimensions.height,
-              alignItems: 'center', 
-              justifyContent: 'center',
-              width: '100%'
-            }}
-          >
-            <Pressable
-              className="w-full h-full items-center justify-center"
-              style={{ height: modalDimensions.height, width: '100%', justifyContent: 'center', alignItems: 'center' }}
-              onPress={closeFullScreen}
-            >
-              {selectedImage && (
-                <PrivatePostImage
-                  key={selectedImage}
-                  reference={selectedImage}
-                  style={{
-                    width: '95%',
-                    maxWidth: '95%',
-                    height: '95%',
-                    maxHeight: modalDimensions.height * 0.95,
-                  }}
-                  resizeMode="contain"
-                />
-              )}
-            </Pressable>
-            
-            {/* Navigation arrows - only show if multiple images */}
-            {urls.length > 1 && selectedImageIndex !== null && (
-              <>
-                {/* Left arrow */}
-                {selectedImageIndex > 0 && (
-                  <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      goToPrevious();
-                    }}
-                    className="absolute bg-white/20 hover:bg-white/30 rounded-full w-12 h-12 items-center justify-center z-10"
-                    style={{ 
-                      left: 16, 
-                      top: modalDimensions.height / 2 - 24, // Center of modal height minus half arrow height
-                    }}
-                  >
-                    <Text className="text-white text-2xl font-bold">‹</Text>
-                  </Pressable>
-                )}
-                
-                {/* Right arrow */}
-                {selectedImageIndex < urls.length - 1 && (
-                  <Pressable
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      goToNext();
-                    }}
-                    className="absolute bg-white/20 hover:bg-white/30 rounded-full w-12 h-12 items-center justify-center z-10"
-                    style={{ 
-                      right: 16, 
-                      top: modalDimensions.height / 2 - 24, // Center of modal height minus half arrow height
-                    }}
-                  >
-                    <Text className="text-white text-2xl font-bold">›</Text>
-                  </Pressable>
-                )}
-                
-                {/* Image counter */}
-                <View 
-                  className="absolute bg-black/60 px-3 py-1.5 rounded-full"
-                  style={{
-                    bottom: 16,
-                    alignSelf: 'center',
-                  }}
-                >
-                  <Text className="text-white text-sm font-medium">
-                    {selectedImageIndex + 1} / {urls.length}
-                  </Text>
-                </View>
-              </>
-            )}
-          </ModalBody>
-          <ModalCloseButton 
-            onPress={closeFullScreen}
-            accessibilityLabel="Close image"
-            className="absolute top-4 right-4 bg-white/20 rounded-full w-11 h-11 items-center justify-center z-20"
-          >
-            <Text className="text-white text-lg">✕</Text>
-          </ModalCloseButton>
-        </ModalContent>
-      </Modal>
-    </>
-  );
+    <Modal useRNModal isOpen={!!current} onClose={() => setSelected(null)} size="full">
+      <ModalBackdrop />
+      <ModalContent className="bg-black/95 border-0 p-0" style={{ width: Math.min(width * 0.95, 1200), height: height * 0.92 }}>
+        {current && selected !== null && <>
+          <Pressable onPress={() => setSelected(null)} accessibilityLabel="Dismiss expanded photo"
+            className="flex-1 items-center justify-center">
+            <PrivatePostImage key={current} reference={current} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+          </Pressable>
+          {selected > 0 && <Pressable accessibilityLabel="Previous photo" onPress={() => setSelected(selected - 1)}
+            className="absolute left-3 top-1/2 -mt-6 bg-black/60 rounded-full w-12 h-12 items-center justify-center">
+            <Text className="text-white text-2xl">‹</Text>
+          </Pressable>}
+          {selected < count - 1 && <Pressable accessibilityLabel="Next photo" onPress={() => setSelected(selected + 1)}
+            className="absolute right-3 top-1/2 -mt-6 bg-black/60 rounded-full w-12 h-12 items-center justify-center">
+            <Text className="text-white text-2xl">›</Text>
+          </Pressable>}
+          {count > 1 && <View className="absolute bottom-4 self-center bg-black/60 rounded-full px-3 py-1">
+            <Text className="text-white text-sm">{selected + 1} / {count}</Text>
+          </View>}
+        </>}
+        <ModalCloseButton onPress={() => setSelected(null)} accessibilityLabel="Close image"
+          className="absolute top-3 right-3 bg-black/60 rounded-full w-11 h-11 items-center justify-center">
+          <Text className="text-white text-lg">✕</Text>
+        </ModalCloseButton>
+      </ModalContent>
+    </Modal>
+  </>;
 }

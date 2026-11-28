@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, Platform } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, Text, useWindowDimensions } from 'react-native';
 import Avatar from './Avatar';
 import { useMiniProfile } from './MiniProfile';
 import PostContent from './PostContent';
@@ -10,8 +10,6 @@ import EventCard from './EventCard';
 import ProfilePinButton from './ProfilePinButton';
 import PublishedAudience from './PublishedAudience';
 import { PostCommentPreview, PostWithProfile, ReactionGroup } from '../types/database';
-import ScalePressable from './ScalePressable';
-import { showConfirm } from '../lib/alerts';
 import { Button, ButtonText } from '../../components/ui/button';
 import { Pressable } from '../../components/ui/pressable';
 
@@ -42,6 +40,18 @@ export default function PostCard({
     const openProfile = useMiniProfile();
     const avatarUrl = post.profiles?.avatar_url;
     const isOwner = currentUserId === post.user_id;
+    const photos = (Array.isArray(post.image_url) ? post.image_url : [post.image_url])
+        .filter((url): url is string => !!url?.trim());
+    const singlePhoto = photos.length === 1 ? photos[0] : undefined;
+    const [measured, setMeasured] = useState<{ photo: string; ratio: number }>();
+    const rememberRatio = useCallback((ratio: number) => {
+        if (singlePhoto) setMeasured({ photo: singlePhoto, ratio });
+    }, [singlePhoto]);
+    const { height } = useWindowDimensions();
+    const ratio = measured && measured.photo === singlePhoto ? measured.ratio : 4 / 3;
+    // Keep ordinary portraits intact. Very tall screenshots and panoramas open in full in the viewer.
+    const feedRatio = Math.max(0.6, Math.min(3, ratio));
+    const photoWidth = Math.max(320, feedRatio * Math.min(720, Math.max(440, height * 0.74)));
 
     const formatTimestamp = (dateString: string): string => {
         const date = new Date(dateString);
@@ -71,9 +81,10 @@ export default function PostCard({
     };
 
     return (
-        <View className="group bg-pond-surface rounded-3xl p-5 sm:p-6 mb-6 shadow-soft border border-pond-border-light hover:shadow-soft-md transition-shadow duration-gentle">
+        <View className="w-full self-center bg-pond-surface rounded-3xl mb-5 shadow-soft border border-pond-border-light"
+            style={singlePhoto ? { maxWidth: photoWidth } : undefined}>
             {/* Header */}
-            <View className="flex-row flex-wrap gap-2 items-center justify-between mb-4">
+            <View className="flex-row flex-wrap gap-2 items-center justify-between px-4 sm:px-5 py-3">
                 <Pressable
                     accessibilityRole="button" accessibilityLabel={`Open ${displayName}’s mini profile`}
                     onPress={event => openProfile(post.user_id, post.profiles, event)}
@@ -82,8 +93,8 @@ export default function PostCard({
                     <Avatar
                         avatarUrl={avatarUrl}
                         displayName={displayName}
-                        size="md"
-                        className="mr-3 ring-1 ring-pond-sand-subtle"
+                        size="sm"
+                        className="mr-3"
                     />
                     <View>
                         <Text className="text-pond-text font-heading font-semibold text-base">
@@ -124,21 +135,21 @@ export default function PostCard({
             </View>
 
             {/* Content */}
-            {post.recipient_ids && <PublishedAudience key={post.id} recipients={post.recipient_ids} />}
-            {post.event_title && <EventCard post={post} currentUserId={currentUserId} />}
-            {!!post.content && <View className="mb-4">
-                <PostContent content={post.content} />
-            </View>}
-
-            {/* Images */}
-            {post.image_url && (
-                <View className="mb-4 rounded-2xl overflow-hidden">
-                    <ImageGallery imageUrls={post.image_url} />
+            {(post.recipient_ids || post.event_title || !!post.content) && (
+                <View className="px-4 sm:px-5 pb-3">
+                    {post.recipient_ids && <PublishedAudience key={post.id} recipients={post.recipient_ids} />}
+                    {post.event_title && <EventCard post={post} currentUserId={currentUserId} />}
+                    {!!post.content && <PostContent content={post.content} />}
                 </View>
             )}
 
+            {/* Images */}
+            {photos.length > 0 && (
+                <ImageGallery imageUrls={photos} aspectRatio={feedRatio} onSinglePhotoRatio={rememberRatio} />
+            )}
+
             {/* Footer / Reactions */}
-            <View className="pt-2">
+            <View className="px-4 sm:px-5 pt-2 pb-4">
                 <PostReactions
                     postId={post.id}
                     reactions={reactions}

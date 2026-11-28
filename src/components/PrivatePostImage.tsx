@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, ImageProps, Platform, Text, View } from 'react-native';
+import { AppState, Image, ImageProps, Platform, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { downloadPostPhoto } from '../lib/storage';
 import { useAuth } from '../lib/AuthContext';
@@ -14,7 +14,10 @@ function nativeImageUri(blob: Blob): Promise<string> {
   });
 }
 
-export default function PrivatePostImage({ reference, style, ...props }: Omit<ImageProps, 'source'> & { reference: string }) {
+export default function PrivatePostImage({ reference, style, onAspectRatio, ...props }: Omit<ImageProps, 'source'> & {
+  reference: string;
+  onAspectRatio?: (ratio: number) => void;
+}) {
   const { user } = useAuth();
   const viewer = user?.id;
   const focused = useIsFocused();
@@ -49,6 +52,15 @@ export default function PrivatePostImage({ reference, style, ...props }: Omit<Im
   }, [reference, viewer, focused, active]);
 
   const current = focused && active && photo?.viewer === viewer && photo?.reference === reference ? photo : null;
+  const uri = current?.uri;
+  useEffect(() => {
+    if (!uri || !onAspectRatio) return;
+    let relevant = true;
+    Image.getSize(uri, (width, height) => {
+      if (relevant && width > 0 && height > 0) onAspectRatio(width / height);
+    }, () => { /* Use the gallery's default proportions when sizing fails. */ });
+    return () => { relevant = false; };
+  }, [uri, onAspectRatio]);
   if (current?.uri) return <LazyImage {...props} style={style} source={{ uri: current.uri }} accessibilityLabel="Post photo" />;
   return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
     <Text className="text-pond-subtext">{current ? 'Photo unavailable' : 'Loading photo…'}</Text>

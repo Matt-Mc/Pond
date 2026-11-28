@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, Platform } from 'react-native';
 import ReactionPicker from './ReactionPicker';
 import { ReactionGroup } from '../types/database';
 import ReactionUsersModal from './ReactionUsersModal';
@@ -44,10 +44,11 @@ export default function PostReactions({
   };
 
   return (
-    <View className="mt-2">
-      <View className="flex-row flex-wrap items-center gap-2">
+    <View>
+      <View className="flex-row flex-wrap items-center gap-1.5">
         {reactions.map((reaction) => (
-          <View key={reaction.emoji} className="relative">
+          <View key={reaction.emoji} className={`relative flex-row items-center rounded-full border ${reaction.userHasReacted
+            ? 'bg-pond-accent-light border-pond-accent-subtle' : 'bg-pond-surface border-pond-border-light'}`}>
             <Pressable
               accessibilityLabel={reaction.emoji + ", " + reaction.count + " reactions"}
               accessibilityState={{ selected: reaction.userHasReacted }}
@@ -56,22 +57,15 @@ export default function PostReactions({
               // @ts-ignore - web-only hover events
               onMouseEnter={() => setHoveredReaction(reaction.emoji)}
               onMouseLeave={() => setHoveredReaction(null)}
-              className={`flex-row items-center px-4 py-2.5 rounded-full transition-all duration-gentle ${reaction.userHasReacted
-                ? 'bg-pond-accent-light border border-pond-accent-subtle'
-                : 'bg-pond-surface-muted border border-pond-border hover:bg-pond-sand-light'
-                }`}
+              className="w-11 h-11 items-center justify-center rounded-full hover:bg-pond-sand-light"
             >
-              <Text className="text-xl mr-1.5">{reaction.emoji}</Text>
-              <Text
-                className={`text-sm font-medium ${reaction.userHasReacted ? 'text-pond-accent' : 'text-pond-subtext'
-                  }`}
-              >
-                {reaction.count}
-              </Text>
+              <Text className="text-xl">{reaction.emoji}</Text>
             </Pressable>
+            <View className="w-px h-4 bg-pond-border" />
             <Pressable accessibilityLabel={'View people who reacted with ' + reaction.emoji}
-              onPress={() => handleLongPress(reaction)} className="self-center px-2 py-2">
-              <Text className="text-xs text-pond-subtext underline">People</Text>
+              {...(Platform.OS === 'web' ? { title: 'See who reacted' } : {})}
+              onPress={() => handleLongPress(reaction)} className="min-w-[44px] h-11 px-2 items-center justify-center rounded-full hover:bg-pond-sand-light">
+              <Text className="text-sm font-semibold text-pond-text-soft">{reaction.count}</Text>
             </Pressable>
             {hoveredReaction === reaction.emoji && reaction.recentUserNames && (
               <ReactionTooltip
@@ -85,9 +79,10 @@ export default function PostReactions({
         <Pressable
           onPress={() => setShowEmojiPicker(true)}
           accessibilityLabel="Add a reaction"
-          className="w-11 h-11 items-center justify-center rounded-full bg-pond-surface-muted border border-pond-border hover:bg-pond-sand-light transition-colors duration-gentle"
+          className="h-11 min-w-[44px] px-3 flex-row gap-1.5 items-center justify-center rounded-full hover:bg-pond-sand-light"
         >
           <Text className="text-xl text-pond-subtext">+</Text>
+          {!reactions.length && <Text className="text-sm font-medium text-pond-text-soft">React</Text>}
         </Pressable>
       </View>
 
