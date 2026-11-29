@@ -170,7 +170,12 @@ async function run() {
     await page.screenshot({ path: path.join(out, 'composer-' + width + '.png') });
   }
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.getByRole('button', { name: 'Load More', exact: true }).click();
+  await page.getByTestId('feed-timeline').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await page.getByText(posts[13].content, { exact: true }).waitFor();
+  const dayLabels = await page.evaluate(timestamps => [...new Set(timestamps.map(timestamp =>
+    new Date(timestamp).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+  ))], posts.map(post => post.created_at));
+  for (const label of dayLabels) assert.equal(await page.getByRole('heading', { name: label, exact: true }).count(), 1);
   await page.getByRole('button', { name: 'Mark caught up', exact: true }).click();
   await page.getByText('You’re all caught up.', { exact: true }).waitFor();
   assert.equal(checkpoints.get(uid), posts[0].created_at);

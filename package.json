@@ -16,6 +16,7 @@
     "test:events": "node --test scripts/test-events.cjs",
     "test:social": "node --test scripts/test-social-access.cjs scripts/test-private-cache.cjs scripts/test-connection-invites.cjs scripts/test-account-deletion.cjs",
     "qa:social": "node scripts/qa-social.cjs && node scripts/qa-account-safety.cjs",
+    "qa:feed": "node scripts/qa-feed.cjs",
     "qa:events": "node scripts/qa-events.cjs",
     "qa:ponds": "node scripts/qa-personal-ponds.cjs",
     "qa:invites": "node scripts/qa-connection-invites.cjs",
