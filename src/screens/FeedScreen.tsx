@@ -1,10 +1,10 @@
 import PondScreen, { PondScrollView } from '../components/PondScreen';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, ScrollView, RefreshControl, Platform, LayoutAnimation, UIManager, ActivityIndicator, Pressable } from 'react-native';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { View, Text, RefreshControl, Platform, LayoutAnimation, UIManager, ActivityIndicator, Pressable } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import WelcomeCard from '../components/WelcomeCard';
 import { catchupPosts, comparePostTimes, reachedCheckpoint } from '../lib/catchup';
 import { useCatchup } from '../lib/useCatchup';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
 import { PostCommentPreview, PostWithProfile, ReactionGroup } from '../types/database';
@@ -19,6 +19,9 @@ import { getFeedPage } from '../lib/feed';
 import { getPostCommentsBatch } from '../lib/comments';
 
 const POSTS_PER_PAGE = 10;
+const dayHeading = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
+});
 
 if (Platform.OS === 'android') {
   if (UIManager.setLayoutAnimationEnabledExperimental) {
@@ -38,7 +41,9 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
   const [posts, setPosts] = useState<PostWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const nextOffset = useRef<number | null>(null);
+  const scroll = useRef({ height: 0, content: 0, y: 0 });
+  const focused = useIsFocused();
   const [hasMore, setHasMore] = useState(true);
   const [postReactions, setPostReactions] = useState<Record<string, ReactionGroup[]>>({});
   const [postComments, setPostComments] = useState<Record<string, PostCommentPreview>>({});
@@ -63,8 +68,18 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
     if (!through || savingCheckpoint) return;
     if (await sync(through)) setAllPosts(false);
   };
-  const newPosts = catchupPosts(posts, checkpoint);
+  const newPosts = useMemo(() => catchupPosts(posts, checkpoint), [posts, checkpoint]);
   const visiblePosts = allPosts ? posts : newPosts;
+  const days = useMemo(() => {
+    const groups: { date: string; posts: PostWithProfile[] }[] = [];
+    for (const post of visiblePosts) {
+      const date = dayHeading.format(new Date(post.created_at));
+      const last = groups[groups.length - 1];
+      if (last?.date === date) last.posts.push(post);
+      else groups.push({ date, posts: [post] });
+    }
+    return groups;
+  }, [visiblePosts]);
   const endOfCatchup = reachedCheckpoint(posts, checkpoint, hasMore);
   const canLoadMore = hasMore && (allPosts || !endOfCatchup);
 
@@ -98,6 +113,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
       return null;
     }
     requestInFlight.current = true;
+    nextOffset.current = null;
     setFeedError(null);
 
     try {
@@ -123,7 +139,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
       ]);
 
       setHasMore(fetchedPosts.length === POSTS_PER_PAGE);
-      setOffset(currentOffset);
+      nextOffset.current = fetchedPosts.length === POSTS_PER_PAGE ? currentOffset + fetchedPosts.length : null;
       postsRef.current = finalPosts;
       setPosts(finalPosts);
       setPostReactions(prev => shouldMerge ? { ...prev, ...reactionsMap } : reactionsMap);
@@ -248,13 +264,18 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
     fetchPosts(true, 0, true);
   };
 
-  const handleLoadMore = async () => {
-    if (!hasMore || loadingMore) return;
-
+  const loadOlderPosts = async (pageOffset: number) => {
+    if (requestInFlight.current) return;
     setLoadingMore(true);
-    const newOffset = offset + POSTS_PER_PAGE;
-    await fetchPosts(false, newOffset);
+    await fetchPosts(false, pageOffset);
     setLoadingMore(false);
+  };
+
+  const loadNearEnd = () => {
+    const { height, content, y } = scroll.current;
+    if (!focused || loading || (!checkpointReady && !checkpointError) || !canLoadMore || feedError ||
+        height <= 0 || content <= 0 || nextOffset.current === null) return;
+    if (content - height - y <= height * 0.6) void loadOlderPosts(nextOffset.current);
   };
 
   const Container = PondScreen;
@@ -275,7 +296,24 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
       />
 
       <PondScrollView
+        testID="feed-timeline"
         className="flex-1"
+        onLayout={({ nativeEvent }) => {
+          scroll.current.height = nativeEvent.layout.height;
+          loadNearEnd();
+        }}
+        onContentSizeChange={(_, height) => {
+          scroll.current.content = height;
+          loadNearEnd();
+        }}
+        onScroll={({ nativeEvent }) => {
+          scroll.current = {
+            y: nativeEvent.contentOffset.y,
+            content: nativeEvent.contentSize.height,
+            height: nativeEvent.layoutMeasurement.height,
+          };
+          loadNearEnd();
+        }}
         contentContainerStyle={{ alignItems: 'center' }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
@@ -352,11 +390,11 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
             null
           )}
 
-          {feedError && (
+          {feedError && failedOffset.current === 0 && (
             <View accessibilityRole="alert" className="bg-pond-surface border border-pond-border rounded-2xl p-5 mb-5">
               <Text className="text-pond-text font-body mb-3">{feedError}</Text>
               <Button isDisabled={refreshing || loadingMore || refreshingFeed} variant="outline"
-                onPress={failedOffset.current > 0 ? handleLoadMore : onRefresh}>
+                onPress={onRefresh}>
                 <ButtonText className="text-pond-accent">Try again</ButtonText>
               </Button>
             </View>
@@ -369,16 +407,23 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
             </View>
           ) : posts.length > 0 ? (
             <>
-              {visiblePosts.map((post) => (
-                <View key={post.id}>
-                  <PostCard
-                    post={post}
-                    currentUserId={user?.id}
-                    reactions={postReactions[post.id] || []}
-                    commentPreview={postComments[post.id]}
-                    onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
-                    onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
-                  />
+              {days.map(day => (
+                <View key={day.date}>
+                  <View className="flex-row items-center gap-3 mt-2 mb-4">
+                    <Text accessibilityRole="header" className="shrink text-base font-heading font-semibold text-pond-text-soft">{day.date}</Text>
+                    <View className="flex-1 h-px bg-pond-border" />
+                  </View>
+                  {day.posts.map(post => (
+                    <PostCard
+                      key={post.id}
+                      post={post}
+                      currentUserId={user?.id}
+                      reactions={postReactions[post.id] || []}
+                      commentPreview={postComments[post.id]}
+                      onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
+                      onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
+                    />
+                  ))}
                 </View>
               ))}
 
@@ -389,24 +434,16 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
                 {newPosts.length > 0 && checkpointReady && <Button isDisabled={savingCheckpoint || Boolean(feedError)} onPress={markCaughtUp} variant="outline" className="mt-4 rounded-full"><ButtonText>{savingCheckpoint ? 'Saving your place…' : 'Mark caught up'}</ButtonText></Button>}
                 {!allPosts && <Pressable accessibilityRole="button" onPress={() => setAllPosts(true)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 }}><Text style={{ color: palette.accent }}>Browse older moments</Text></Pressable>}
               </View>}
-              {/* Load More Button */}
-              {canLoadMore && (
-                <View className="py-6 items-center">
-                  {loadingMore ? (
-                    <ActivityIndicator size="large" color={palette.accent} />
-                  ) : (
-                    <Button
-                      onPress={handleLoadMore}
-                      size="sm"
-                      className="bg-primary-500 hover:bg-primary-600 rounded-full shadow-soft"
-                    >
-                      <ButtonText className="text-sm font-medium">
-                        Load More
-                      </ButtonText>
+              {canLoadMore && <View className="min-h-[44px] items-center justify-center">
+                {feedError && failedOffset.current > 0 ? (
+                  <View accessibilityRole="alert" className="items-center gap-2 py-3">
+                    <Text className="text-sm text-pond-text-soft">{feedError}</Text>
+                    <Button variant="outline" onPress={() => void loadOlderPosts(failedOffset.current)}>
+                      <ButtonText>Try again</ButtonText>
                     </Button>
-                  )}
-                </View>
-              )}
+                  </View>
+                ) : loadingMore && <ActivityIndicator accessibilityLabel="Loading older posts" color={palette.accent} />}
+              </View>}
             </>
           ) : null}
 

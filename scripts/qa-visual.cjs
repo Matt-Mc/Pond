@@ -39,6 +39,7 @@ async function installFixtures(context,signedIn){
   else if(name==='profile_settings')data={show_own_posts_in_feed:true,show_email:false,notifications_enabled:true,notify_comments:true,notify_friend_requests:true};
   else if(name==='posts')data=posts.filter(p=>p.user_id===uid);
   else if(name==='user')data=user;
+  else if(name==='sync_catchup')data=null;
   else if(name==='count_user_friends')data=1;
   else if(name==='friendships')data=[];
   else if(name==='invite_codes')data={id:'invite-fixture',user_id:uid,code:'PONDTEST',created_at:stamp,uses_count:0,max_uses:null,expires_at:null,is_active:true};
@@ -115,7 +116,7 @@ async function installFixtures(context,signedIn){
  await app.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
  await app.waitForFunction(()=>document.documentElement.dataset.pondMotion==='on');
  fixture.failNext=true;
- await app.getByText('Load More',{exact:true}).click();
+ await app.getByTestId('feed-timeline').evaluate(el=>{el.scrollTop=el.scrollHeight;});
  await app.getByText('Older posts could not be loaded. Your place is saved.',{exact:true}).waitFor();
  await app.getByText('Try again',{exact:true}).click();
  await app.getByRole('button',{name:'Mark caught up',exact:true}).waitFor();
