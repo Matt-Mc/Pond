@@ -86,7 +86,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
     assert.equal(await page.getByLabel('Emoji choices', { exact: true }).getByRole('button').first().getAttribute('aria-label'), 'seedling');
     await page.getByRole('region', { name: 'Recently used' }).getByRole('button', { name: 'seedling', exact: true }).waitFor();
     await page.keyboard.press('Escape');
-    assert.equal(await page.getByRole('button', { name: 'Close emoji picker' }).count(), 0);
+    await page.getByRole('button', { name: 'Close emoji picker' }).waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'View people who reacted with 👍' }).click();
     await page.getByText('Reactions couldn’t be loaded. Please try again.', { exact: true }).waitFor();
     assert.equal(await page.getByText('👍 2 reactions', { exact: true }).count(), 1);
