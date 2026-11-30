@@ -3,16 +3,16 @@ import { ActivityIndicator, Pressable, Text } from 'react-native';
 import PublicPageShell from '../components/PublicPageShell';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import { InvitePreview, isInvitePreview, readAcceptedInvite } from '../lib/momentInvites';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
 import { ScreenProps } from '../navigation/types';
 
-interface Preview { inviter_name: string; personal: boolean; own_invite: boolean }
 type Props = ScreenProps<'ConnectionInvite'> & { inviteKey: string; onFinish: () => void };
 
 export default function ConnectionInviteScreen({ navigation, inviteKey, onFinish }: Props) {
   const { user } = useAuth();
   const { palette } = usePondTheme();
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState('');
@@ -32,8 +32,9 @@ export default function ConnectionInviteScreen({ navigation, inviteKey, onFinish
     void (async () => {
       const { data, error: failure } = await supabase.rpc('preview_connection_invite', { p_key: inviteKey }).maybeSingle();
       if (!current) return;
-      setPreview(data as Preview | null);
-      if (failure) setError('Your invitation could not be loaded.');
+      const valid = isInvitePreview(data);
+      setPreview(valid ? data : null);
+      if (failure || (data !== null && !valid)) setError('Your invitation could not be loaded.');
       setLoading(false);
     })();
     return () => { current = false; };
@@ -52,25 +53,32 @@ export default function ConnectionInviteScreen({ navigation, inviteKey, onFinish
     locked.current = true; setBusy(true); setError('');
     let postId: string | undefined;
     try {
-      const { data, error: failure } = await supabase.rpc('accept_connection_invite', { p_key: inviteKey }).single();
+      const { data, error: failure } = await supabase.rpc('accept_connection_invite_with_target', { p_key: inviteKey }).single();
       if (!mounted.current) return;
       if (failure) {
         if (failure.message === 'Invite unavailable') { setPreview(null); return; }
         if (failure.message === 'Friend limit reached') { setError('One of you has reached the friend limit.'); return; }
         throw failure;
       }
-      const connection = data as { inviter_id: string; connection_status: string };
-      if (connection.connection_status === 'pending') {
+      const connection = readAcceptedInvite(data);
+      if (connection.kind === 'pending') {
         setResult('Friend request sent. You can read their updates once they accept.');
         return;
       }
-      // Fetch content only through the recipient's normal post access rules.
-      const first = await supabase.from('posts').select('id').eq('user_id', connection.inviter_id)
-        .order('created_at').order('id').limit(1).maybeSingle();
-      if (first.error) throw first.error;
-      if (!mounted.current) return;
-      postId = first.data?.id;
-      if (!postId) setResult(`You’re connected. ${preview.inviter_name} hasn’t shared an update yet. Their first one will appear in your feed.`);
+      const visiblePosts = supabase.from('posts').select('id').eq('user_id', connection.inviterId);
+      if (connection.kind === 'moment') {
+        const target = connection.postId ? await visiblePosts.eq('id', connection.postId).maybeSingle() : null;
+        if (target?.error) throw target.error;
+        if (!mounted.current) return;
+        postId = target?.data?.id;
+        if (!postId) setResult('You’re connected. This moment is unavailable.');
+      } else {
+        const first = await visiblePosts.order('created_at').order('id').limit(1).maybeSingle();
+        if (first.error) throw first.error;
+        if (!mounted.current) return;
+        postId = first.data?.id;
+        if (!postId) setResult(`You’re connected. ${preview.inviter_name} hasn’t shared an update yet. Their first one will appear in your feed.`);
+      }
     } catch {
       if (mounted.current) setError('Couldn’t finish opening your invitation. Please try again.');
     } finally {

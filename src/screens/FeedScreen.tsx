@@ -320,9 +320,9 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
         }
       >
         <View className="w-full max-w-3xl px-4 py-6">
-          <WelcomeCard postVersion={postVersion} onOpen={step => {
+          <WelcomeCard postVersion={postVersion} onOpen={progress => {
             setTourOpen(true);
-            navigation.navigate('WelcomeTour', { step });
+            navigation.navigate('WelcomeTour', progress);
           }} />
           {!tourOpen && <CreatePostBox onPostCreated={handlePostCreated} />}
 
