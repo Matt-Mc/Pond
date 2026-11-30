@@ -5,6 +5,8 @@ import { useIsFocused } from '@react-navigation/native';
 import WelcomeCard from '../components/WelcomeCard';
 import { catchupPosts, comparePostTimes, reachedCheckpoint } from '../lib/catchup';
 import { useCatchup } from '../lib/useCatchup';
+import { useCatchupPreview } from '../lib/useCatchupPreview';
+import { CatchupPreviewControls, CatchupPreviewEntry } from '../components/CatchupPreviewControls';
 import FeedHeader from '../components/FeedHeader';
 import CreatePostBox from '../components/CreatePostBox';
 import { PostCommentPreview, PostWithProfile, ReactionGroup } from '../types/database';
@@ -19,6 +21,7 @@ import { getFeedPage } from '../lib/feed';
 import { getPostCommentsBatch } from '../lib/comments';
 
 const POSTS_PER_PAGE = 10;
+const CATCHUP_PREVIEW_HREF = '/?catchup=preview';
 const dayHeading = new Intl.DateTimeFormat(undefined, {
   weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
 });
@@ -57,8 +60,19 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
   const motionAllowed = useRef(motionScale > 0);
   motionAllowed.current = motionScale > 0;
   const postsRef = useRef<PostWithProfile[]>([]);
-  const { checkpoint, ready: checkpointReady, failed: checkpointError, saving: savingCheckpoint, sync } = useCatchup(accountId);
+  const { checkpoint, ready: checkpointReady, failed: checkpointError, saving: savingCheckpoint, sync, markPreview } = useCatchup(accountId);
   const [allPosts, setAllPosts] = useState(false);
+  const [ordinaryFeedEnabled, setOrdinaryFeedEnabled] = useState(() =>
+    Platform.OS !== 'web' || typeof window === 'undefined' ||
+    new URLSearchParams(window.location.search).get('catchup') !== 'preview'
+  );
+  const preview = useCatchupPreview(accountId, checkpoint, markPreview);
+  const inPreview = preview.open && !allPosts;
+  const showOrdinaryFeed = ordinaryFeedEnabled && !inPreview;
+  const canMarkPreview = Boolean(preview.reading?.through && !preview.reading.next);
+  const setVisibleReactions = inPreview ? preview.setReactions : setPostReactions;
+  const visibleReactions = inPreview ? preview.reactions : postReactions;
+  const visibleComments = inPreview ? preview.comments : postComments;
   const [tourOpen, setTourOpen] = useState(false);
   const [postVersion, setPostVersion] = useState(0);
 
@@ -69,10 +83,10 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
     if (await sync(through)) setAllPosts(false);
   };
   const newPosts = useMemo(() => catchupPosts(posts, checkpoint), [posts, checkpoint]);
-  const visiblePosts = allPosts ? posts : newPosts;
+  const visiblePosts = inPreview ? preview.reading?.posts : allPosts ? posts : newPosts;
   const days = useMemo(() => {
     const groups: { date: string; posts: PostWithProfile[] }[] = [];
-    for (const post of visiblePosts) {
+    for (const post of visiblePosts || []) {
       const date = dayHeading.format(new Date(post.created_at));
       const last = groups[groups.length - 1];
       if (last?.date === date) last.posts.push(post);
@@ -81,7 +95,12 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
     return groups;
   }, [visiblePosts]);
   const endOfCatchup = reachedCheckpoint(posts, checkpoint, hasMore);
-  const canLoadMore = hasMore && (allPosts || !endOfCatchup);
+  const canLoadMore = showOrdinaryFeed && hasMore && (allPosts || !endOfCatchup);
+
+  function backToFeed() {
+    preview.close();
+    setOrdinaryFeedEnabled(true);
+  }
 
   const onNavigateToSettings = () => navigation.navigate('Settings');
   const onNavigateToSearch = (query: string) => navigation.navigate('SearchResults', { query });
@@ -107,7 +126,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
     currentOffset: number = 0,
     shouldAnimate: boolean = false
   ): Promise<PostWithProfile[] | null> => {
-    if (!user) return null;
+    if (!user || !ordinaryFeedEnabled) return null;
     if (requestInFlight.current) {
       if (forceRefresh) pendingRefresh.current = true;
       return null;
@@ -159,14 +178,14 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
         void fetchPosts(true, 0);
       }
     }
-  }, [user]);
+  }, [user, ordinaryFeedEnabled]);
 
   const handleAddReaction = async (postId: string, emoji: string) => {
     if (!user) return;
 
     const userName = user.user_metadata?.display_name || 'You';
 
-    setPostReactions(prev => ({
+    setVisibleReactions(prev => ({
       ...prev,
       [postId]: optimisticallyAddReaction(
         prev[postId] || [],
@@ -180,7 +199,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
 
     if (!success) {
       const reactions = await getPostReactions(postId, user.id);
-      setPostReactions(prev => ({
+      setVisibleReactions(prev => ({
         ...prev,
         [postId]: reactions,
       }));
@@ -190,7 +209,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
   const handleRemoveReaction = async (postId: string, emoji: string) => {
     if (!user) return;
 
-    setPostReactions(prev => ({
+    setVisibleReactions(prev => ({
       ...prev,
       [postId]: optimisticallyRemoveReaction(
         prev[postId] || [],
@@ -203,7 +222,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
 
     if (!success) {
       const reactions = await getPostReactions(postId, user.id);
-      setPostReactions(prev => ({
+      setVisibleReactions(prev => ({
         ...prev,
         [postId]: reactions,
       }));
@@ -316,7 +335,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
         }}
         contentContainerStyle={{ alignItems: 'center' }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />
+          showOrdinaryFeed ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} /> : undefined
         }
       >
         <View className="w-full max-w-3xl px-4 py-6">
@@ -331,12 +350,44 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
               <Text style={{ color: palette.text, fontFamily: 'Manrope_600SemiBold', fontSize: 23 }}>Around the pond</Text>
               <View style={{ flexDirection: 'row', backgroundColor: palette.surface, padding: 4, borderRadius: 24, borderWidth: 1, borderColor: palette.border }}>
                 {['New for you', 'All posts'].map((label, index) => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: allPosts === Boolean(index) }}
-                  onPress={() => setAllPosts(Boolean(index))} style={{ minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 20, backgroundColor: allPosts === Boolean(index) ? palette.surfaceMuted : 'transparent' }}>
+                  onPress={() => {
+                    if (index) backToFeed();
+                    setAllPosts(Boolean(index));
+                  }} style={{ minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 20, backgroundColor: allPosts === Boolean(index) ? palette.surfaceMuted : 'transparent' }}>
                   <Text style={{ color: allPosts === Boolean(index) ? palette.accent : palette.subtext, fontSize: 12 }}>{label}</Text>
                 </Pressable>)}
               </View>
             </View>
-            <Text style={{ color: palette.subtext, fontSize: 12 }}>{allPosts ? 'Every moment, in order.' : checkpoint ? 'Shared since you last marked your pond caught up.' : 'A few moments from your friends. Mark caught up when you’re ready.'}</Text>
+            <Text style={{ color: palette.subtext, fontSize: 12 }}>
+              {inPreview || !ordinaryFeedEnabled ? 'Catch-up preview. Read ten moments at a time.'
+                : allPosts ? 'Every moment, in order.'
+                : checkpoint ? 'Shared since you last marked your pond caught up.'
+                : 'A few moments from your friends. Mark caught up when you’re ready.'}
+            </Text>
+            {!allPosts && !inPreview && (
+              Platform.OS === 'web' && ordinaryFeedEnabled ? (
+                <Pressable accessibilityRole="link" {...{ href: CATCHUP_PREVIEW_HREF }}
+                  style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={{ color: palette.accent, textDecorationLine: 'underline' }}>Catch-up preview</Text>
+                </Pressable>
+              ) : preview.storageReady && (
+                <View className="items-start gap-2">
+                  <CatchupPreviewEntry canResume={preview.canResume}
+                    disabled={!checkpointReady || checkpointError || preview.loading || savingCheckpoint}
+                    onResume={preview.resumeReading} onStart={preview.start} />
+                  {!ordinaryFeedEnabled && (
+                    <Button variant="outline" onPress={backToFeed}><ButtonText>Back to feed</ButtonText></Button>
+                  )}
+                </View>
+              )
+            )}
+            {inPreview && preview.reading?.anchorLost && (
+              <Text accessibilityRole="alert" style={{ color: palette.subtext }}>
+                {preview.reading.posts.length
+                  ? 'Your saved moment is unavailable. Here’s the next older moment.'
+                  : 'Your saved moment is unavailable. There are no older new moments.'}
+              </Text>
+            )}
             {checkpointError && <View accessibilityRole="alert" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
               <Text style={{ color: palette.danger, fontSize: 12 }}>Your reading progress couldn’t sync.</Text>
               <Pressable accessibilityRole="button" onPress={() => void sync()} style={{ padding: 12 }}><Text style={{ color: palette.accent }}>Retry reading progress</Text></Pressable>
@@ -344,7 +395,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
           </View>
 
           {/* Divider or Refresh Button */}
-          {posts.length > 0 && showRefreshButton ? (
+          {showOrdinaryFeed && posts.length > 0 && showRefreshButton ? (
             <Animated.View
               entering={motionScale ? FadeIn.duration(800).delay(200) : undefined}
               exiting={motionScale ? FadeOut.duration(400) : undefined}
@@ -390,7 +441,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
             null
           )}
 
-          {feedError && failedOffset.current === 0 && (
+          {showOrdinaryFeed && feedError && failedOffset.current === 0 && (
             <View accessibilityRole="alert" className="bg-pond-surface border border-pond-border rounded-2xl p-5 mb-5">
               <Text className="text-pond-text font-body mb-3">{feedError}</Text>
               <Button isDisabled={refreshing || loadingMore || refreshingFeed} variant="outline"
@@ -399,13 +450,13 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
               </Button>
             </View>
           )}
-          {loading || (!checkpointReady && !checkpointError) ? (
+          {showOrdinaryFeed && (loading || (!checkpointReady && !checkpointError)) ? (
             <View className="py-8">
               <Text className="text-pond-subtext text-center text-base">
                 Loading posts...
               </Text>
             </View>
-          ) : posts.length > 0 ? (
+          ) : inPreview || (showOrdinaryFeed && posts.length > 0) ? (
             <>
               {days.map(day => (
                 <View key={day.date}>
@@ -418,8 +469,8 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
                       key={post.id}
                       post={post}
                       currentUserId={user?.id}
-                      reactions={postReactions[post.id] || []}
-                      commentPreview={postComments[post.id]}
+                      reactions={visibleReactions[post.id] || []}
+                      commentPreview={visibleComments[post.id]}
                       onAddReaction={(emoji) => handleAddReaction(post.id, emoji)}
                       onRemoveReaction={(emoji) => handleRemoveReaction(post.id, emoji)}
                     />
@@ -427,7 +478,26 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
                 </View>
               ))}
 
-              {(!allPosts && endOfCatchup || allPosts && !hasMore) && <View className="items-center py-10">
+              {inPreview && preview.paused && (
+                <View className="items-center gap-3 py-8">
+                  <Text accessibilityLiveRegion="polite" className="text-center text-pond-text-soft">
+                    {preview.storageError ? 'Your place couldn’t be saved on this device.' : 'Your place is saved.'}
+                  </Text>
+                  <CatchupPreviewEntry canResume={preview.canResume}
+                    disabled={!checkpointReady || checkpointError || savingCheckpoint}
+                    onResume={preview.resumeReading} onStart={preview.start} />
+                  <Button variant="outline" onPress={backToFeed}><ButtonText>Back to feed</ButtonText></Button>
+                </View>
+              )}
+              {inPreview && !preview.paused && (
+                <CatchupPreviewControls loading={preview.loading} failed={preview.failed}
+                  hasMore={Boolean(preview.reading?.next)} canMark={canMarkPreview}
+                  empty={!preview.reading?.posts.length} saving={savingCheckpoint}
+                  storageError={preview.storageError} markDisabled={!checkpointReady || checkpointError}
+                  onNext={preview.next} onRetry={preview.retry} onPause={preview.pause}
+                  markProblem={preview.markProblem} onReview={preview.review} onMark={preview.mark} />
+              )}
+              {showOrdinaryFeed && (!allPosts && endOfCatchup || allPosts && !hasMore) && <View className="items-center py-10">
                 <Text className="text-pond-accent text-xl mb-2">≈</Text>
                 <Text className="text-pond-text font-heading font-semibold">{!allPosts && newPosts.length === 0 ? 'You’re all caught up.' : 'A little space for the rest of your day.'}</Text>
                 <Text className="text-pond-subtext font-body text-sm mt-2">{!allPosts && newPosts.length === 0 ? 'Older moments are always here when you want them.' : 'That’s the end of these moments. Take your time.'}</Text>
@@ -447,7 +517,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
             </>
           ) : null}
 
-          {!loading && !feedError && posts.length === 0 && (
+          {showOrdinaryFeed && !loading && !feedError && posts.length === 0 && (
             <View className="py-16 bg-pond-surface rounded-3xl border border-pond-border-light p-10 shadow-soft text-center">
               <Text className="text-pond-text text-center text-xl font-heading font-semibold mb-3">
                 The pond is quiet.
