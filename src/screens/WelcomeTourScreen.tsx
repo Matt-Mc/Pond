@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import PondScreen, { PondScrollView } from '../components/PondScreen';
 import CreatePostBox from '../components/CreatePostBox';
 import TourFrog from '../components/TourFrog';
+import MomentInviteShare from '../components/MomentInviteShare';
 import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
@@ -16,7 +17,7 @@ const copy = {
   welcome: ['Welcome to Pond', 'Catch up with close friends. Share up to five moments a day, then mark caught up when you’re done reading.'],
   frog: ['Meet Frog', 'Pond’s mascot always accepts. Add Frog to practice making a friend. Frog will be included when you share with All friends.'],
   writing: ['Share your first moment', 'What’s one thing you’d tell a friend over coffee? Write a few lines, check who can see them, then tap Post.'],
-  invite: ['Invite a friend', 'Your first moment is posted. Send someone a personal invite so they can join your pond and reply.'],
+  invite: ['Your moment is posted', ''],
 };
 
 function TourButton({ label, onPress, primary, disabled }: {
@@ -49,6 +50,7 @@ export default function WelcomeTourScreen({ navigation, route }: ScreenProps<'We
   const { palette: p, motionScale } = usePondTheme();
   const toast = useToast();
   const [step, setStep] = useState(route.params.step);
+  const [momentId, setMomentId] = useState<string>();
   const [connected, setConnected] = useState(false);
   const [adding, setAdding] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
@@ -92,8 +94,8 @@ export default function WelcomeTourScreen({ navigation, route }: ScreenProps<'We
     if (invite) navigation.replace('Invites');
     else navigation.goBack();
   }
-  function button(label: string, onPress: () => void, primary = false) {
-    return <TourButton label={label} onPress={onPress} primary={primary} disabled={adding} />;
+  function button(label: string, onPress: () => void, primary = false, disabled = false) {
+    return <TourButton label={label} onPress={onPress} primary={primary} disabled={adding || disabled} />;
   }
   return <PondScreen variant="quiet" style={{ flex: 1 }}>
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -111,16 +113,19 @@ export default function WelcomeTourScreen({ navigation, route }: ScreenProps<'We
             {step === 'welcome' && <Image source={require('../../assets/jumping_frog.png')}
               accessible={false} resizeMode="contain" style={{ alignSelf: 'flex-start', width: 112, height: 96, marginBottom: 16 }} />}
             {step === 'frog' && <TourFrog jumping={celebrating} onLand={onLand} />}
-            <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontFamily: 'Merriweather_400Regular', fontSize: 32, lineHeight: 42, color: p.text }}>
+            <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={{ fontFamily: 'Merriweather_400Regular', fontSize: 32, lineHeight: 42, color: p.text, marginBottom: step === 'invite' ? 20 : 0 }}>
               {celebrating ? 'Frog accepted!' : copy[step][0]}
             </Text>
-            <Text style={{ marginTop: 12, marginBottom: 24, color: p.text, fontSize: 16, lineHeight: 25 }}>
+            {step !== 'invite' && <Text style={{ marginTop: 12, marginBottom: 24, color: p.text, fontSize: 16, lineHeight: 25 }}>
               {step === 'frog' && connected ? 'You’re friends with Frog. You can remove Frog anytime in Friends.' : copy[step][1]}
-            </Text>
+            </Text>}
             {step === 'writing' && <>
               {connected && <Text accessibilityLiveRegion="polite" style={{ color: p.accent, marginBottom: 12 }}>Frog is now in your friends list.</Text>}
-              <CreatePostBox startExpanded onPostCreated={() => go('invite')} />
+              <CreatePostBox startExpanded onPostCreated={postId => { setMomentId(postId); go('invite'); }} />
             </>}
+            {step === 'invite' && momentId && user && <View style={{ marginBottom: 16 }}>
+              <MomentInviteShare key={user.id + ':' + momentId} postId={momentId} userId={user.id} button={button} />
+            </View>}
             <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
               {step === 'welcome' && button('Get started', () => go('frog'), true)}
               {step === 'frog' && (connected ? button('Continue', () => go('writing'), true) : <>
@@ -128,7 +133,7 @@ export default function WelcomeTourScreen({ navigation, route }: ScreenProps<'We
                 {button('Skip this step', () => go('writing'))}
               </>)}
               {step === 'invite' && <>
-                {button('Invite a friend', () => void finish(true), true)}
+                {button('Send a general invite', () => void finish(true), !momentId)}
                 {button('Go to my feed', () => void finish(false))}
               </>}
             </View>
