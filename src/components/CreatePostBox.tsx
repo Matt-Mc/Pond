@@ -16,6 +16,8 @@ import PostContent from './PostContent';
 import PostEditor from './PostEditor';
 import EventForm from './EventForm';
 import PostAudiencePicker from './PostAudiencePicker';
+import WeeklyQuestion from './WeeklyQuestion';
+import { appendWeeklyQuestion, weeklyQuestionPreview } from '../lib/weeklyQuestion';
 import { usePersonalPonds } from '../lib/personalPonds';
 import { emptyEvent, eventFields } from '../lib/eventDetails';
 import { showConfirm } from '../lib/alerts';
@@ -308,6 +310,12 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePo
         <ComposerAction label={active.event ? 'Remove event' : 'Plan an event'} disabled={locked} onPress={toggleEvent} />
         <ComposerAction label="Preview" disabled={locked || !hasDraftContent(active)} onPress={() => { setPanel(null); setPreview(true); }} />
         <ComposerAction label={`Drafts (${savedDrafts.length})`} disabled={locked} onPress={() => setPanel('drafts')} />
+        {Platform.OS === 'web' && typeof window !== 'undefined' && weeklyQuestionPreview(window.location) &&
+          <WeeklyQuestion userId={userId} disabled={locked} onUse={question => {
+            if (busy.current || locked) return;
+            quietly(drafts.update({ content: appendWeeklyQuestion(active.content, question) }));
+            openWriter();
+          }} />}
       </View>}
       {(hasDraftContent(active) || drafts.status === 'error' || todayPostCount === 4) && <View style={{ paddingHorizontal: 20, paddingBottom: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         {(hasDraftContent(active) || drafts.status === 'error') && <Text accessibilityLiveRegion="polite" style={{ color: drafts.status === 'error' ? p.danger : p.subtext, fontSize: 12 }}>

@@ -122,3 +122,32 @@ test('Frog accepts only its own requests and account reading progress advances a
     assert.equal(await sync(member), newest);
   } finally { await db.close(); }
 });
+
+const { weeklyQuestion, appendWeeklyQuestion, weeklyQuestionPreview } = require('../src/lib/weeklyQuestion.ts');
+
+test('weekly questions rotate at local Monday midnight, including a DST transition and a new year', () => {
+  const timezone = process.env.TZ;
+  process.env.TZ = 'America/Toronto';
+  try {
+    const sunday = weeklyQuestion(new Date('2026-03-09T03:59:59.999Z'));
+    const monday = weeklyQuestion(new Date('2026-03-09T04:00:00Z'));
+    assert.deepEqual(sunday, weeklyQuestion(new Date('2026-03-02T05:00:00Z')));
+    assert.equal(sunday.nextMonday, Date.parse('2026-03-09T04:00:00Z'));
+    assert.equal(monday.week, sunday.week + 1);
+    assert.notEqual(monday.text, sunday.text);
+
+    assert.deepEqual(weeklyQuestion(new Date(2026, 11, 31)), weeklyQuestion(new Date(2027, 0, 1)));
+    assert.equal(weeklyQuestion(new Date(2027, 0, 4)).week, weeklyQuestion(new Date(2027, 0, 3)).week + 1);
+  } finally {
+    if (timezone === undefined) delete process.env.TZ;
+    else process.env.TZ = timezone;
+  }
+});
+
+test('weekly question preview requires the explicit loopback URL and appends without rewriting Markdown', () => {
+  assert.equal(weeklyQuestionPreview(new URL('http://localhost:8182/?weekly-question=1')), true);
+  assert.equal(weeklyQuestionPreview(new URL('http://localhost:8182/')), false);
+  assert.equal(weeklyQuestionPreview(new URL('https://pond.example/?weekly-question=1')), false);
+  assert.equal(appendWeeklyQuestion('', 'A question?'), 'A question?');
+  assert.equal(appendWeeklyQuestion('**Keep this.**\n\n- And this.', 'A question?'), '**Keep this.**\n\n- And this.\n\nA question?');
+});

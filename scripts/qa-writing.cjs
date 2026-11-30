@@ -11,13 +11,13 @@ const posts = Array.from({ length: 14 }, (_, i) => ({ id: 'post-' + i, user_id: 
   image_url: [], created_at: new Date(Date.now() - (i + 1) * 3600000).toISOString(), updated_at: stamp,
   profile_id: friendId, profile_display_name: 'Jamie Park', profile_avatar_url: null, profile_bio: '', profile_created_at: stamp, profile_updated_at: stamp }));
 
-async function fixtures(context, checkpoints = new Map()) {
-  const state = { failPost: false, dailyCount: 0, writes: [], offsets: [], friends: 0, legacySchema: false, legacyReads: 0 };
-  await context.addInitScript(({ user }) => {
+async function fixtures(context, checkpoints = new Map(), { expiresAt } = {}) {
+  const state = { failPost: false, dailyCount: 0, writes: [], offsets: [], friends: 0, legacySchema: false, legacyReads: 0, ponds: [] };
+  await context.addInitScript(({ user, expiresAt }) => {
     if (!localStorage.getItem('pond.appearance.v1')) localStorage.setItem('pond.appearance.v1', JSON.stringify({ lighting: 'day', atmosphere: 'still' }));
     localStorage.setItem('pwa-install-dismissed', String(Date.now() + 86400000));
-    if (!localStorage.getItem('sb-pond-preview-auth-token')) localStorage.setItem('sb-pond-preview-auth-token', JSON.stringify({ access_token: 'fixture', refresh_token: 'fixture', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user }));
-  }, { user });
+    if (!localStorage.getItem('sb-pond-preview-auth-token')) localStorage.setItem('sb-pond-preview-auth-token', JSON.stringify({ access_token: 'fixture', refresh_token: 'fixture', token_type: 'bearer', expires_in: 3600, expires_at: expiresAt ?? Math.floor(Date.now() / 1000) + 3600, user }));
+  }, { user, expiresAt });
   await context.route('https://pond-preview.supabase.co/**', async route => {
     const request = route.request(), u = new URL(request.url()), name = u.pathname.split('/').pop();
     let data = [], status = 200, headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range' };
@@ -28,6 +28,7 @@ async function fixtures(context, checkpoints = new Map()) {
       state.legacyReads++; status = 400; data = { code: '42703', message: 'column posts.event_title does not exist' };
     }
     else if (name === 'profiles') data = profile;
+    else if (name === 'personal_pond_choices') data = state.ponds;
     else if (name === 'user') data = user;
     else if (name === 'count_user_friends') data = state.friends;
     else if (name === 'friendships' && request.method() === 'POST') {
@@ -51,6 +52,9 @@ async function fixtures(context, checkpoints = new Map()) {
     } else if (name === 'profile_settings') data = { show_own_posts_in_feed: true, show_email: false, notifications_enabled: true, notify_comments: true, notify_friend_requests: true };
     else if (name === 'invite_codes') data = { id: 'invite', code: 'TESTPOND', user_id: uid, uses_count: 0, is_active: true, created_at: stamp };
     else if (name === 'admin_users') data = null;
+    else if (u.pathname.startsWith('/storage/v1/object/post-images/') && request.method() === 'POST') {
+      data = { Id: 'fixture-image', Key: 'post-images/' + u.pathname.split('/').slice(-2).join('/') };
+    }
     const single = request.headers().accept?.includes('vnd.pgrst.object');
     if (single && Array.isArray(data)) data = data[0] || null;
     await route.fulfill({ status, headers, body: JSON.stringify(data) });
