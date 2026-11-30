@@ -5,6 +5,7 @@ const { fixtures, uid } = require('./qa-writing.cjs');
 
 const url = process.env.POND_PREVIEW_URL || 'http://localhost:8082';
 assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
+const previewUrl = new URL('/?catchup=preview', url).href;
 const friend = '22222222-2222-4222-8222-222222222222';
 // Cross both local midnight and the repeated hour when Toronto leaves daylight saving time.
 const posts = Array.from({ length: 28 }, (_, index) => ({
@@ -56,7 +57,12 @@ async function check(browser, width, timezoneId) {
       });
       assert.equal(heading, expected[index]);
     }
+    await page.getByRole('link', { name: 'Catch-up preview', exact: true }).click();
+    await page.waitForURL(previewUrl);
+    await page.getByRole('button', { name: 'Try catch-up preview', exact: true }).waitFor();
+    assert.deepEqual(offsets, [0, 10, 10, 20]);
     console.log('PASS: automatic paging, retry, end of history, and local day groups at ' + width + 'px in ' + timezoneId + '. Offsets ' + JSON.stringify(offsets));
+    console.log('PASS: the feed link opens the preview chooser without another ordinary page at ' + width + 'px');
   } finally { await context.close(); }
 }
 
@@ -78,7 +84,7 @@ const later = {
 const alternate = { ...previewPosts[0], content: 'Only the other account sees this' };
 const alternateLater = { ...later, content: 'A new moment for the other account' };
 
-async function checkPreview(browser, width) {
+async function checkPreview(browser, width, readNext = false) {
   const context = await browser.newContext({ viewport: { width, height: 850 }, locale: 'en-US', timezoneId: 'America/Toronto', serviceWorkers: 'block' });
   const checkpoints = new Map([[uid, older.created_at]]);
   const calls = [], ordinaryOffsets = [], marks = [], reached = new Set();
@@ -146,7 +152,15 @@ async function checkPreview(browser, width) {
       await page.reload();
     }
 
-    await page.goto(url);
+    function assertFeedPageCount(phase, expected) {
+      const total = ordinaryOffsets.length + calls.length;
+      console.log(`${width}px ${phase}: ${JSON.stringify({ ordinaryOffsets, previewPages: calls.length, total })}`);
+      assert.equal(total, expected, phase);
+    }
+
+    await page.goto(previewUrl);
+    await button('Try catch-up preview').waitFor();
+    assertFeedPageCount('at preview entry', 0);
     await button('Try catch-up preview').click();
     await read(0, 9);
     await scrollToEnd();
@@ -154,17 +168,36 @@ async function checkPreview(browser, width) {
     assert.equal(await text(previewPosts[10].content).count(), 0);
     assert.equal(await button('Mark caught up').count(), 0);
     assert.equal(calls.length, 1);
+    if (readNext) {
+      assertFeedPageCount('before reading the next 10', 1);
+      const [response] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/rpc/get_catchup_preview_page')),
+        button('Read the next 10').click(),
+      ]);
+      assert.equal(response.status(), 200);
+      await read(10, 19);
+      await button('Read the next 10').waitFor();
+      assert.equal(await text(previewPosts[20].content).count(), 0);
+      assertFeedPageCount('after reading the next 10', 2);
+      await button('Pause here').click();
+      await button('Back to feed').click();
+      await page.getByRole('link', { name: 'Catch-up preview', exact: true }).waitFor();
+      await text(previewPosts[9].content).waitFor();
+      assert.deepEqual(ordinaryOffsets, [0]);
+      assert.equal(calls.length, 2);
+      assert.deepEqual(marks, []);
+      console.log('PASS: Back to feed starts ordinary paging at ' + width + 'px');
+      return;
+    }
     if (process.env.POND_QA_FEED_SCREENSHOTS) {
       await page.screenshot({ path: path.join(process.env.POND_QA_FEED_SCREENSHOTS, 'preview-' + width + '.png') });
     }
     await button('Pause here').click();
     await button('Resume where you stopped').waitFor();
     await scrollToEnd();
-    assert.equal(calls.length, 1);
-    assert.deepEqual(ordinaryOffsets, [0]);
+    assertFeedPageCount('through first pause', 1);
     assert.deepEqual(marks, []);
     assert.equal(checkpoints.get(uid), older.created_at);
-    console.log('PASS: first 10, scroll and pause used one preview page at ' + width + 'px');
 
     available = [later, ...available];
     await page.reload();
@@ -230,12 +263,15 @@ async function checkPreview(browser, width) {
     await text(later.content).waitFor();
     assert.equal(calls.length, 8);
     assert.equal(await text(previewPosts[0].content).count(), 0);
+    assert.deepEqual(ordinaryOffsets, []);
     await button('All posts').click();
+    await text(previewPosts[0].content).waitFor();
     await scrollToEnd();
     await text(previewPosts[18].content).waitFor();
     await scrollToEnd();
     await text(older.content).waitFor();
     assert.equal(calls.length, 8);
+    assert.deepEqual(ordinaryOffsets, [0, 10, 20]);
     console.log('PASS: reload, stable cursor retry, tied timestamps, account isolation, older fallback, 28 moments reachable, snapshot mark, later arrivals and All posts at ' + width + 'px');
     console.log('Preview page calls: 1 start, 1 resume, 1 failed next and 1 retry, 2 in the other account, 1 fallback resume, 1 new snapshot');
   } finally {
@@ -248,8 +284,10 @@ async function checkPreview(browser, width) {
   if (process.argv[2]) assert.ok([390, 1280].includes(previewWidth), 'Use --preview=390 or --preview=1280');
   const browser = await chromium.launch({ executablePath: process.env.POND_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
   try {
-    if (previewWidth) await checkPreview(browser, previewWidth);
-    else {
+    if (previewWidth) {
+      await checkPreview(browser, previewWidth);
+      await checkPreview(browser, previewWidth, true);
+    } else {
       await check(browser, 1280, 'America/Toronto');
       await check(browser, 390, 'Asia/Tokyo');
     }
