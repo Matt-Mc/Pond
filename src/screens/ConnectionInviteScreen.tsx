@@ -68,6 +68,7 @@ export default function ConnectionInviteScreen({ navigation, inviteKey, onFinish
       const visiblePosts = supabase.from('posts').select('id').eq('user_id', connection.inviterId);
       if (connection.kind === 'moment') {
         const target = connection.postId ? await visiblePosts.eq('id', connection.postId).maybeSingle() : null;
+        if (target?.error) throw target.error;
         if (!mounted.current) return;
         postId = target?.data?.id;
         if (!postId) setResult('You’re connected. This moment is unavailable.');

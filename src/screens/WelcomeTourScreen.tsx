@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import PondScreen, { PondScrollView } from '../components/PondScreen';
 import CreatePostBox from '../components/CreatePostBox';
 import TourFrog from '../components/TourFrog';
@@ -10,7 +9,8 @@ import { useAuth } from '../lib/AuthContext';
 import { useToast } from '../lib/ToastContext';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
 import { checkFriendshipStatus, FROG_ID, sendFriendRequest } from '../lib/friendships';
-import { ScreenProps, TourStep } from '../navigation/types';
+import { ScreenProps } from '../navigation/types';
+import { saveTourProgress, TourProgress, TourStep } from '../lib/welcomeTourProgress';
 
 const steps: TourStep[] = ['welcome', 'frog', 'writing', 'invite'];
 const copy = {
@@ -49,14 +49,15 @@ export default function WelcomeTourScreen({ navigation, route }: ScreenProps<'We
   const { user } = useAuth();
   const { palette: p, motionScale } = usePondTheme();
   const toast = useToast();
-  const [step, setStep] = useState(route.params.step);
-  const [momentId, setMomentId] = useState<string>();
+  const [progress, setProgress] = useState(route.params);
+  const { step } = progress;
+  const momentId = progress.step === 'invite' ? progress.postId : undefined;
   const [connected, setConnected] = useState(false);
   const [adding, setAdding] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const addingRef = useRef(false);
   const index = steps.indexOf(step);
-  const key = `pond.welcome.v1:${user?.id}`;
+  const userId = user?.id;
   useEffect(() => {
     let active = true;
     if (step === 'frog' && user) void checkFriendshipStatus(user.id, FROG_ID).then(result => {
@@ -65,14 +66,15 @@ export default function WelcomeTourScreen({ navigation, route }: ScreenProps<'We
     return () => { active = false; };
   }, [step, user?.id]);
 
-  const go = useCallback((next: TourStep) => {
+  const go = useCallback((next: TourProgress) => {
     Keyboard.dismiss();
     setCelebrating(false);
-    setStep(next);
-    void AsyncStorage.setItem(key, next).catch(() => toast.showWarning('Your tour progress couldn’t be saved on this device.'));
-  }, [key, toast]);
+    if (userId) void saveTourProgress(userId, next)
+      .catch(() => toast.showWarning('Your tour progress couldn’t be saved on this device.'));
+    setProgress(next);
+  }, [userId, toast]);
   const onLand = useCallback(() => {
-    if (navigation.isFocused()) go('writing');
+    if (navigation.isFocused()) go({ step: 'writing' });
   }, [go, navigation]);
   async function addFrog() {
     if (!user || addingRef.current) return;
@@ -89,7 +91,7 @@ export default function WelcomeTourScreen({ navigation, route }: ScreenProps<'We
     } finally { addingRef.current = false; setAdding(false); }
   }
   async function finish(invite: boolean) {
-    try { await AsyncStorage.setItem(key, 'dismissed'); }
+    try { if (userId) await saveTourProgress(userId, 'dismissed'); }
     catch { toast.showWarning('Your tour preference couldn’t be saved.'); }
     if (invite) navigation.replace('Invites');
     else navigation.goBack();
@@ -103,7 +105,7 @@ export default function WelcomeTourScreen({ navigation, route }: ScreenProps<'We
         <View testID="tour-page" style={{ width: '100%', maxWidth: 560, paddingBottom: 24 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text style={{ flex: 1, fontFamily: 'Manrope_700Bold', color: p.accent }}>Step {index + 1} of 4</Text>
-            {(step === 'frog' || step === 'writing') && button('Back', () => go(steps[index - 1]))}
+            {(step === 'frog' || step === 'writing') && button('Back', () => go({ step: step === 'frog' ? 'welcome' : 'frog' }))}
             {step !== 'invite' && button('Leave tour', () => navigation.goBack())}
           </View>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 12, marginBottom: 36 }}>
@@ -121,16 +123,16 @@ export default function WelcomeTourScreen({ navigation, route }: ScreenProps<'We
             </Text>}
             {step === 'writing' && <>
               {connected && <Text accessibilityLiveRegion="polite" style={{ color: p.accent, marginBottom: 12 }}>Frog is now in your friends list.</Text>}
-              <CreatePostBox startExpanded onPostCreated={postId => { setMomentId(postId); go('invite'); }} />
+              <CreatePostBox startExpanded onPostCreated={postId => go({ step: 'invite', postId })} />
             </>}
             {step === 'invite' && momentId && user && <View style={{ marginBottom: 16 }}>
               <MomentInviteShare key={user.id + ':' + momentId} postId={momentId} userId={user.id} button={button} />
             </View>}
             <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-              {step === 'welcome' && button('Get started', () => go('frog'), true)}
-              {step === 'frog' && (connected ? button('Continue', () => go('writing'), true) : <>
+              {step === 'welcome' && button('Get started', () => go({ step: 'frog' }), true)}
+              {step === 'frog' && (connected ? button('Continue', () => go({ step: 'writing' }), true) : <>
                 {button(adding ? 'Adding Frog…' : 'Add Frog', addFrog, true)}
-                {button('Skip this step', () => go('writing'))}
+                {button('Skip this step', () => go({ step: 'writing' }))}
               </>)}
               {step === 'invite' && <>
                 {button('Send a general invite', () => void finish(true), !momentId)}

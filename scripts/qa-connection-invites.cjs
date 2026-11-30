@@ -44,11 +44,21 @@ async function publishFromTour(page, selected = false) {
   await page.getByText('Step 4 of 4').waitFor();
 }
 
-async function sendMoment(browser, key, { retry = false, selected = false } = {}) {
+async function reloadSender(page, id) {
+  await page.evaluate(accountId => {
+    const key = 'sb-pond-preview-auth-token';
+    const session = JSON.parse(localStorage.getItem(key));
+    session.user.id = accountId;
+    localStorage.setItem(key, JSON.stringify(session));
+  }, id);
+  await page.reload();
+}
+
+async function sendMoment(browser, key, { retry = false, resume = false, selected = false } = {}) {
   const context = await browser.newContext({ ...phone, permissions: ['clipboard-read', 'clipboard-write'] });
   try {
     const state = await fixtures(context);
-    const preShare = [], creates = [];
+    const preShare = [], creates = [], eligibilityChecks = [];
     const pond = { id: 'book-club', name: 'Book club', owner_id: host, recipient_ids: [emailId], recipient_names: ['Alex'] };
     context.on('request', request => {
       const name = new URL(request.url()).pathname.split('/').pop();
@@ -61,6 +71,7 @@ async function sendMoment(browser, key, { retry = false, selected = false } = {}
       if (request.method() !== 'GET' || params.get('select') !== 'pond_id,recipient_ids') return route.fallback();
       assert.equal(params.get('id'), 'eq.' + target.id);
       assert.equal(params.get('user_id'), 'eq.' + host);
+      eligibilityChecks.push(params.get('id'));
       assert.equal(state.writes.length, 1);
       const { pond_id = null, recipient_ids = null } = state.writes[0];
       return fixtureResponse(route, [{ pond_id, recipient_ids }]);
@@ -106,7 +117,26 @@ async function sendMoment(browser, key, { retry = false, selected = false } = {}
       if (retry) {
         await page.getByRole('alert').filter({ hasText: /Couldn’t create your invite link/ }).waitFor();
         assert.equal(state.writes.length, 1);
-        await button(page, 'Retry invite').click();
+        if (resume) {
+          await page.evaluate(accountId => localStorage.setItem('pond.welcome.v1:' + accountId, 'invite'), googleId);
+          await reloadSender(page, googleId);
+          await button(page, 'Continue your Pond tour').click();
+          await page.getByText('Step 4 of 4').waitFor();
+          await button(page, 'Send a general invite').waitFor();
+          assert.equal(await openShare.count(), 0, 'the other account keeps its legacy general invite step');
+          assert.equal(eligibilityChecks.length, 1, 'the other account never checks the sender’s post');
+
+          await reloadSender(page, host);
+          await button(page, 'Continue your Pond tour').click();
+          await page.getByText('Step 4 of 4').waitFor();
+          await openShare.waitFor({ timeout: 5000 });
+          assert.deepEqual(eligibilityChecks, ['eq.' + target.id, 'eq.' + target.id],
+            'resuming the original account rechecks the published moment');
+          assert.equal(state.writes.length, 1, 'resuming must not publish another post');
+          await openShare.click();
+        } else {
+          await button(page, 'Retry invite').click();
+        }
       }
       const link = page.getByText(inviteUrl(key), { exact: true });
       await link.waitFor();
@@ -136,7 +166,7 @@ async function sendMoment(browser, key, { retry = false, selected = false } = {}
 function recipientScenario(browser, { id = emailId, key = keyFor(1), kind = 'targeted' } = {}) {
   const user = { id, email: id + '@example.test', aud: 'authenticated', role: 'authenticated',
     created_at: stamp, user_metadata: {}, app_metadata: {}, identities: [] };
-  const state = { acceptRequests: 0, postReads: [], replies: [], errors: [], emailReturn: '', googleReturn: '' };
+  const state = { acceptRequests: 0, inviteUses: 0, postReads: [], replies: [], errors: [], emailReturn: '', googleReturn: '' };
   async function open() {
     const context = await browser.newContext(phone);
     await context.routeWebSocket('wss://pond-preview.supabase.co/**', () => {});
@@ -164,18 +194,20 @@ function recipientScenario(browser, { id = emailId, key = keyFor(1), kind = 'tar
         assert.deepEqual(request.postDataJSON(), { p_key: key });
         state.acceptRequests++;
         if (kind === 'used') return fixtureResponse(route, { message: 'Invite unavailable' }, 400);
+        if (state.acceptRequests === 1 && kind !== 'signup') state.inviteUses++;
         data = [{
           inviter_id: host, connection_status: kind === 'signup' ? 'pending' : 'accepted',
           ...(!baseline && {
             is_targeted: !['general', 'general-retry', 'signup'].includes(kind),
-            target_post_id: ['targeted', 'inaccessible'].includes(kind) ? target.id : null,
+            target_post_id: ['targeted', 'targeted-retry', 'inaccessible'].includes(kind) ? target.id : null,
           }),
         }];
       } else if (name === 'posts' && method === 'GET') {
         const params = url.searchParams;
         const postId = params.get('id')?.replace(/^eq\./, '');
         state.postReads.push({ postId, order: params.get('order'), select: params.get('select') });
-        if (kind === 'general-retry' && state.postReads.length === 1) {
+        const exactLookup = postId === target.id && params.get('select') === 'id';
+        if (state.postReads.length === 1 && (kind === 'general-retry' || (kind === 'targeted-retry' && exactLookup))) {
           return fixtureResponse(route, { message: 'Temporarily unavailable' }, 503);
         }
         const visible = kind === 'general-retry' ? [] : ['deleted', 'inaccessible'].includes(kind) ? moments.slice(0, 2) : moments;
@@ -213,13 +245,24 @@ async function join(scenario) {
   return visit;
 }
 
-async function replyToMoment(scenario, visit, expected) {
+async function replyToMoment(scenario, visit, expected, retryLookup = false) {
   const { state, user } = scenario;
   const { page } = visit;
   await button(page, 'Accept connection').waitFor();
   assert.equal(state.acceptRequests, 0);
   assert.deepEqual(state.postReads, []);
   await button(page, 'Accept connection').click();
+  if (retryLookup) {
+    const retryable = page.getByRole('alert').filter({ hasText: /Couldn’t finish opening your invitation/ });
+    const unavailable = page.getByText(/This moment is unavailable/);
+    await retryable.or(unavailable).waitFor();
+    assert.equal(await retryable.count(), 1, 'a 503 must leave the exact-moment lookup retryable');
+    assert.equal(await unavailable.count(), 0);
+    assert.equal(state.acceptRequests, 1);
+    assert.equal(state.inviteUses, 1);
+    assert.deepEqual(state.replies, []);
+    await button(page, 'Accept connection').click();
+  }
   await page.getByText(expected.content, { exact: true }).waitFor();
   for (const post of moments.filter(post => post !== expected)) {
     assert.equal(await page.getByText(post.content, { exact: true }).count(), 0);
@@ -230,11 +273,13 @@ async function replyToMoment(scenario, visit, expected) {
   await box.press('Enter');
   await page.getByText(content, { exact: true }).waitFor();
   assert.deepEqual(state.replies, [{ post_id: expected.id, user_id: user.id, content }]);
-  assert.equal(state.acceptRequests, 1);
+  assert.equal(state.acceptRequests, retryLookup ? 2 : 1);
+  assert.equal(state.inviteUses, 1);
   assert.deepEqual(state.errors, []);
   if (!baseline) {
-    assert.deepEqual(state.postReads.slice(0, 2).map(({ postId, select }) => [postId, select]),
-      [[target.id, 'id'], [target.id, '*']]);
+    const expectedReads = retryLookup ? ['id', 'id', '*'] : ['id', '*'];
+    assert.deepEqual(state.postReads.slice(0, expectedReads.length).map(({ postId, select }) => [postId, select]),
+      expectedReads.map(select => [target.id, select]));
     assert.ok(state.postReads.every(read => read.postId === target.id));
   }
 }
@@ -266,6 +311,22 @@ async function googleJourney(browser, key) {
     await replyToMoment(scenario, google, target);
     assert.equal(scenario.state.googleReturn, inviteUrl(key));
   } finally { await google.context.close(); }
+}
+
+async function checkExactLookupRetry(browser) {
+  const key = keyFor(5);
+  const scenario = recipientScenario(browser, { key, kind: 'targeted-retry' });
+  const visit = await scenario.open();
+  try {
+    await visit.page.goto(inviteUrl(key) + callback);
+    await replyToMoment(scenario, visit, target, true);
+    console.log('PASS: a failed exact-post lookup retries on the same invite, consumes one use and sends one reply to the original moment.');
+  } finally { await visit.context.close(); }
+}
+
+async function checkSenderResume(browser) {
+  await sendMoment(browser, keyFor(4), { retry: true, resume: true });
+  console.log('PASS: reload after failed creation restores the original account’s moment, rechecks eligibility and retries without republishing.');
 }
 
 async function checkRecipientFallback(browser, { key, kind }) {
@@ -315,6 +376,8 @@ async function checkRecipientFallback(browser, { key, kind }) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.POND_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
   try {
+    if (process.argv.includes('--sender-reload')) return await checkSenderResume(browser);
+    if (process.argv.includes('--recipient-retry')) return await checkExactLookupRetry(browser);
     const emailKey = keyFor(1), googleKey = keyFor(2);
     const preShare = await sendMoment(browser, emailKey, { retry: !baseline });
     await emailJourney(browser, emailKey);
@@ -326,6 +389,8 @@ async function checkRecipientFallback(browser, { key, kind }) {
     await sendMoment(browser, googleKey);
     await googleJourney(browser, googleKey);
     await sendMoment(browser, keyFor(3), { selected: true });
+    await checkSenderResume(browser);
+    await checkExactLookupRetry(browser);
     for (const [index, kind] of ['expired', 'used', 'skip', 'deleted', 'inaccessible', 'general', 'general-retry', 'signup'].entries()) {
       await checkRecipientFallback(browser, { key: kind === 'signup' ? 'TESTPOND' : keyFor(index + 10), kind });
       console.log('PASS: ' + kind + ' invitation.');

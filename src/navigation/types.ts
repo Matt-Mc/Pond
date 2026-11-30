@@ -1,7 +1,7 @@
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-export type TourStep = 'welcome' | 'frog' | 'writing' | 'invite';
+import type { TourProgress } from '../lib/welcomeTourProgress';
 
 export type RootStackParamList = {
     Landing: undefined;
@@ -10,7 +10,7 @@ export type RootStackParamList = {
     PrivacyPolicy: undefined;
     TermsOfUse: undefined;
     Feed: undefined;
-    WelcomeTour: { step: TourStep };
+    WelcomeTour: TourProgress;
     Profile: undefined;
     Settings: undefined;
     UserProfile: { userId: string };
