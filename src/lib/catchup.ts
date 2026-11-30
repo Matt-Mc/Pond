@@ -1,5 +1,34 @@
 import { PostWithProfile } from '../types/database';
 
+export type CatchupCursor = { at: string; id: string };
+export type CatchupPageRequest =
+  | { kind: 'start'; after: string | null }
+  | { kind: 'resume' | 'next'; after: string | null; through: string; cursor: CatchupCursor };
+export type CatchupResume = { after: string | null; through: string; anchor: CatchupCursor };
+
+const validTime = (value: unknown): value is string =>
+  typeof value === 'string' && Number.isFinite(Date.parse(value));
+
+const validId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+
+export function parseCatchupResume(raw: string | null): CatchupResume | null {
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== 'object' || !('after' in value) ||
+        !('through' in value) || !('anchor' in value)) return null;
+    const { after, through, anchor } = value;
+    if (!validTime(through) || (after !== null && !validTime(after)) ||
+        !anchor || typeof anchor !== 'object' || !('at' in anchor) ||
+        !('id' in anchor) || !validTime(anchor.at) || !validId(anchor.id)) return null;
+    if (comparePostTimes(anchor.at, through) > 0 || (after && comparePostTimes(anchor.at, after) <= 0)) return null;
+    return { after, through, anchor: { at: anchor.at, id: anchor.id } };
+  } catch {
+    return null;
+  }
+}
+
 export function parseCheckpoint(raw: string | null): string | null {
   if (raw === null) return null;
   if (!Number.isFinite(Date.parse(raw))) throw new Error('Invalid reading checkpoint');
