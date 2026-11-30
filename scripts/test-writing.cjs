@@ -123,7 +123,7 @@ test('Frog accepts only its own requests and account reading progress advances a
   } finally { await db.close(); }
 });
 
-const { weeklyQuestion, appendWeeklyQuestion, weeklyQuestionPreview } = require('../src/lib/weeklyQuestion.ts');
+const { weeklyQuestion, weeklyQuestionPreview } = require('../src/lib/weeklyQuestion.ts');
 
 test('weekly questions rotate at local Monday midnight, including a DST transition and a new year', () => {
   const timezone = process.env.TZ;
@@ -144,10 +144,8 @@ test('weekly questions rotate at local Monday midnight, including a DST transiti
   }
 });
 
-test('weekly question preview requires the explicit loopback URL and appends without rewriting Markdown', () => {
+test('weekly question preview requires the explicit loopback URL', () => {
   assert.equal(weeklyQuestionPreview(new URL('http://localhost:8182/?weekly-question=1')), true);
   assert.equal(weeklyQuestionPreview(new URL('http://localhost:8182/')), false);
   assert.equal(weeklyQuestionPreview(new URL('https://pond.example/?weekly-question=1')), false);
-  assert.equal(appendWeeklyQuestion('', 'A question?'), 'A question?');
-  assert.equal(appendWeeklyQuestion('**Keep this.**\n\n- And this.', 'A question?'), '**Keep this.**\n\n- And this.\n\nA question?');
 });

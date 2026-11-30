@@ -4,5 +4,6 @@ export interface PostEditorProps {
   disabled?: boolean;
   showFormatting: boolean;
   focusRequest?: number;
+  placeholder?: string;
   onImages?: (uris: string[]) => void;
 }

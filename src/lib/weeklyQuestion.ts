@@ -16,10 +16,6 @@ export function weeklyQuestion(now: Date) {
   return { week, text: questions[index], nextMonday: nextMonday.getTime() };
 }
 
-export function appendWeeklyQuestion(content: string, question: string) {
-  return content ? content + '\n\n' + question : question;
-}
-
 export function weeklyQuestionPreview(location: Pick<Location, 'hostname' | 'search'>) {
   return ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
     new URLSearchParams(location.search).get('weekly-question') === '1';

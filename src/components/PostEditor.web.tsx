@@ -5,7 +5,7 @@ import { Markdown } from '@tiptap/markdown';
 import Placeholder from '@tiptap/extension-placeholder';
 import { PostEditorProps } from './PostEditor.types';
 
-export default function PostEditor({ value, onChange, disabled, focusRequest, onImages, showFormatting }: PostEditorProps) {
+export default function PostEditor({ value, onChange, disabled, focusRequest, onImages, placeholder, showFormatting }: PostEditorProps) {
   const change = useRef(onChange);
   const addImages = useRef(onImages);
   change.current = onChange;
@@ -14,12 +14,13 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
   const [url, setUrl] = useState('');
   const [linkError, setLinkError] = useState('');
   const [more, setMore] = useState(false);
+  const hasCustomPlaceholder = placeholder !== undefined;
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, underline: false,
         link: { openOnClick: false, defaultProtocol: 'https', protocols: ['http', 'https', 'mailto'] } }),
       Markdown,
-      Placeholder.configure({ placeholder: 'What’s on your mind?' }),
+      ...(hasCustomPlaceholder ? [] : [Placeholder.configure({ placeholder: 'What’s on your mind?' })]),
     ],
     content: value,
     contentType: 'markdown',
@@ -27,7 +28,8 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
     shouldRerenderOnTransaction: true,
     onUpdate: ({ editor }) => change.current(editor.isEmpty ? '' : editor.getMarkdown()),
     editorProps: {
-      attributes: { class: 'pond-prose pond-editor', role: 'textbox', 'aria-label': 'Your post', 'aria-multiline': 'true', spellcheck: 'true' },
+      attributes: { class: 'pond-prose pond-editor', role: 'textbox', 'aria-label': 'Your post', 'aria-multiline': 'true', spellcheck: 'true',
+        ...(hasCustomPlaceholder ? { 'aria-placeholder': placeholder } : {}) },
       handlePaste: (_view, event) => {
         const files = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith('image/'));
         if (!files.length) return false;
@@ -94,6 +96,12 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
       <div><button type="submit" disabled={disabled}>Apply link</button><button type="button" onClick={() => { setLinkOpen(false); editor.commands.focus(); }}>Cancel</button></div>
       {linkError && <span role="alert">{linkError}</span>}
     </form>}
-    <EditorContent editor={editor} />
+    {hasCustomPlaceholder ? <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      {editor.isEmpty && <div aria-hidden="true" className="pond-editor"
+        style={{ gridArea: '1 / 1', color: 'rgb(var(--pond-subtext))', pointerEvents: 'none', userSelect: 'none' }}>
+        {placeholder}
+      </div>}
+      <EditorContent editor={editor} style={{ gridArea: '1 / 1' }} />
+    </div> : <EditorContent editor={editor} />}
   </div>;
 }

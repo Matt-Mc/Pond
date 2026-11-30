@@ -16,8 +16,7 @@ import PostContent from './PostContent';
 import PostEditor from './PostEditor';
 import EventForm from './EventForm';
 import PostAudiencePicker from './PostAudiencePicker';
-import WeeklyQuestion from './WeeklyQuestion';
-import { appendWeeklyQuestion, weeklyQuestionPreview } from '../lib/weeklyQuestion';
+import { weeklyQuestion, weeklyQuestionPreview } from '../lib/weeklyQuestion';
 import { usePersonalPonds } from '../lib/personalPonds';
 import { emptyEvent, eventFields } from '../lib/eventDetails';
 import { showConfirm } from '../lib/alerts';
@@ -90,8 +89,24 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePo
   const full = todayPostCount !== null && todayPostCount >= 5;
   const locked = isPosting || addingImages || !drafts.ready;
   const expanded = opened || hasDraftContent(active);
+  const [question, setQuestion] = useState(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && weeklyQuestionPreview(window.location)) {
+      return weeklyQuestion(new Date());
+    }
+  });
+  const nextMonday = question?.nextMonday;
   const openWriter = () => { setPanel(null); setOpened(true); setPreview(false); setEditorFocus(value => value + 1); };
   React.useEffect(() => { setShowFormatting(false); setEventError(''); }, [active.id]);
+  React.useEffect(() => {
+    if (nextMonday === undefined) return;
+    const refresh = () => setQuestion(weeklyQuestion(new Date()));
+    const timer = setTimeout(refresh, Math.max(0, nextMonday - Date.now()));
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [nextMonday]);
 
   const refreshCount = React.useCallback(async () => {
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
@@ -276,6 +291,7 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePo
       </View>}
       <View style={{ display: preview ? 'none' : 'flex' }}>
         <PostEditor key={active.id} value={active.content} onChange={content => quietly(drafts.update({ content }))} disabled={locked}
+          placeholder={question?.text}
           showFormatting={showFormatting} focusRequest={editorFocus} onImages={uris => { void addImages(uris); }} />
       </View>
       {preview && <View testID="post-preview" style={{ padding: 20, minHeight: 112 }}>
@@ -310,12 +326,6 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePo
         <ComposerAction label={active.event ? 'Remove event' : 'Plan an event'} disabled={locked} onPress={toggleEvent} />
         <ComposerAction label="Preview" disabled={locked || !hasDraftContent(active)} onPress={() => { setPanel(null); setPreview(true); }} />
         <ComposerAction label={`Drafts (${savedDrafts.length})`} disabled={locked} onPress={() => setPanel('drafts')} />
-        {Platform.OS === 'web' && typeof window !== 'undefined' && weeklyQuestionPreview(window.location) &&
-          <WeeklyQuestion userId={userId} disabled={locked} onUse={question => {
-            if (busy.current || locked) return;
-            quietly(drafts.update({ content: appendWeeklyQuestion(active.content, question) }));
-            openWriter();
-          }} />}
       </View>}
       {(hasDraftContent(active) || drafts.status === 'error' || todayPostCount === 4) && <View style={{ paddingHorizontal: 20, paddingBottom: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         {(hasDraftContent(active) || drafts.status === 'error') && <Text accessibilityLiveRegion="polite" style={{ color: drafts.status === 'error' ? p.danger : p.subtext, fontSize: 12 }}>
