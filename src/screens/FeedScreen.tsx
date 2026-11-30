@@ -60,17 +60,16 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
   const motionAllowed = useRef(motionScale > 0);
   motionAllowed.current = motionScale > 0;
   const postsRef = useRef<PostWithProfile[]>([]);
-  const { checkpoint, ready: checkpointReady, failed: checkpointError, saving: savingCheckpoint, sync } = useCatchup(accountId);
+  const { checkpoint, ready: checkpointReady, failed: checkpointError, saving: savingCheckpoint, sync, markPreview } = useCatchup(accountId);
   const [allPosts, setAllPosts] = useState(false);
   const [ordinaryFeedEnabled, setOrdinaryFeedEnabled] = useState(() =>
     Platform.OS !== 'web' || typeof window === 'undefined' ||
     new URLSearchParams(window.location.search).get('catchup') !== 'preview'
   );
-  const preview = useCatchupPreview(accountId, checkpoint);
+  const preview = useCatchupPreview(accountId, checkpoint, markPreview);
   const inPreview = preview.open && !allPosts;
   const showOrdinaryFeed = ordinaryFeedEnabled && !inPreview;
-  const previewThrough = preview.reading?.through;
-  const canMarkPreview = Boolean(previewThrough && preview.reading && !preview.reading.next);
+  const canMarkPreview = Boolean(preview.reading?.through && !preview.reading.next);
   const setVisibleReactions = inPreview ? preview.setReactions : setPostReactions;
   const visibleReactions = inPreview ? preview.reactions : postReactions;
   const visibleComments = inPreview ? preview.comments : postComments;
@@ -101,13 +100,6 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
   function backToFeed() {
     preview.close();
     setOrdinaryFeedEnabled(true);
-  }
-
-  async function markPreviewCaughtUp() {
-    if (previewThrough && canMarkPreview && !preview.paused && !preview.loading && !preview.failed &&
-        checkpointReady && !checkpointError && !savingCheckpoint && await sync(previewThrough)) {
-      preview.close();
-    }
   }
 
   const onNavigateToSettings = () => navigation.navigate('Settings');
@@ -503,7 +495,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
                   empty={!preview.reading?.posts.length} saving={savingCheckpoint}
                   storageError={preview.storageError} markDisabled={!checkpointReady || checkpointError}
                   onNext={preview.next} onRetry={preview.retry} onPause={preview.pause}
-                  onMark={markPreviewCaughtUp} />
+                  markProblem={preview.markProblem} onReview={preview.review} onMark={preview.mark} />
               )}
               {showOrdinaryFeed && (!allPosts && endOfCatchup || allPosts && !hasMore) && <View className="items-center py-10">
                 <Text className="text-pond-accent text-xl mb-2">≈</Text>

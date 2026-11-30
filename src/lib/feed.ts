@@ -76,12 +76,13 @@ export async function getCatchupPreviewPage(
   accountId: string,
   request: CatchupPageRequest,
 ): Promise<{ through: string | null; posts: PostWithProfile[]; next: CatchupCursor | null }> {
+  const cursor = 'cursor' in request ? request.cursor : null;
   const { data, error } = await supabase.rpc('get_catchup_preview_page', {
     p_account_id: accountId,
     p_after: request.after,
     p_through: request.kind === 'start' ? null : request.through,
-    p_cursor_at: request.kind === 'start' ? null : request.cursor.at,
-    p_cursor_id: request.kind === 'start' ? null : request.cursor.id,
+    p_cursor_at: cursor?.at ?? null,
+    p_cursor_id: cursor?.id ?? null,
     p_include_cursor: request.kind === 'resume',
   });
   if (error) throw error;

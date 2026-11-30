@@ -84,7 +84,42 @@ const later = {
 const alternate = { ...previewPosts[0], content: 'Only the other account sees this' };
 const alternateLater = { ...later, content: 'A new moment for the other account' };
 
-async function checkPreview(browser, width, readNext = false) {
+async function checkLeavingPreview(browser, width) {
+  const context = await browser.newContext({ viewport: { width, height: 850 }, serviceWorkers: 'block' });
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const isPreviewPage = url => url.endsWith('/rpc/get_catchup_preview_page');
+  try {
+    await fixtures(context);
+    await context.route('**/rest/v1/rpc/get_catchup_preview_page', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await held;
+      return route.fulfill({ json: { through: later.created_at, rows: [later], has_more: false } });
+    });
+    const page = await context.newPage();
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.goto(previewUrl);
+    await Promise.all([
+      page.waitForRequest(request => request.method() === 'POST' && isPreviewPage(request.url())),
+      button('Try catch-up preview').click(),
+    ]);
+    await button('All posts').click();
+    await page.getByText('A quiet moment 0', { exact: true }).waitFor();
+    const response = page.waitForResponse(resp => isPreviewPage(resp.url()));
+    release();
+    await (await response).finished();
+    await button('New for you').click();
+    await page.getByRole('link', { name: 'Catch-up preview', exact: true }).waitFor({ timeout: 3500 });
+    assert.equal(await page.getByText(later.content, { exact: true }).count(), 0);
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), 'pond.catchup-preview.v1:' + uid), null);
+    console.log(`PASS: leaving a pending preview keeps ordinary New for you and ignores the late page and save at ${width}px`);
+  } finally {
+    release();
+    await context.close();
+  }
+}
+
+async function checkPreview(browser, width, scenario = 'pause') {
   const context = await browser.newContext({ viewport: { width, height: 850 }, locale: 'en-US', timezoneId: 'America/Toronto', serviceWorkers: 'block' });
   const checkpoints = new Map([[uid, older.created_at]]);
   const calls = [], ordinaryOffsets = [], marks = [], reached = new Set();
@@ -96,6 +131,19 @@ async function checkPreview(browser, width, readNext = false) {
       const { p_user_id, p_through } = route.request().postDataJSON();
       if (p_through) marks.push({ account: p_user_id, through: p_through });
       return route.fallback();
+    });
+    await context.route('**/rest/v1/rpc/mark_catchup_preview', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const { p_account_id, p_through, p_offered_ids } = route.request().postDataJSON();
+      assert.equal(p_account_id, requestAccount(route.request()));
+      const accountPosts = p_account_id === uid ? available : otherPosts;
+      const checkpoint = checkpoints.get(p_account_id);
+      const hasUnoffered = accountPosts.some(post => (!checkpoint || Date.parse(post.created_at) > Date.parse(checkpoint)) &&
+        Date.parse(post.created_at) <= Date.parse(p_through) && !p_offered_ids.includes(post.id));
+      if (hasUnoffered) return route.fulfill({ json: null });
+      marks.push({ account: p_account_id, through: p_through });
+      checkpoints.set(p_account_id, p_through);
+      return route.fulfill({ json: p_through });
     });
     await context.route('**/rest/v1/rpc/get_feed_page', async route => {
       if (route.request().method() !== 'POST') return route.fallback();
@@ -168,7 +216,7 @@ async function checkPreview(browser, width, readNext = false) {
     assert.equal(await text(previewPosts[10].content).count(), 0);
     assert.equal(await button('Mark caught up').count(), 0);
     assert.equal(calls.length, 1);
-    if (readNext) {
+    if (scenario === 'next') {
       assertFeedPageCount('before reading the next 10', 1);
       const [response] = await Promise.all([
         page.waitForResponse(response => response.url().endsWith('/rpc/get_catchup_preview_page')),
@@ -200,6 +248,9 @@ async function checkPreview(browser, width, readNext = false) {
     assert.equal(checkpoints.get(uid), older.created_at);
 
     available = [later, ...available];
+    const visibleBeforeResume = { ...previewPosts[9], id: 'cccccccc-cccc-4ccc-8ccc-000000000000', content: 'Newly visible at the resume timestamp' };
+    const visibleAfterResume = { ...previewPosts[5], id: 'dddddddd-dddd-4ddd-8ddd-000000000000', content: 'Newly visible after the final page' };
+    if (scenario === 'review') available.splice(10, 0, visibleBeforeResume);
     await page.reload();
     await button('Resume where you stopped').click();
     await read(9, 18);
@@ -209,6 +260,34 @@ async function checkPreview(browser, width, readNext = false) {
     assert.equal(previewPosts[9].created_at, previewPosts[10].created_at);
     assert.equal(await text(previewPosts[8].content).count(), 0);
     assert.equal(await text(later.content).count(), 0);
+
+    if (scenario === 'review') {
+      await button('Read the next 10').click();
+      await read(19, 27);
+      available.splice(6, 0, visibleAfterResume);
+      await button('Mark caught up').click();
+      await button('Review unread moments').waitFor();
+      assert.equal(await button('Mark caught up').count(), 0);
+      assert.equal(await text(visibleBeforeResume.content).count(), 0);
+      assert.equal(await text(visibleAfterResume.content).count(), 0);
+      assert.equal(checkpoints.get(uid), older.created_at);
+      assert.deepEqual(marks, []);
+      await button('Review unread moments').click();
+      await text(visibleAfterResume.content).waitFor();
+      assert.equal(calls.at(-1).p_through, previewPosts[0].created_at);
+      assert.equal(calls.at(-1).p_cursor_id, null);
+      await button('Read the next 10').click();
+      await text(visibleBeforeResume.content).waitFor();
+      await button('Read the next 10').click();
+      await read(27, 27);
+      assert.equal(await text(later.content).count(), 0);
+      await button('Mark caught up').click();
+      await button('Try catch-up preview').waitFor();
+      assert.deepEqual(marks, [{ account: uid, through: previewPosts[0].created_at }]);
+      assert.equal(checkpoints.get(uid), previewPosts[0].created_at);
+      console.log(`PASS: marking at ${width}px waits for review of moments that became visible before and after resume`);
+      return;
+    }
 
     failNext = true;
     await button('Read the next 10').click();
@@ -285,8 +364,10 @@ async function checkPreview(browser, width, readNext = false) {
   const browser = await chromium.launch({ executablePath: process.env.POND_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe' });
   try {
     if (previewWidth) {
+      await checkLeavingPreview(browser, previewWidth);
       await checkPreview(browser, previewWidth);
-      await checkPreview(browser, previewWidth, true);
+      await checkPreview(browser, previewWidth, 'next');
+      await checkPreview(browser, previewWidth, 'review');
     } else {
       await check(browser, 1280, 'America/Toronto');
       await check(browser, 390, 'Asia/Tokyo');

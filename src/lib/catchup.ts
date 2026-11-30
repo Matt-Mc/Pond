@@ -3,8 +3,9 @@ import { PostWithProfile } from '../types/database';
 export type CatchupCursor = { at: string; id: string };
 export type CatchupPageRequest =
   | { kind: 'start'; after: string | null }
+  | { kind: 'review'; after: string | null; through: string }
   | { kind: 'resume' | 'next'; after: string | null; through: string; cursor: CatchupCursor };
-export type CatchupResume = { after: string | null; through: string; anchor: CatchupCursor };
+export type CatchupResume = { after: string | null; through: string; anchor: CatchupCursor; offeredIds: string[] };
 
 const validTime = (value: unknown): value is string =>
   typeof value === 'string' && Number.isFinite(Date.parse(value));
@@ -23,7 +24,9 @@ export function parseCatchupResume(raw: string | null): CatchupResume | null {
         !anchor || typeof anchor !== 'object' || !('at' in anchor) ||
         !('id' in anchor) || !validTime(anchor.at) || !validId(anchor.id)) return null;
     if (comparePostTimes(anchor.at, through) > 0 || (after && comparePostTimes(anchor.at, after) <= 0)) return null;
-    return { after, through, anchor: { at: anchor.at, id: anchor.id } };
+    const offeredIds = 'offeredIds' in value && Array.isArray(value.offeredIds) && value.offeredIds.every(validId)
+      ? value.offeredIds : [];
+    return { after, through, anchor: { at: anchor.at, id: anchor.id }, offeredIds };
   } catch {
     return null;
   }

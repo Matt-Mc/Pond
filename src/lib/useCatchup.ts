@@ -50,6 +50,20 @@ export function useCatchup(userId: string) {
     }
   }, [legacyKey, userId]);
 
+  async function markPreview(through: string, offeredIds: string[]): Promise<boolean> {
+    const { data, error } = await supabase.rpc('mark_catchup_preview', {
+      p_account_id: userId,
+      p_through: through,
+      p_offered_ids: offeredIds,
+    });
+    if (error) throw error;
+    if (data === null) return false;
+    if (typeof data !== 'string') throw new Error('Invalid reading checkpoint');
+    const saved = parseCheckpoint(data);
+    setCheckpoint(previous => previous && comparePostTimes(previous, data) > 0 ? previous : saved);
+    return true;
+  }
+
   useFocusEffect(useCallback(() => {
     void sync();
     const subscription = AppState.addEventListener('change', state => {
@@ -57,5 +71,5 @@ export function useCatchup(userId: string) {
     });
     return () => subscription.remove();
   }, [sync]));
-  return { checkpoint, ready, failed, saving, sync };
+  return { checkpoint, ready, failed, saving, sync, markPreview };
 }

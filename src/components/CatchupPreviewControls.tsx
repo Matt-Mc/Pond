@@ -24,7 +24,7 @@ export function CatchupPreviewEntry({ canResume, disabled, onResume, onStart }: 
 }
 
 export function CatchupPreviewControls({
-  loading, failed, hasMore, canMark, empty, saving, storageError, markDisabled, onNext, onRetry, onPause, onMark,
+  loading, failed, hasMore, canMark, empty, saving, storageError, markDisabled, markProblem, onNext, onRetry, onPause, onReview, onMark,
 }: {
   loading: boolean;
   failed: boolean;
@@ -34,9 +34,11 @@ export function CatchupPreviewControls({
   saving: boolean;
   storageError: boolean;
   markDisabled: boolean;
+  markProblem: 'review' | 'failed' | null;
   onNext: () => void;
   onRetry: () => void;
   onPause: () => void;
+  onReview: () => void;
   onMark: () => void;
 }) {
   const { palette } = usePondTheme();
@@ -57,12 +59,23 @@ export function CatchupPreviewControls({
       {!loading && !failed && (
         <>
           {hasMore && <Button onPress={onNext}><ButtonText>Read the next 10</ButtonText></Button>}
-          {!hasMore && (
+          {!hasMore && markProblem !== 'review' && (
             <Text className="text-center text-pond-text font-heading font-semibold">
               {empty ? 'There are no new moments here.' : 'You’ve reached the end of these moments.'}
             </Text>
           )}
-          {canMark && (
+          {markProblem === 'review' && (
+            <View className="items-center gap-2">
+              <Text accessibilityRole="alert" className="text-center text-pond-text-soft">More unread moments are now available. Review them before marking caught up.</Text>
+              <Button onPress={onReview}><ButtonText>Review unread moments</ButtonText></Button>
+            </View>
+          )}
+          {markProblem === 'failed' && (
+            <Text accessibilityRole="alert" className="text-center text-pond-text-soft">
+              Your reading progress couldn’t sync. Try marking caught up again.
+            </Text>
+          )}
+          {canMark && markProblem !== 'review' && (
             <Button isDisabled={markDisabled || saving} onPress={onMark}><ButtonText>
               {saving ? 'Saving your place…' : 'Mark caught up'}
             </ButtonText></Button>
