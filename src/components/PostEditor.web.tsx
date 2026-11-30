@@ -5,7 +5,7 @@ import { Markdown } from '@tiptap/markdown';
 import Placeholder from '@tiptap/extension-placeholder';
 import { PostEditorProps } from './PostEditor.types';
 
-export default function PostEditor({ value, onChange, disabled, focusRequest, onImages, showFormatting }: PostEditorProps) {
+export default function PostEditor({ value, onChange, disabled, focusRequest, onImages, placeholder, showFormatting }: PostEditorProps) {
   const change = useRef(onChange);
   const addImages = useRef(onImages);
   change.current = onChange;
@@ -14,12 +14,21 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
   const [url, setUrl] = useState('');
   const [linkError, setLinkError] = useState('');
   const [more, setMore] = useState(false);
+  const hasCustomPlaceholder = placeholder !== undefined;
+  const placeholderStyle: (React.CSSProperties & { '--pond-weekly-question': string }) | undefined =
+    hasCustomPlaceholder ? { '--pond-weekly-question': JSON.stringify(placeholder) } : undefined;
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3] }, underline: false,
         link: { openOnClick: false, defaultProtocol: 'https', protocols: ['http', 'https', 'mailto'] } }),
       Markdown,
-      Placeholder.configure({ placeholder: 'What’s on your mind?' }),
+      Placeholder.configure(hasCustomPlaceholder ? {
+        placeholder: '',
+        emptyEditorClass: '',
+        emptyNodeClass: 'pond-weekly-placeholder-node',
+        includeChildren: true,
+        showOnlyWhenEditable: false,
+      } : { placeholder: 'What’s on your mind?' }),
     ],
     content: value,
     contentType: 'markdown',
@@ -27,7 +36,8 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
     shouldRerenderOnTransaction: true,
     onUpdate: ({ editor }) => change.current(editor.isEmpty ? '' : editor.getMarkdown()),
     editorProps: {
-      attributes: { class: 'pond-prose pond-editor', role: 'textbox', 'aria-label': 'Your post', 'aria-multiline': 'true', spellcheck: 'true' },
+      attributes: { class: 'pond-prose pond-editor', role: 'textbox', 'aria-label': 'Your post', 'aria-multiline': 'true', spellcheck: 'true',
+        ...(hasCustomPlaceholder ? { 'aria-placeholder': placeholder } : {}) },
       handlePaste: (_view, event) => {
         const files = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith('image/'));
         if (!files.length) return false;
@@ -67,7 +77,8 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
     } catch { setLinkError('Use a website address or an email link.'); }
   };
 
-  return <div className="pond-editor-shell">
+  return <div className="pond-editor-shell" style={placeholderStyle}
+    data-weekly-placeholder={hasCustomPlaceholder && editor.isEmpty ? '' : undefined}>
     {showFormatting && <div className="pond-format-bar" role="group" aria-label="Text formatting">
       {tool('Bold', <b>B</b>, editor.isActive('bold'), () => editor.chain().focus().toggleBold().run())}
       {tool('Italic', <i>I</i>, editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run())}

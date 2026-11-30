@@ -16,6 +16,7 @@ import PostContent from './PostContent';
 import PostEditor from './PostEditor';
 import EventForm from './EventForm';
 import PostAudiencePicker from './PostAudiencePicker';
+import { weeklyQuestion, weeklyQuestionPreview } from '../lib/weeklyQuestion';
 import { usePersonalPonds } from '../lib/personalPonds';
 import { emptyEvent, eventFields } from '../lib/eventDetails';
 import { showConfirm } from '../lib/alerts';
@@ -88,8 +89,24 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePo
   const full = todayPostCount !== null && todayPostCount >= 5;
   const locked = isPosting || addingImages || !drafts.ready;
   const expanded = opened || hasDraftContent(active);
+  const [question, setQuestion] = useState(() => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && weeklyQuestionPreview(window.location)) {
+      return weeklyQuestion(new Date());
+    }
+  });
+  const nextMonday = question?.nextMonday;
   const openWriter = () => { setPanel(null); setOpened(true); setPreview(false); setEditorFocus(value => value + 1); };
   React.useEffect(() => { setShowFormatting(false); setEventError(''); }, [active.id]);
+  React.useEffect(() => {
+    if (nextMonday === undefined) return;
+    const refresh = () => setQuestion(weeklyQuestion(new Date()));
+    const timer = setTimeout(refresh, Math.max(0, nextMonday - Date.now()));
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [nextMonday]);
 
   const refreshCount = React.useCallback(async () => {
     const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
@@ -274,6 +291,7 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePo
       </View>}
       <View style={{ display: preview ? 'none' : 'flex' }}>
         <PostEditor key={active.id} value={active.content} onChange={content => quietly(drafts.update({ content }))} disabled={locked}
+          placeholder={question?.text}
           showFormatting={showFormatting} focusRequest={editorFocus} onImages={uris => { void addImages(uris); }} />
       </View>
       {preview && <View testID="post-preview" style={{ padding: 20, minHeight: 112 }}>

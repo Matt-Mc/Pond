@@ -137,6 +137,14 @@ html { background: rgb(var(--pond-page)); }
   color: rgb(var(--pond-subtext)); content: attr(data-placeholder); float: left;
   height: 0; pointer-events: none;
 }
+[data-weekly-placeholder] .pond-weekly-placeholder-node::after {
+  content: var(--pond-weekly-question);
+  display: block;
+  margin-top: -1lh;
+  color: rgb(var(--pond-subtext));
+  pointer-events: none;
+  user-select: none;
+}
 .pond-prose strong { font-weight: 700; font-family: 'Manrope_700Bold', sans-serif; }
 .pond-prose em { font-style: italic; }
 .pond-prose h1, .pond-prose h2, .pond-prose h3 {
