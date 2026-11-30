@@ -24,6 +24,7 @@ const pastedText = 'I finally finished the shelf in our kitchen.';
 
 const editorFor = page => page.getByRole('textbox', { name: 'Your post', exact: true });
 const button = (page, name) => page.getByRole('button', { name, exact: true });
+const hintFor = page => page.locator('.pond-editor[aria-hidden="true"], [data-weekly-placeholder] .pond-weekly-placeholder-node');
 
 async function openBrowserPage(context, url) {
   const page = await context.newPage();
@@ -59,7 +60,7 @@ async function measureOpening(page, requests, label) {
 }
 
 async function verifyEmpty(page, question) {
-  await page.getByText(question, { exact: true }).waitFor();
+  await hintFor(page).waitFor();
   const editor = editorFor(page);
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Your post');
   assert.equal(await editor.getAttribute('aria-placeholder'), question);
@@ -73,8 +74,34 @@ async function capture(page, file) {
     const box = await control.boundingBox();
     assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844);
   }
-  await page.screenshot({ path: path.join(evidence, file), scale: 'css', caret: 'initial', animations: 'disabled' });
+  const png = await page.screenshot({ path: path.join(evidence, file), scale: 'css', caret: 'initial', animations: 'disabled' });
   console.log('Saved 390 x 844 screenshot', file);
+  return png;
+}
+
+async function placeholderInk(page, screenshot) {
+  const hidden = await page.addStyleTag({ content: '.pond-editor { --pond-subtext: 0 0 0 / 0 !important; }' });
+  const withoutHint = await page.screenshot({ scale: 'css', caret: 'initial' });
+  await hidden.evaluate(style => style.remove());
+  return page.evaluate(async ([shown, hidden]) => {
+    const pixels = async png => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + png;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, canvas.width, canvas.height).data;
+    };
+    const [visiblePixels, hiddenPixels] = await Promise.all([pixels(shown), pixels(hidden)]);
+    let count = 0;
+    for (let i = 0; i < visiblePixels.length; i += 4) {
+      if (visiblePixels[i] + 25 < hiddenPixels[i]) count++;
+    }
+    return count;
+  }, [screenshot.toString('base64'), withoutHint.toString('base64')]);
 }
 
 async function clear(editor) {
@@ -135,7 +162,7 @@ async function run() {
     assert.equal(await book(page), null, 'opening writes no draft');
     assert.equal(await button(page, 'Post').isDisabled(), true);
     assert.deepEqual(state.writes, []);
-    await capture(page, 'empty-focused.png');
+    const emptyInk = await placeholderInk(page, await capture(page, 'empty-focused.png'));
 
     await button(page, 'More').click();
     await button(page, 'Format text').waitFor();
@@ -151,7 +178,7 @@ async function run() {
     assert.ok(!(await page.evaluate(() => navigator.clipboard.readText())).includes(sundayQuestion));
 
     await editor.pressSequentially(typedText);
-    await page.getByText(sundayQuestion, { exact: true }).waitFor({ state: 'hidden' });
+    await hintFor(page).waitFor({ state: 'hidden' });
     assert.equal(await editor.innerText(), typedText);
     assert.equal(await button(page, 'Post').isEnabled(), true);
     await saved(page);
@@ -168,6 +195,23 @@ async function run() {
       await format.click();
       await verifyEmpty(page, sundayQuestion);
       assert.equal(await button(page, 'Post').isDisabled(), true);
+      if (name === 'Quote') {
+        const quoteInk = await placeholderInk(page, await capture(page, 'quote-active.png'));
+        console.log('Weekly question ink pixels, plain:', emptyInk, 'quote:', quoteInk);
+        assert.ok(emptyInk > 0 && quoteInk >= emptyInk * 0.9, 'Empty Quote must paint the full weekly question');
+        const quote = editor.locator('blockquote');
+        await quote.tap({ position: { x: 30, y: 16 } });
+        await page.keyboard.type('Quoted text');
+        await hintFor(page).waitFor({ state: 'hidden' });
+        assert.equal((await quote.innerText()).trim(), 'Quoted text');
+        await saved(page);
+        assert.equal(activeDraft(await book(page)).content.trim(), '> Quoted text');
+        await editor.press('Home');
+        await editor.press('Shift+End');
+        await editor.press('Backspace');
+        await verifyEmpty(page, sundayQuestion);
+        assert.equal(await format.getAttribute('aria-pressed'), 'true');
+      }
       await format.click();
       await verifyEmpty(page, sundayQuestion);
     }
@@ -180,7 +224,7 @@ async function run() {
     await verifyEmpty(page, sundayQuestion);
     await page.evaluate(text => navigator.clipboard.writeText(text), pastedText);
     await editor.press('Control+v');
-    await page.getByText(sundayQuestion, { exact: true }).waitFor({ state: 'hidden' });
+    await hintFor(page).waitFor({ state: 'hidden' });
     assert.equal(await editor.innerText(), pastedText);
     await addPhoto(page);
     await button(page, 'Share with All friends').click();
@@ -197,7 +241,7 @@ async function run() {
     await button(page, 'Remove photo 1').waitFor();
     await button(page, 'Share with Close Circle').waitFor();
     assert.equal(await editor.innerText(), pastedText);
-    assert.equal(await page.getByText(sundayQuestion, { exact: true }).count(), 0);
+    assert.equal(await hintFor(page).count(), 0);
     assert.deepEqual(await book(page), before);
 
     await switchAccount(page, otherUser);
@@ -218,7 +262,7 @@ async function run() {
     assert.ok(remaining > 0, 'clock starts before Monday');
     await page.clock.fastForward(remaining);
     await page.waitForFunction(question => document.querySelector('[role="textbox"][aria-label="Your post"]')?.getAttribute('aria-placeholder') === question, mondayQuestion);
-    assert.equal(await page.getByText(mondayQuestion, { exact: true }).count(), 0);
+    assert.equal(await hintFor(page).count(), 0);
     assert.equal(await editor.innerText(), pastedText);
     assert.deepEqual(await book(page), before);
     assert.deepEqual(state.writes, [], 'authored draft has not been published');
