@@ -1,21 +1,62 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, SharedValue, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import type { FrogConditions } from '../lib/frogSceneTypes';
+import type { PondThemePalette } from '../lib/theme/pondTheme';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
+import PondFrogArt from './PondFrogArt';
+import usePondFrog from './usePondFrog';
 
 export type SceneVariant = 'hero' | 'content' | 'quiet';
 interface PondSceneProps { variant?: SceneVariant; scrollY?: SharedValue<number>; active?: boolean }
+const overscanX = 20;
+const overscanY = 56;
+const sceneHeight = 1000;
+const heroCardWidth = 540;
+
+function frogPlacement(width: number, height: number, viewBoxWidth: number, variant: SceneVariant) {
+  const pixelsPerUnit = Math.max(
+    (width + 2 * overscanX) / viewBoxWidth,
+    (height + 2 * overscanY) / sceneHeight,
+  );
+  const hero = variant === 'hero';
+  const heroGutter = (width - heroCardWidth) / 2;
+  const compactHero = hero && heroGutter < 185 * pixelsPerUnit;
+  // xMidYMax slice centers the scene horizontally and pins its bottom below the viewport.
+  const screenToSceneX = (left: number) => 800 + (left - width / 2) / pixelsPerUnit;
+  const screenToSceneY = (top: number) => sceneHeight + (top - height - overscanY) / pixelsPerUnit;
+  if (compactHero) {
+    const y = screenToSceneY(Platform.OS === 'web' ? 180 : 160);
+    return { x: screenToSceneX(Math.min(105, width * 0.27)), y, scale: 0.6 / pixelsPerUnit, waterOffset: y - 760 };
+  }
+  if (hero) {
+    return { x: screenToSceneX(heroGutter - 48 * pixelsPerUnit), y: 812, scale: 0.88, waterOffset: 0 };
+  }
+  return {
+    x: screenToSceneX(Math.min(64, width * 0.14)),
+    y: Math.min(912, screenToSceneY(height - 24)),
+    scale: Math.min(0.55, 0.58 / pixelsPerUnit),
+    waterOffset: 0,
+  };
+}
+
+function FrogActor({ id, light, motion, palette }: FrogConditions & { id: string; palette: PondThemePalette }) {
+  const frame = usePondFrog({ light, motion });
+  return <G id={id}><PondFrogArt frame={frame} palette={palette} /></G>;
+}
+
 export default function PondScene({ variant = 'content', scrollY, active = true }: PondSceneProps) {
-  const { palette: p, nightBlend, motionScale, appearance } = usePondTheme();
+  const { palette: p, phase, nightBlend, motionScale, appearance } = usePondTheme();
   const { width, height } = useWindowDimensions();
+  const [bounds, setBounds] = useState<{ width: number; height: number }>();
   const id = useId().replace(/:/g, '');
   const drift = useSharedValue(0);
   const pointerX = useSharedValue(0);
   const pointerY = useSharedValue(0);
   const isTouch = Platform.OS !== 'web' || width < 768 || (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
-  const amount = active ? motionScale * (isTouch ? 0.5 : 1) : 0;
-  const cap = variant === 'hero' ? 48 : variant === 'content' ? 20 : 8;
+  const amount = active && variant !== 'quiet' ? motionScale * (isTouch ? 0.5 : 1) : 0;
+  const cap = variant === 'hero' ? 48 : 20;
   const rich = appearance.atmosphere === 'full' && variant !== 'quiet';
   useEffect(() => {
     if (amount) drift.value = withRepeat(withTiming(1, { duration: 18000, easing: Easing.inOut(Easing.sin) }), -1, true);
@@ -49,9 +90,15 @@ export default function PondScene({ variant = 'content', scrollY, active = true 
       { translateX: amount * (pointerX.value * 5 - drift.value * 4) },
     ],
   }));
-  const viewBox = width < 600 ? '280 0 1040 1000' : '0 0 1600 1000';
+  const viewBoxWidth = width < 600 ? 1040 : 1600;
+  const viewBox = `${800 - viewBoxWidth / 2} 0 ${viewBoxWidth} ${sceneHeight}`;
+  const frog = frogPlacement(bounds?.width ?? width, bounds?.height ?? height, viewBoxWidth, variant);
+  const frogMotion: FrogConditions['motion'] = !active || !motionScale || variant === 'quiet'
+    ? 'still'
+    : variant === 'content' || appearance.atmosphere === 'gentle' ? 'gentle' : 'full';
   const opacity = variant === 'hero' ? 1 : variant === 'content' ? 0.52 : 0.22;
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    onLayout={({ nativeEvent: { layout } }) => setBounds({ width: layout.width, height: layout.height })}
     style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} testID="pond-scene">
     <Animated.View style={[styles.layer, far, { opacity }]}>
       <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMax slice">
@@ -62,10 +109,12 @@ export default function PondScene({ variant = 'content', scrollY, active = true 
           <RadialGradient id={id + 'light'}><Stop offset="0" stopColor={p.light} stopOpacity=".4" /><Stop offset="1" stopColor={p.light} stopOpacity="0" /></RadialGradient>
         </Defs>
         <Ellipse cx="1190" cy="340" rx="440" ry="370" fill={'url(#' + id + 'light)'} />
-        <Path d="M-80 620 Q180 515 470 622 T1040 620 T1680 565 V1080 H-80Z" fill={p.water} opacity=".35" />
-        <Path d="M-80 710 Q220 585 600 705 T1200 683 T1680 700 V1080 H-80Z" fill={'url(#' + id + 'water)'} />
-        <Path d="M-80 760 Q230 675 540 755 T1200 744 T1680 760" fill="none" stroke={p.pageSoft} strokeWidth="2" opacity=".65" />
-        <Path d="M-80 900 Q270 818 620 888 T1200 877 T1680 840 V1080 H-80Z" fill={p.waterDeep} opacity=".25" />
+        <G transform={`translate(0 ${frog.waterOffset})`}>
+          <Path d={`M-80 620 Q180 515 470 622 T1040 620 T1680 565 V${1080 - frog.waterOffset} H-80Z`} fill={p.water} opacity=".35" />
+          <Path d={`M-80 710 Q220 585 600 705 T1200 683 T1680 700 V${1080 - frog.waterOffset} H-80Z`} fill={'url(#' + id + 'water)'} />
+          <Path d="M-80 760 Q230 675 540 755 T1200 744 T1680 760" fill="none" stroke={p.pageSoft} strokeWidth="2" opacity=".65" />
+          <Path d={`M-80 900 Q270 818 620 888 T1200 877 T1680 840 V${1080 - frog.waterOffset} H-80Z`} fill={p.waterDeep} opacity=".25" />
+        </G>
         {nightBlend > 0.5 && <Circle cx="1190" cy="250" r="32" fill={p.light} opacity=".65" />}
       </Svg>
     </Animated.View>
@@ -85,6 +134,16 @@ export default function PondScene({ variant = 'content', scrollY, active = true 
           <Path d="M1270 922 Q1245 907 1255 889 Q1270 894 1270 912 Q1274 884 1288 887 Q1296 911 1270 922Z" />
           <Ellipse cx="1271" cy="922" rx="15" ry="4" fill={p.light} />
         </G>}
+        <G transform={`translate(${frog.x} ${frog.y}) scale(${frog.scale})`}>
+          <Path
+            id={`pond-frog-pad-${id}`}
+            d="M2 5 L31 -12 C-8 -23 -52 -10 -49 4 C-42 24 33 23 46 6Z"
+            fill={p.lily}
+            stroke={p.reed}
+            strokeWidth={2}
+          />
+          <FrogActor id={`pond-frog-actor-${id}`} light={phase} motion={frogMotion} palette={p} />
+        </G>
       </Svg>
     </Animated.View>
     <Animated.View style={[styles.layer, near, { opacity }]}>
@@ -105,4 +164,6 @@ export default function PondScene({ variant = 'content', scrollY, active = true 
     </Animated.View>
   </View>;
 }
-const styles = StyleSheet.create({ layer: { ...StyleSheet.absoluteFillObject, top: -56, bottom: -56, left: -20, right: -20 } });
+const styles = StyleSheet.create({
+  layer: { ...StyleSheet.absoluteFillObject, top: -overscanY, bottom: -overscanY, left: -overscanX, right: -overscanX },
+});
