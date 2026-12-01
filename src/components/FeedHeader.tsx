@@ -8,7 +8,7 @@ import { useToast } from '../lib/ToastContext';
 import NotificationBell from './NotificationBell';
 import { getUnreadCount } from '../lib/notifications';
 import { Button, ButtonText } from '../../components/ui/button';
-import { Input, InputField } from '../../components/ui/input';
+import { HeaderSearchInput, InputField } from '../../components/ui/input';
 import { Pressable } from '../../components/ui/pressable';
 
 // Enable LayoutAnimation for Android
@@ -120,10 +120,10 @@ export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, o
 
         {/* Search bar */}
         <View className="flex-1 mx-2 sm:mx-4" style={{ zIndex: 100 }}>
-          <Input
+          <HeaderSearchInput
             variant="rounded"
             size="md"
-            className="border-pond-border bg-pond-surface-muted data-[focus=true]:bg-pond-surface px-4"
+            className="px-4"
           >
             <InputField
               className="text-base text-pond-text placeholder:text-pond-subtext"
@@ -134,7 +134,7 @@ export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, o
               onSubmitEditing={handleSearchSubmit}
               returnKeyType="search"
             />
-          </Input>
+          </HeaderSearchInput>
           {isSearching && (
             <Text className="text-pond-on-header text-sm px-2 mt-1">...</Text>
           )}

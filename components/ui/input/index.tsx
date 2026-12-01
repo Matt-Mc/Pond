@@ -1,7 +1,7 @@
 'use client';
 import React from 'react';
 import { createInput } from '@gluestack-ui/core/input/creator';
-import { View, Pressable, TextInput } from 'react-native';
+import { Platform, View, Pressable, TextInput } from 'react-native';
 import { tva } from '@gluestack-ui/utils/nativewind-utils';
 import {
   withStyleContext,
@@ -119,6 +119,33 @@ const Input = React.forwardRef<React.ComponentRef<typeof UIInput>, IInputProps>(
   }
 );
 
+type HeaderSearchInputProps = Omit<IInputProps, 'variant'> & {
+  variant?: 'outline' | 'rounded';
+};
+
+function HeaderSearchInput({ className = '', variant = 'outline', ...props }: HeaderSearchInputProps) {
+  const edgeClass = Platform.OS === 'web' ? 'pond-header-search' : 'data-[focus=true]:border-2';
+  const input = (
+    <Input
+      {...props}
+      variant={variant}
+      className={`bg-pond-surface-muted data-[focus=true]:bg-pond-surface ${edgeClass} ${className}`}
+    />
+  );
+
+  if (Platform.OS === 'web') return input;
+
+  return (
+    <View className="relative">
+      <View
+        pointerEvents="none"
+        className={`absolute -inset-px border border-pond-on-header ${variant === 'rounded' ? 'rounded-full' : 'rounded'}`}
+      />
+      {input}
+    </View>
+  );
+}
+
 type IInputIconProps = React.ComponentProps<typeof UIInput.Icon> &
   VariantProps<typeof inputIconStyle> & {
     className?: string;
@@ -214,4 +241,4 @@ InputIcon.displayName = 'InputIcon';
 InputSlot.displayName = 'InputSlot';
 InputField.displayName = 'InputField';
 
-export { Input, InputField, InputIcon, InputSlot };
+export { HeaderSearchInput, Input, InputField, InputIcon, InputSlot };
