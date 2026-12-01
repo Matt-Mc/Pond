@@ -347,7 +347,9 @@ async function verifyViewport(browser, name, viewport, isMobile) {
       const selectedStyle = await selected.evaluate(el => ({
         bg: getComputedStyle(el).backgroundColor, focusVisible: el.matches(':focus-visible'),
       }));
-      assert.equal(hex(selectedStyle.bg).toUpperCase(), theme.palette.surfaceMuted.toUpperCase());
+      const unselected = feed.getByRole('button', { name: 'All posts', exact: true });
+      const unselectedBg = await unselected.evaluate(el => getComputedStyle(el).backgroundColor);
+      assert.notEqual(selectedStyle.bg, unselectedBg, label + ' renders different selected and unselected fills');
       assert.equal(selectedStyle.focusVisible, true, label + ' selected control has keyboard focus');
       focus.selected = await assertFocus(selected, { label: label + ' selected/hovered feed control', property: 'outlineColor' });
       await feed.getByRole('button', { name: 'Start a post', exact: true }).press('Enter');

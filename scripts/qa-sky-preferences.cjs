@@ -3,6 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { installClock, installFixtures, launch, openAppearance, photoPost, setClock, url } = require('./fixtures/pond-visual.cjs');
 
+const { getPondThemeState } = require('./load-theme.cjs');
+
 const out = path.resolve(process.env.POND_VISUAL_OUT || '.expo/qa');
 fs.mkdirSync(out, { recursive: true });
 const noon = Date.parse('2026-06-21T12:00:00-04:00');
@@ -14,8 +16,14 @@ const radio = (page, name) => group(page).getByRole('radio', { name, exact: true
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
 const pageColour = page => page.locator('html').evaluate(html => getComputedStyle(html).backgroundColor);
 const feedReady = page => page.getByText('Share a moment', { exact: true }).waitFor();
-const dusk = 'rgb(40, 47, 64)';
-const morningHaze = 'rgb(244, 244, 236)';
+process.env.TZ = zone;
+const expectedPageColour = (date, fixedSky) =>
+  'rgb(' + getPondThemeState(new Date(date), fixedSky).palette.page.slice(1).match(/../g)
+    .map(channel => parseInt(channel, 16)).join(', ') + ')';
+const dusk = expectedPageColour(noon, 'dusk-violet');
+const morningHaze = expectedPageColour(morning);
+assert.notEqual(dusk, morningHaze, 'pinned Dusk Violet and automatic Morning Haze are visually distinct');
+assert.notEqual(dusk, expectedPageColour(noon), 'pinned Dusk Violet and automatic High Noon are visually distinct');
 
 async function watchFirstTheme(context) {
   await context.addInitScript(() => {
@@ -32,12 +40,15 @@ async function watchFirstTheme(context) {
 
 async function legacyFirstPaint(browser) {
   const cases = [
-    ['dawn', 'First Light', 'rgb(234, 237, 224)', 'full'],
-    ['day', 'High Noon', 'rgb(252, 248, 242)', 'full'],
-    ['dusk', 'Sunset Fire', 'rgb(174, 164, 152)', 'full'],
-    ['night', 'Midnight', 'rgb(16, 37, 59)', 'still'],
+    ['dawn', 'First Light', 'first-light', 'full'],
+    ['day', 'High Noon', 'high-noon', 'full'],
+    ['dusk', 'Sunset Fire', 'sunset-fire', 'full'],
+    ['night', 'Midnight', 'midnight', 'still'],
   ];
-  for (const [legacy, name, colour, atmosphere] of cases) {
+  assert.equal(new Set(cases.map(([, , id]) => expectedPageColour(noon, id))).size, cases.length,
+    'legacy options have distinct page colours, so the first-paint check can catch stale lighting');
+  for (const [legacy, name, id, atmosphere] of cases) {
+    const colour = expectedPageColour(noon, id);
     const context = await browser.newContext({ serviceWorkers: 'block', timezoneId: zone });
     try {
       await installClock(context, noon);
