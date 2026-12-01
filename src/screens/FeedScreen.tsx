@@ -345,7 +345,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
           }} />
           {!tourOpen && <CreatePostBox onPostCreated={handlePostCreated} />}
 
-          <View style={{ marginBottom: 20, gap: 8 }}>
+          <View className="bg-pond-surface rounded-2xl p-4" style={{ marginBottom: 20, gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
               <Text style={{ color: palette.text, fontFamily: 'Manrope_600SemiBold', fontSize: 23 }}>Around the pond</Text>
               <View style={{ flexDirection: 'row', backgroundColor: palette.surface, padding: 4, borderRadius: 24, borderWidth: 1, borderColor: palette.border }}>
@@ -405,7 +405,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
                 <Animated.View
                   entering={motionScale ? FadeIn.duration(300) : undefined}
                   exiting={motionScale ? FadeOut.duration(200) : undefined}
-                  className="flex-row items-center gap-2 px-4 py-2"
+                  className="flex-row items-center gap-2 px-4 py-2 bg-pond-surface rounded-full"
                 >
                   <ActivityIndicator size="small" color={palette.accent} />
                   <Text className="text-pond-subtext text-sm font-medium">Checking...</Text>
@@ -451,7 +451,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
             </View>
           )}
           {showOrdinaryFeed && (loading || (!checkpointReady && !checkpointError)) ? (
-            <View className="py-8">
+            <View className="py-8 bg-pond-surface rounded-2xl">
               <Text className="text-pond-subtext text-center text-base">
                 Loading posts...
               </Text>
@@ -461,7 +461,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
               {days.map(day => (
                 <View key={day.date}>
                   <View className="flex-row items-center gap-3 mt-2 mb-4">
-                    <Text accessibilityRole="header" className="shrink text-base font-heading font-semibold text-pond-text-soft">{day.date}</Text>
+                    <Text accessibilityRole="header" className="shrink text-base font-heading font-semibold text-pond-text-soft bg-pond-surface rounded-full px-3 py-1">{day.date}</Text>
                     <View className="flex-1 h-px bg-pond-border" />
                   </View>
                   {day.posts.map(post => (
@@ -479,7 +479,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
               ))}
 
               {inPreview && preview.paused && (
-                <View className="items-center gap-3 py-8">
+                <View className="items-center gap-3 py-8 bg-pond-surface rounded-2xl">
                   <Text accessibilityLiveRegion="polite" className="text-center text-pond-text-soft">
                     {preview.storageError ? 'Your place couldn’t be saved on this device.' : 'Your place is saved.'}
                   </Text>
@@ -497,7 +497,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
                   onNext={preview.next} onRetry={preview.retry} onPause={preview.pause}
                   markProblem={preview.markProblem} onReview={preview.review} onMark={preview.mark} />
               )}
-              {showOrdinaryFeed && (!allPosts && endOfCatchup || allPosts && !hasMore) && <View className="items-center py-10">
+              {showOrdinaryFeed && (!allPosts && endOfCatchup || allPosts && !hasMore) && <View className="items-center py-10 bg-pond-surface rounded-2xl">
                 <Text className="text-pond-accent text-xl mb-2">≈</Text>
                 <Text className="text-pond-text font-heading font-semibold">{!allPosts && newPosts.length === 0 ? 'You’re all caught up.' : 'A little space for the rest of your day.'}</Text>
                 <Text className="text-pond-subtext font-body text-sm mt-2">{!allPosts && newPosts.length === 0 ? 'Older moments are always here when you want them.' : 'That’s the end of these moments. Take your time.'}</Text>
@@ -506,7 +506,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
               </View>}
               {canLoadMore && <View className="min-h-[44px] items-center justify-center">
                 {feedError && failedOffset.current > 0 ? (
-                  <View accessibilityRole="alert" className="items-center gap-2 py-3">
+                  <View accessibilityRole="alert" className="items-center gap-2 p-3 bg-pond-surface rounded-2xl">
                     <Text className="text-sm text-pond-text-soft">{feedError}</Text>
                     <Button variant="outline" onPress={() => void loadOlderPosts(failedOffset.current)}>
                       <ButtonText>Try again</ButtonText>

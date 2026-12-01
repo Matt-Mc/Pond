@@ -1,59 +1,9 @@
 const fs=require('fs'), path=require('path'), assert=require('assert/strict');
-const {chromium}=require(process.env.POND_PLAYWRIGHT_PATH || 'playwright');
-const url=process.env.POND_PREVIEW_URL || 'http://localhost:8082';
-assert.ok(['localhost','127.0.0.1'].includes(new URL(url).hostname), 'QA runs against localhost only');
-const out=path.resolve('.expo/qa');
+const {installFixtures, launch, url, posts} = require('./fixtures/pond-visual.cjs');
+const out=path.resolve(process.env.POND_VISUAL_OUT || '.expo/qa');
 fs.mkdirSync(out,{recursive:true});
-const stamp=new Date().toISOString();
-const uid='11111111-1111-4111-8111-111111111111', friendId='22222222-2222-4222-8222-222222222222';
-const profile={id:uid,display_name:'Alex Reed',bio:'Small walks, good books, and a slower kind of day.',avatar_url:null,created_at:stamp,updated_at:stamp};
-const friend={...profile,id:friendId,display_name:'Jamie Park',bio:'Finding little moments worth keeping.'};
-const user={id:uid,aud:'authenticated',role:'authenticated',email:'alex@example.test',created_at:stamp,app_metadata:{provider:'email'},user_metadata:{display_name:profile.display_name},factors:[]};
-const posts=Array.from({length:12},(_,i)=>({
- id:'post-'+i,user_id:i%2?uid:friendId,content:i===0?'Took the long way home today. The light through the trees made the extra ten minutes feel like a gift.':i===1?'A small weekend ritual: tea, an open window, and a book I keep coming back to.':'A moment by the water. Nothing urgent, just something worth remembering.',
- image_url:[],created_at:new Date(Date.now()-i*3600000).toISOString(),updated_at:stamp,
- profile_id:i%2?uid:friendId,profile_display_name:i%2?profile.display_name:friend.display_name,profile_avatar_url:null,profile_bio:friend.bio,profile_created_at:stamp,profile_updated_at:stamp,
-}));
-async function installFixtures(context,signedIn){
- const state={failResource:null,failNext:false, offsets:[], mutations:[]};
- await context.addInitScript(({signedIn,profile,user})=>{
-  if(!localStorage.getItem('pond.appearance.v1'))localStorage.setItem('pond.appearance.v1',JSON.stringify({lighting:'day',atmosphere:'full'}));
-  localStorage.setItem('pwa-install-dismissed',String(Date.now()+86400000));
-  if(signedIn)localStorage.setItem('sb-pond-preview-auth-token',JSON.stringify({
-   access_token:'local-fixture-access-token',refresh_token:'local-fixture-refresh-token',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user,
-  }));
- },{signedIn,profile,user});
- await context.route('https://pond-preview.supabase.co/**',async route=>{
-  const request=route.request(), u=new URL(request.url()), name=u.pathname.split('/').pop();
-  let data=[], status=200, headers={'content-type':'application/json','access-control-allow-origin':'*'};
-  if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
-  if(request.method()==='HEAD')return route.fulfill({status:200,headers:{...headers,'content-range':'0-0/0'}});
-  if(state.failResource===name&&request.method()==='GET'){state.failResource=null;return route.fulfill({status:503,headers,body:JSON.stringify({message:'Simulated list failure'})});}
-  if(['POST','PATCH','DELETE'].includes(request.method())&&!u.pathname.includes('/rpc/'))state.mutations.push(name);
-  if(name==='get_feed_page'){
-   const offset=request.postDataJSON().p_offset;state.offsets.push(offset);
-   if(state.failNext){state.failNext=false;status=503;data={message:'Simulated temporary failure'};}
-   else data=posts.slice(offset,offset+10);
-  } else if(name==='get_post_reaction_summaries') data=[{post_id:'post-0',emoji:'🌿',count:2,user_has_reacted:false,recent_user_names:['Alex','Jamie']}];
-  else if(name==='profiles')data=u.searchParams.has('id')?profile:[friend];
-  else if(name==='profile_settings')data={show_own_posts_in_feed:true,show_email:false,notifications_enabled:true,notify_comments:true,notify_friend_requests:true};
-  else if(name==='posts')data=posts.filter(p=>p.user_id===uid);
-  else if(name==='user')data=user;
-  else if(name==='sync_catchup')data=null;
-  else if(name==='count_user_friends')data=1;
-  else if(name==='friendships')data=[];
-  else if(name==='invite_codes')data={id:'invite-fixture',user_id:uid,code:'PONDTEST',created_at:stamp,uses_count:0,max_uses:null,expires_at:null,is_active:true};
-  else if(name==='admin_users')data=null;
-  else if(name==='factors')data={all:[],totp:[],phone:[]};
-  const wantsSingle=request.headers().accept?.includes('vnd.pgrst.object');
-  if(wantsSingle && Array.isArray(data))data=data[0]||null;
-  await route.fulfill({status,headers,body:JSON.stringify(data)});
- });
- await context.routeWebSocket('wss://pond-preview.supabase.co/**',()=>{});
- return state;
-}
 (async()=>{
- const browser=await chromium.launch({headless:true,...(process.env.POND_CHROME ? {executablePath:process.env.POND_CHROME} : {})});
+ const browser=await launch();
  const errors=[];
  const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce',serviceWorkers:'block'});
  await installFixtures(context,false);
@@ -157,17 +107,22 @@ async function installFixtures(context,signedIn){
  await app.getByLabel('Settings',{exact:true}).click();
  await app.getByText('Appearance',{exact:true}).waitFor();
  const mutationsBefore=fixture.mutations.length;
- for(const phase of ['Night','Dawn','Dusk','Day']){
-  await app.getByRole('radio',{name:phase+' lighting',exact:true}).click();
-  await app.waitForFunction(phase=>JSON.parse(localStorage.getItem('pond.appearance.v1')).lighting===phase,phase.toLowerCase());
-  await app.screenshot({path:path.join(out,'appearance-'+phase.toLowerCase()+'.png')});
+ for (const [id, name] of [
+  ['automatic','Follow the day'], ['astronomical-dawn','Astronomical Dawn'], ['blue-hour','Blue Hour'],
+  ['first-light','First Light'], ['morning-haze','Morning Haze'], ['high-noon','High Noon'],
+  ['afternoon-gold','Afternoon Gold'], ['golden-hour','Golden Hour'], ['sunset-fire','Sunset Fire'],
+  ['dusk-violet','Dusk Violet'], ['midnight','Midnight'],
+ ]){
+  await app.getByRole('radio',{name,exact:true}).click();
+  await app.waitForFunction(phase=>JSON.parse(localStorage.getItem('pond.appearance.v1')).lighting===phase,id);
+  await app.screenshot({path:path.join(out,'appearance-'+id+'.png')});
  }
- await app.getByRole('radio',{name:'Night lighting',exact:true}).click();
+ await app.getByRole('radio',{name:'Midnight',exact:true}).click();
  await app.getByRole('radio',{name:'Still atmosphere',exact:true}).click();
  await app.waitForFunction(()=>document.documentElement.dataset.pondMotion==='off');
  assert.equal(fixture.mutations.length,mutationsBefore,'appearance must stay device-local');
  await app.reload();await app.getByText('Share a moment',{exact:true}).waitFor();
- assert.equal(await app.evaluate(()=>JSON.parse(localStorage.getItem('pond.appearance.v1')).lighting),'night');
+ assert.equal(await app.evaluate(()=>JSON.parse(localStorage.getItem('pond.appearance.v1')).lighting),'midnight');
  await app.screenshot({path:path.join(out,'feed-night.png')});
  await app.setViewportSize({width:390,height:844});
  await app.screenshot({path:path.join(out,'feed-mobile.png')});

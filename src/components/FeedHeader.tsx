@@ -106,7 +106,7 @@ export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, o
   const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
   return (
-    <View className="bg-pond-surface/98 border-b border-pond-sand-subtle py-3 backdrop-blur-sm" style={{ zIndex: 100 }}>
+    <View className="bg-pond-surface border-b border-pond-sand-subtle py-3" style={{ zIndex: 100 }}>
       {/* Top Bar content */}
       <View className="flex-row items-center justify-between px-4 w-full max-w-3xl mx-auto" style={{ zIndex: 100 }}>
         <Pressable
@@ -123,7 +123,7 @@ export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, o
           <Input
             variant="rounded"
             size="md"
-            className="border-pond-border bg-pond-surface-muted focus:bg-pond-surface focus:border-pond-accent-subtle transition-colors duration-gentle px-4"
+            className="border-pond-border bg-pond-surface-muted data-[focus=true]:bg-pond-surface px-4"
           >
             <InputField
               className="text-base text-pond-text placeholder:text-pond-subtext"

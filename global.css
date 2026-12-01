@@ -94,7 +94,7 @@
 :where(button, [role="button"], [role="radio"], input, textarea) {
   -webkit-tap-highlight-color: transparent;
 }
-:where(button, [role="button"], [role="radio"]):focus-visible {
+:where(a[href], button, [role="button"], [role="radio"]):focus-visible {
   outline: 2px solid rgb(var(--pond-focus)) !important;
   outline-offset: 4px;
 }
@@ -130,7 +130,7 @@ html { background: rgb(var(--pond-page)); }
   font-family: 'Manrope_400Regular', sans-serif; font-size: 18px; line-height: 1.6;
   overflow-wrap: anywhere; cursor: text; caret-color: rgb(var(--pond-accent));
 }
-.pond-editor:focus-visible { box-shadow: inset 3px 0 0 rgb(var(--pond-accent-subtle)); }
+.pond-editor:focus-visible { box-shadow: inset 3px 0 0 rgb(var(--pond-focus)); }
 .pond-editor p { margin: 0 0 12px; }
 .pond-editor p:last-child { margin-bottom: 0; }
 .pond-editor p.is-editor-empty:first-child::before {

@@ -108,7 +108,7 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
     const Container = PondScreen;
 
     return (
-        <Container variant="content" className="flex-1 bg-pond-page">
+        <Container className="flex-1 bg-pond-page">
             {/* Header */}
             <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row items-center">
                 <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} className="flex-row items-center min-h-[44px]">

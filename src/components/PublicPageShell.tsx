@@ -1,7 +1,6 @@
 import PondScreen, { PondScrollView } from './PondScreen';
 import React from 'react';
-import { Image, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { LOGO_IMAGE } from '../constants/assets';
 import FloatingLogoMark from './FloatingLogoMark';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
@@ -44,7 +43,9 @@ export default function PublicPageShell({
             }}
           >
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={onBack}
+              className="web:focus-visible:outline-offset-[-4px]"
               style={{
                 backgroundColor: palette.surface,
                 borderWidth: 1,
@@ -65,7 +66,10 @@ export default function PublicPageShell({
               </Text>
             </TouchableOpacity>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{
+              flexDirection: 'row', alignItems: 'center', backgroundColor: palette.surface,
+              borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6,
+            }}>
               <Image
                 source={LOGO_IMAGE}
                 style={{ width: 28, height: 28 }}

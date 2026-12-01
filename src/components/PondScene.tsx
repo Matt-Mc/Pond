@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, SharedValue, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import type { FrogConditions } from '../lib/frogSceneTypes';
 import type { PondThemePalette } from '../lib/theme/pondTheme';
@@ -10,10 +10,13 @@ import usePondFrog from './usePondFrog';
 
 export type SceneVariant = 'hero' | 'content' | 'quiet';
 interface PondSceneProps { variant?: SceneVariant; scrollY?: SharedValue<number>; active?: boolean }
+const skyOffsets = ['0%', '33%', '67%', '100%'];
+const horizon = 620;
 const overscanX = 20;
 const overscanY = 56;
 const sceneHeight = 1000;
 const heroCardWidth = 540;
+export const compactHeroWidth = 960;
 
 function frogPlacement(width: number, height: number, viewBoxWidth: number, variant: SceneVariant) {
   const pixelsPerUnit = Math.max(
@@ -22,22 +25,21 @@ function frogPlacement(width: number, height: number, viewBoxWidth: number, vari
   );
   const hero = variant === 'hero';
   const heroGutter = (width - heroCardWidth) / 2;
-  const compactHero = hero && heroGutter < 185 * pixelsPerUnit;
+  const compactHero = hero && width < compactHeroWidth;
   // xMidYMax slice centers the scene horizontally and pins its bottom below the viewport.
   const screenToSceneX = (left: number) => 800 + (left - width / 2) / pixelsPerUnit;
   const screenToSceneY = (top: number) => sceneHeight + (top - height - overscanY) / pixelsPerUnit;
   if (compactHero) {
-    const y = screenToSceneY(Platform.OS === 'web' ? 180 : 160);
-    return { x: screenToSceneX(Math.min(105, width * 0.27)), y, scale: 0.6 / pixelsPerUnit, waterOffset: y - 760 };
+    const y = screenToSceneY(height - 38);
+    return { x: screenToSceneX(Math.min(105, width * 0.27)), y, scale: 0.6 / pixelsPerUnit };
   }
   if (hero) {
-    return { x: screenToSceneX(heroGutter - 48 * pixelsPerUnit), y: 812, scale: 0.88, waterOffset: 0 };
+    return { x: screenToSceneX(heroGutter - 48 * pixelsPerUnit), y: 812, scale: 0.88 };
   }
   return {
     x: screenToSceneX(Math.min(64, width * 0.14)),
     y: Math.min(912, screenToSceneY(height - 24)),
     scale: Math.min(0.55, 0.58 / pixelsPerUnit),
-    waterOffset: 0,
   };
 }
 
@@ -47,7 +49,7 @@ function FrogActor({ id, light, motion, palette }: FrogConditions & { id: string
 }
 
 export default function PondScene({ variant = 'content', scrollY, active = true }: PondSceneProps) {
-  const { palette: p, phase, nightBlend, motionScale, appearance } = usePondTheme();
+  const { palette: p, phase, sky, nightBlend, motionScale, appearance } = usePondTheme();
   const { width, height } = useWindowDimensions();
   const [bounds, setBounds] = useState<{ width: number; height: number }>();
   const id = useId().replace(/:/g, '');
@@ -90,7 +92,8 @@ export default function PondScene({ variant = 'content', scrollY, active = true 
       { translateX: amount * (pointerX.value * 5 - drift.value * 4) },
     ],
   }));
-  const viewBoxWidth = width < 600 ? 1040 : 1600;
+  const compact = width < 600;
+  const viewBoxWidth = compact ? 1040 : 1600;
   const viewBox = `${800 - viewBoxWidth / 2} 0 ${viewBoxWidth} ${sceneHeight}`;
   const frog = frogPlacement(bounds?.width ?? width, bounds?.height ?? height, viewBoxWidth, variant);
   const frogMotion: FrogConditions['motion'] = !active || !motionScale || variant === 'quiet'
@@ -100,22 +103,42 @@ export default function PondScene({ variant = 'content', scrollY, active = true 
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     onLayout={({ nativeEvent: { layout } }) => setBounds({ width: layout.width, height: layout.height })}
     style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} testID="pond-scene">
+    {variant !== 'quiet' && <View style={[StyleSheet.absoluteFill, { opacity }]}>
+      <Svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none"
+        style={{ backgroundColor: sky.stops[3] }}>
+        <Defs>
+          <LinearGradient id={id + 'sky'} x1="0%" y1="0%" x2="0%" y2="100%">
+            {sky.stops.map((color, index) => <Stop key={skyOffsets[index]} offset={skyOffsets[index]} stopColor={color} />)}
+          </LinearGradient>
+          <LinearGradient id={id + 'reflection'} x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0%" stopColor={sky.stops[3]} />
+            <Stop offset="36%" stopColor={p.water} />
+            <Stop offset="100%" stopColor={p.waterDeep} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="1000" height={horizon} fill={'url(#' + id + 'sky)'} />
+        <Rect y={horizon} width="1000" height={1000 - horizon} fill={'url(#' + id + 'reflection)'} />
+        <Path d="M-80 701 Q140 620 368 693 T735 687 T1080 665 V1080 H-80Z" fill={p.water} opacity=".24" />
+        <Path d="M-80 752 Q140 680 368 745 T735 737 T1080 722" fill="none" stroke={p.pageSoft} strokeWidth="2" opacity=".54" />
+      </Svg>
+    </View>}
     <Animated.View style={[styles.layer, far, { opacity }]}>
       <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMax slice">
-        <Defs>
-          <LinearGradient id={id + 'water'} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={p.water} stopOpacity=".35" /><Stop offset="1" stopColor={p.waterDeep} stopOpacity=".85" />
-          </LinearGradient>
-          <RadialGradient id={id + 'light'}><Stop offset="0" stopColor={p.light} stopOpacity=".4" /><Stop offset="1" stopColor={p.light} stopOpacity="0" /></RadialGradient>
-        </Defs>
-        <Ellipse cx="1190" cy="340" rx="440" ry="370" fill={'url(#' + id + 'light)'} />
-        <G transform={`translate(0 ${frog.waterOffset})`}>
-          <Path d={`M-80 620 Q180 515 470 622 T1040 620 T1680 565 V${1080 - frog.waterOffset} H-80Z`} fill={p.water} opacity=".35" />
-          <Path d={`M-80 710 Q220 585 600 705 T1200 683 T1680 700 V${1080 - frog.waterOffset} H-80Z`} fill={'url(#' + id + 'water)'} />
+        {variant === 'quiet' && <>
+          <Defs>
+            <LinearGradient id={id + 'water'} x1="0%" y1="0%" x2="0%" y2="100%">
+              <Stop offset="0%" stopColor={p.water} stopOpacity=".35" />
+              <Stop offset="100%" stopColor={p.waterDeep} stopOpacity=".85" />
+            </LinearGradient>
+            <RadialGradient id={id + 'light'}><Stop offset="0" stopColor={p.light} stopOpacity=".4" /><Stop offset="1" stopColor={p.light} stopOpacity="0" /></RadialGradient>
+          </Defs>
+          <Ellipse cx="1190" cy="340" rx="440" ry="370" fill={'url(#' + id + 'light)'} />
+          <Path d="M-80 620 Q180 515 470 622 T1040 620 T1680 565 V1080 H-80Z" fill={p.water} opacity=".35" />
+          <Path d="M-80 710 Q220 585 600 705 T1200 683 T1680 700 V1080 H-80Z" fill={'url(#' + id + 'water)'} />
           <Path d="M-80 760 Q230 675 540 755 T1200 744 T1680 760" fill="none" stroke={p.pageSoft} strokeWidth="2" opacity=".65" />
-          <Path d={`M-80 900 Q270 818 620 888 T1200 877 T1680 840 V${1080 - frog.waterOffset} H-80Z`} fill={p.waterDeep} opacity=".25" />
-        </G>
-        {nightBlend > 0.5 && <Circle cx="1190" cy="250" r="32" fill={p.light} opacity=".65" />}
+          <Path d="M-80 900 Q270 818 620 888 T1200 877 T1680 840 V1080 H-80Z" fill={p.waterDeep} opacity=".25" />
+        </>}
+        <Circle cx={compact ? 800 : 1190} cy={compact ? 128 : 250} r="32" fill={p.light} opacity={nightBlend * 0.65} />
       </Svg>
     </Animated.View>
     <Animated.View style={[styles.layer, middle, { opacity }]}>
@@ -126,8 +149,8 @@ export default function PondScene({ variant = 'content', scrollY, active = true 
           {rich && <><Path d="M70 925 H190 M1050 745 H1130 M600 800 H680" /><Ellipse cx="1060" cy="770" rx="46" ry="6" /></>}
         </G>
         <G fill={p.lily} stroke={p.reed} strokeWidth="2">
-          <Path d="M320 850 L365 831 C310 812 244 830 249 849 C254 875 356 873 384 849Z" />
-          <Path d="M1270 927 L1330 906 C1260 885 1175 908 1180 930 C1188 958 1322 958 1350 928Z" />
+          <Path d="M320 850 L365 831 C310 812 244 830 249 849 C254 875 356 873 384 849Z" transform={compact ? 'translate(280 0)' : undefined} />
+          <Path d="M1270 927 L1330 906 C1260 885 1175 908 1180 930 C1188 958 1322 958 1350 928Z" transform={compact ? 'translate(-250 0)' : undefined} />
           {rich && <Path d="M1070 765 L1090 750 C1049 738 1010 750 1013 765 C1018 781 1080 783 1100 766Z" />}
         </G>
         {rich && <G fill={p.warmLight} stroke={p.warm} strokeWidth="1.5">
@@ -148,15 +171,19 @@ export default function PondScene({ variant = 'content', scrollY, active = true 
     </Animated.View>
     <Animated.View style={[styles.layer, near, { opacity }]}>
       <Svg width="100%" height="100%" viewBox={viewBox} preserveAspectRatio="xMidYMax slice">
-        <G fill="none" stroke={p.reed} strokeLinecap="round">
-          <Path d="M110 1020 Q123 865 90 722 M146 1020 Q144 811 164 672 M183 1020 Q171 874 215 771" strokeWidth="6" />
-          <Path d="M1450 1020 Q1449 861 1491 731 M1500 1020 Q1528 816 1520 674 M1550 1020 Q1548 894 1600 804" strokeWidth="7" />
-          <Path d="M164 738 L165 670 M1520 740 L1520 664" stroke={p.warm} strokeWidth="19" />
+        <G fill={p.reed} strokeLinecap="round">
+          <G transform={compact ? 'translate(450 0)' : undefined}>
+            <Path d="M110 1020 Q123 865 90 722 M146 1020 Q144 811 164 672 M183 1020 Q171 874 215 771" fill="none" stroke={p.reed} strokeWidth="6" />
+            <Path d="M164 738 L165 670" stroke={p.warm} strokeWidth="19" />
+            <Path d="M110 1020 Q39 901 34 838 Q97 873 127 1020Z M151 1020 Q185 899 250 870 Q209 958 171 1020Z" />
+          </G>
+          <G transform={compact ? 'translate(-470 0)' : undefined}>
+            <Path d="M1450 1020 Q1449 861 1491 731 M1500 1020 Q1528 816 1520 674 M1550 1020 Q1548 894 1600 804" fill="none" stroke={p.reed} strokeWidth="7" />
+            <Path d="M1520 740 L1520 664" stroke={p.warm} strokeWidth="19" />
+            <Path d="M1490 1020 Q1380 925 1384 855 Q1462 920 1508 1020Z M1540 1020 Q1580 876 1650 849 L1590 1020Z" />
+          </G>
         </G>
-        <G fill={p.reed}>
-          <Path d="M110 1020 Q39 901 34 838 Q97 873 127 1020Z M151 1020 Q185 899 250 870 Q209 958 171 1020Z M1490 1020 Q1380 925 1384 855 Q1462 920 1508 1020Z M1540 1020 Q1580 876 1650 849 L1590 1020Z" />
-        </G>
-        {rich && nightBlend > 0.45 && <G fill={p.light}>
+        {rich && <G fill={p.light} opacity={nightBlend}>
           {[[230,680],[1390,655],[1180,805],[355,750],[1470,870],[480,925]].map(([x,y], i) =>
             <G key={i}><Circle cx={x} cy={y} r="9" opacity=".09" /><Circle cx={x} cy={y} r="2.5" opacity=".8" /></G>)}
         </G>}
