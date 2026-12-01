@@ -37,11 +37,11 @@ cssInterop(PrimitiveIcon, {
 });
 
 const buttonStyle = tva({
-  base: 'group/button min-h-[44px] rounded-full bg-primary-500 flex-row items-center justify-center data-[focus-visible=true]:web:outline-none data-[focus-visible=true]:web:ring-2 data-[disabled=true]:opacity-40 gap-2',
+  base: 'group/button min-h-[44px] rounded-full flex-row items-center justify-center data-[focus-visible=true]:web:outline-none data-[focus-visible=true]:web:ring-2 data-[disabled=true]:opacity-40 gap-2',
   variants: {
     action: {
       primary:
-        'bg-primary-500 data-[hover=true]:bg-primary-600 data-[active=true]:bg-primary-700 border-primary-300 data-[hover=true]:border-primary-400 data-[active=true]:border-primary-500 data-[focus-visible=true]:web:ring-indicator-info',
+        'bg-pond-action data-[hover=true]:bg-pond-action-hover data-[active=true]:bg-pond-action-hover border-pond-border data-[hover=true]:border-pond-accent data-[active=true]:border-pond-accent data-[focus-visible=true]:web:ring-indicator-info',
       secondary:
         'bg-secondary-500 border-secondary-300 data-[hover=true]:bg-secondary-600 data-[hover=true]:border-secondary-400 data-[active=true]:bg-secondary-700 data-[active=true]:border-secondary-700 data-[focus-visible=true]:web:ring-indicator-info',
       positive:
@@ -69,6 +69,12 @@ const buttonStyle = tva({
   compoundVariants: [
     {
       action: 'primary',
+      variant: 'solid',
+      class:
+        'data-[disabled=true]:opacity-100 data-[disabled=true]:bg-pond-surface-muted data-[disabled=true]:data-[hover=true]:bg-pond-surface-muted web:data-[disabled=true]:cursor-not-allowed',
+    },
+    {
+      action: 'primary',
       variant: 'link',
       class:
         'px-0 bg-transparent data-[hover=true]:bg-transparent data-[active=true]:bg-transparent',
@@ -95,7 +101,7 @@ const buttonStyle = tva({
       action: 'primary',
       variant: 'outline',
       class:
-        'bg-transparent data-[hover=true]:bg-background-50 data-[active=true]:bg-transparent',
+        'bg-transparent data-[hover=true]:bg-pond-accent-light data-[active=true]:bg-pond-accent-subtle',
     },
     {
       action: 'secondary',
@@ -123,7 +129,7 @@ const buttonTextStyle = tva({
   parentVariants: {
     action: {
       primary:
-        'text-primary-600 data-[hover=true]:text-primary-600 data-[active=true]:text-primary-700',
+        'text-pond-accent data-[hover=true]:text-pond-accent-hover data-[active=true]:text-pond-accent-hover',
       secondary:
         'text-typography-500 data-[hover=true]:text-typography-600 data-[active=true]:text-typography-700',
       positive:
@@ -150,7 +156,7 @@ const buttonTextStyle = tva({
       variant: 'solid',
       action: 'primary',
       class:
-        'text-typography-0 data-[hover=true]:text-typography-0 data-[active=true]:text-typography-0',
+        'text-pond-on-accent data-[hover=true]:text-pond-on-accent data-[active=true]:text-pond-on-accent data-[disabled=true]:text-pond-subtext data-[disabled=true]:data-[hover=true]:text-pond-subtext',
     },
     {
       variant: 'solid',
@@ -174,7 +180,7 @@ const buttonTextStyle = tva({
       variant: 'outline',
       action: 'primary',
       class:
-        'text-primary-500 data-[hover=true]:text-primary-500 data-[active=true]:text-primary-500',
+        'text-pond-accent data-[hover=true]:text-pond-accent data-[active=true]:text-pond-accent',
     },
     {
       variant: 'outline',
@@ -215,7 +221,7 @@ const buttonIconStyle = tva({
     },
     action: {
       primary:
-        'text-primary-600 data-[hover=true]:text-primary-600 data-[active=true]:text-primary-700',
+        'text-pond-accent data-[hover=true]:text-pond-accent-hover data-[active=true]:text-pond-accent-hover',
       secondary:
         'text-typography-500 data-[hover=true]:text-typography-600 data-[active=true]:text-typography-700',
       positive:
@@ -230,7 +236,7 @@ const buttonIconStyle = tva({
       variant: 'solid',
       action: 'primary',
       class:
-        'text-typography-0 data-[hover=true]:text-typography-0 data-[active=true]:text-typography-0',
+        'text-pond-on-accent data-[hover=true]:text-pond-on-accent data-[active=true]:text-pond-on-accent data-[disabled=true]:text-pond-subtext data-[disabled=true]:data-[hover=true]:text-pond-subtext',
     },
     {
       variant: 'solid',

@@ -101,6 +101,7 @@ export default function PostEditor({ value, onChange, disabled, focusRequest, on
     {showFormatting && linkOpen && <form className="pond-link-form" onSubmit={applyLink}>
       <label htmlFor="pond-post-link">Link address</label>
       <input id="pond-post-link" autoFocus value={url} disabled={disabled} placeholder="https://…" onChange={event => setUrl(event.target.value)}
+        aria-invalid={Boolean(linkError)}
         onKeyDown={event => { if (event.key === 'Escape') { setLinkOpen(false); editor.commands.focus(); } }} />
       <div><button type="submit" disabled={disabled}>Apply link</button><button type="button" onClick={() => { setLinkOpen(false); editor.commands.focus(); }}>Cancel</button></div>
       {linkError && <span role="alert">{linkError}</span>}

@@ -65,7 +65,7 @@ function LightingChoices({ automaticSky, selected, palette: p, select }: {
         return <label key={sky.id} className="pond-sky-option" style={{
           display: 'grid', position: 'relative', ...cardStyle, borderStyle: 'solid', cursor: 'pointer',
           gridColumn: automatic ? '1 / -1' : undefined,
-          background: checked ? p.surfaceMuted : p.surface,
+          background: checked ? p.accentLight : p.surface,
           borderColor: checked ? p.accent : p.border,
         }}>
           <span aria-hidden="true" style={{
@@ -101,7 +101,7 @@ function LightingChoices({ automaticSky, selected, palette: p, select }: {
         style={({ pressed }) => ({
           ...cardStyle, width: automatic || !useTwoColumns ? '100%' : (nativeWidth - nativeGap) / 2,
           borderColor: checked ? p.accent : p.border,
-          backgroundColor: checked || pressed ? p.surfaceMuted : p.surface,
+          backgroundColor: checked || pressed ? p.accentLight : p.surface,
         })}>
         <NativeSwatch stops={sky.stops} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 23 }}>
@@ -133,7 +133,7 @@ export default function AppearanceSettings() {
             return <Pressable key={option.value} accessibilityRole="radio" aria-checked={selected}
               onPress={() => setAppearance({ atmosphere: option.value })} accessibilityLabel={option.label + ' atmosphere'}
               style={({ pressed }) => ({ minHeight: 60, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 16,
-                backgroundColor: selected || pressed ? p.surfaceMuted : p.surface, borderWidth: 1,
+                backgroundColor: selected || pressed ? p.accentLight : p.surface, borderWidth: 1,
                 borderColor: selected ? p.accent : p.border, flexDirection: 'row', alignItems: 'center', gap: 12 })}>
               <View style={{ flex: 1 }}><Text style={{ color: p.text, fontWeight: '600', fontSize: 15 }}>{option.label}</Text>
                 <Text style={{ color: p.subtext, fontSize: 13, marginTop: 3 }}>{option.detail}</Text></View>

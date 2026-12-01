@@ -110,13 +110,13 @@ export default function PostScreen({ route, navigation }: ScreenProps<'Post'>) {
     return (
         <Container className="flex-1 bg-pond-page">
             {/* Header */}
-            <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row items-center">
+            <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4 flex-row items-center">
                 <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} className="flex-row items-center min-h-[44px]">
-                    <Text className="text-pond-accent text-lg mr-2">←</Text>
-                    <Text className="text-pond-accent text-base">Back</Text>
+                    <Text className="text-pond-on-header text-lg mr-2">←</Text>
+                    <Text className="text-pond-on-header text-base">Back</Text>
                 </TouchableOpacity>
                 <View className="flex-1 items-center mr-16">
-                    <Text className="text-pond-text font-heading font-bold text-lg">Post</Text>
+                    <Text className="text-pond-on-header font-heading font-bold text-lg">Post</Text>
                 </View>
             </View>
 

@@ -171,10 +171,10 @@ export default function FriendRequestsScreen({ navigation }: ScreenProps<'Friend
   return (
     <Container className="flex-1 bg-pond-page">
       {/* Header */}
-      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
+      <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4">
         <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
-          <Text className="text-pond-accent text-lg mr-2">←</Text>
-          <Text className="text-pond-accent text-base">Friend Requests</Text>
+          <Text className="text-pond-on-header text-lg mr-2">←</Text>
+          <Text className="text-pond-on-header text-base">Friend Requests</Text>
         </TouchableOpacity>
       </View>
 

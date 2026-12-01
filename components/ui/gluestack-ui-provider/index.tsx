@@ -3,7 +3,9 @@ import { config } from './config';
 import { View, ViewProps } from 'react-native';
 import { OverlayProvider } from '@gluestack-ui/core/overlay/creator';
 import { ToastProvider } from '@gluestack-ui/core/toast/creator';
-import { useColorScheme } from 'nativewind';
+import { useColorScheme, vars } from 'nativewind';
+import { usePondTheme } from '../../../src/lib/theme/PondThemeContext';
+import { buildPondCssVars } from '../../../src/lib/theme/pondTheme';
 
 export type ModeType = 'light' | 'dark' | 'system';
 
@@ -15,6 +17,8 @@ export function GluestackUIProvider({
   children?: React.ReactNode;
   style?: ViewProps['style'];
 }) {
+  const { palette } = usePondTheme();
+  const colors = React.useMemo(() => vars(buildPondCssVars(palette)), [palette]);
   const { colorScheme, setColorScheme } = useColorScheme();
 
   useEffect(() => {
@@ -26,6 +30,7 @@ export function GluestackUIProvider({
     <View
       style={[
         config[colorScheme!],
+        colors,
         { flex: 1, height: '100%', width: '100%' },
         props.style,
       ]}

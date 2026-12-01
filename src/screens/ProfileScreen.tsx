@@ -431,10 +431,10 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
   return (
     <Container className="flex-1 bg-pond-page">
       {/* Header with back button and settings */}
-      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4 flex-row justify-between items-center">
+      <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4 flex-row justify-between items-center">
         <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} className="flex-row items-center min-h-[44px]">
-          <Text className="text-pond-accent text-lg mr-2">←</Text>
-          <Text className="text-pond-accent text-base">Back to Feed</Text>
+          <Text className="text-pond-on-header text-lg mr-2">←</Text>
+          <Text className="text-pond-on-header text-base">Back to Feed</Text>
         </TouchableOpacity>
 
         <TouchableOpacity accessibilityLabel="Settings" onPress={() => navigation.navigate('Settings')} className="p-2">
@@ -594,7 +594,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                               className="flex-1 bg-pond-action px-3 py-2 rounded-full"
                               style={{ backgroundColor: palette.action }}
                             >
-                              <Text className="text-white text-sm font-semibold text-center">Save Changes</Text>
+                              <Text className="text-pond-on-accent text-sm font-semibold text-center">Save Changes</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -626,7 +626,7 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                   </View>
                   {pendingRequestsCount > 0 ? (
                     <View className="bg-pond-action px-3 py-1 rounded-full">
-                      <Text className="text-white font-bold">{pendingRequestsCount} Pending</Text>
+                      <Text className="text-pond-on-accent font-bold">{pendingRequestsCount} Pending</Text>
                     </View>
                   ) : (
                     <Text className="text-pond-subtext text-2xl">›</Text>

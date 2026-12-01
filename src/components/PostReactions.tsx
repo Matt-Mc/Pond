@@ -48,7 +48,7 @@ export default function PostReactions({
       <View className="flex-row flex-wrap items-center gap-1.5">
         {reactions.map((reaction) => (
           <View key={reaction.emoji} className={`relative flex-row items-center rounded-full border ${reaction.userHasReacted
-            ? 'bg-pond-accent-light border-pond-accent-subtle' : 'bg-pond-surface border-pond-border-light'}`}>
+            ? 'bg-pond-accent-light border-pond-accent' : 'bg-pond-surface border-pond-border-light'}`}>
             <Pressable
               accessibilityLabel={reaction.emoji + ", " + reaction.count + " reactions"}
               accessibilityState={{ selected: reaction.userHasReacted }}
@@ -57,15 +57,15 @@ export default function PostReactions({
               // @ts-ignore - web-only hover events
               onMouseEnter={() => setHoveredReaction(reaction.emoji)}
               onMouseLeave={() => setHoveredReaction(null)}
-              className="w-11 h-11 items-center justify-center rounded-full hover:bg-pond-sand-light"
+              className="w-11 h-11 items-center justify-center rounded-full hover:bg-pond-accent-light active:bg-pond-accent-subtle"
             >
               <Text className="text-xl">{reaction.emoji}</Text>
             </Pressable>
             <View className="w-px h-4 bg-pond-border" />
             <Pressable accessibilityLabel={'View people who reacted with ' + reaction.emoji}
               {...(Platform.OS === 'web' ? { title: 'See who reacted' } : {})}
-              onPress={() => handleLongPress(reaction)} className="min-w-[44px] h-11 px-2 items-center justify-center rounded-full hover:bg-pond-sand-light">
-              <Text className="text-sm font-semibold text-pond-text-soft">{reaction.count}</Text>
+              onPress={() => handleLongPress(reaction)} className="min-w-[44px] h-11 px-2 items-center justify-center rounded-full hover:bg-pond-accent-light active:bg-pond-accent-subtle">
+              <Text className={`text-sm font-semibold text-pond-text-soft ${reaction.userHasReacted ? 'underline' : ''}`}>{reaction.count}</Text>
             </Pressable>
             {hoveredReaction === reaction.emoji && reaction.recentUserNames && (
               <ReactionTooltip
@@ -79,7 +79,7 @@ export default function PostReactions({
         <Pressable
           onPress={() => setShowEmojiPicker(true)}
           accessibilityLabel="Add a reaction"
-          className="h-11 min-w-[44px] px-3 flex-row gap-1.5 items-center justify-center rounded-full hover:bg-pond-sand-light"
+          className="h-11 min-w-[44px] px-3 flex-row gap-1.5 items-center justify-center rounded-full hover:bg-pond-accent-light active:bg-pond-accent-subtle"
         >
           <Text className="text-xl text-pond-subtext">+</Text>
           {!reactions.length && <Text className="text-sm font-medium text-pond-text-soft">React</Text>}

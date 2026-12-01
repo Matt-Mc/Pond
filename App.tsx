@@ -208,14 +208,14 @@ function AppContent() {
 
 export default function App() {
   return (
-    <GluestackUIProvider mode="light">
-      <PondThemeProvider>
+    <PondThemeProvider>
+      <GluestackUIProvider mode="light">
         <ToastProvider>
           <AuthProvider>
             <AppContent />
           </AuthProvider>
         </ToastProvider>
-      </PondThemeProvider>
-    </GluestackUIProvider>
+      </GluestackUIProvider>
+    </PondThemeProvider>
   );
 }
