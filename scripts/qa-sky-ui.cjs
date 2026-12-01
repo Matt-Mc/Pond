@@ -3,7 +3,7 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { installClock, installFixtures, launch, openAppearance, photoPost, setClock, url } = require('./fixtures/pond-visual.cjs');
-const { getPondThemeState } = require('./load-theme.cjs');
+const { getPondThemeState, SKY_CATALOGUE } = require('./load-theme.cjs');
 
 const timezoneId = 'America/Toronto';
 process.env.TZ = timezoneId;
@@ -78,7 +78,7 @@ async function inspect(locator, pseudo = null) {
       focused: element.matches(':focus-visible'),
       outline: { colour: rgba(style.outlineColor), visible: parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none',
         inset: parseFloat(style.outlineOffset) < 0 },
-      border: { colour: rgba(style.borderTopColor), visible: parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== 'none' },
+
       insetShadow: shadow && {
         colour: rgba(shadow[1]),
         visible: (shadow[0].slice(shadow[1].length).match(/-?[\d.]+px/g) || []).some(length => parseFloat(length) !== 0),
@@ -98,12 +98,116 @@ async function readable(locator, label, minimum = 4.5, pseudo = null) {
 async function indicator(locator, label, kind) {
   const style = await inspect(locator);
   const mark = style[kind];
-  const surrounding = kind === 'border' ? [style.background, style.outer] :
-    [kind === 'insetShadow' || mark.inset ? style.background : style.outer];
+  const surrounding = [kind === 'insetShadow' || mark?.inset ? style.background : style.outer];
   const ratios = mark ? surrounding.map(colour => contrast(mark.colour, colour)) : [];
   check(mark?.visible && mark.colour[3] === 1 && surrounding.every(colour => colour[3] === 1) &&
     ratios.every(ratio => ratio >= 3), label + ' visible 3:1 indicator', { mark, surrounding, ratios });
   return { mark, surrounding, ratios };
+}
+
+async function samplePixels(page, screenshot, points) {
+  return page.evaluate(async ({ png, points }) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    return points.map(([x, y]) => Array.from(context.getImageData(x, y, 1, 1).data).slice(0, 3));
+  }, { png: screenshot.toString('base64'), points });
+}
+
+const rimRadius = 8;
+
+async function measureSearchRim(page, search) {
+  const geometry = await search.evaluate(input => {
+    const header = input.closest('.pond-header');
+    let field = input.parentElement;
+    while (field && field !== header && getComputedStyle(field).backgroundColor === 'rgba(0, 0, 0, 0)') {
+      field = field.parentElement;
+    }
+    if (!header || !field || field === header) throw new Error('Search needs a distinct field on the header.');
+    const { x, y, width, height } = field.getBoundingClientRect();
+    const style = getComputedStyle(field);
+    return {
+      x, y, width, height,
+      field: style.backgroundColor,
+      header: getComputedStyle(header).backgroundColor,
+      border: style.borderTop,
+      shadow: style.boxShadow,
+      outline: style.outline,
+      focused: input === document.activeElement && input.matches(':focus-visible'),
+    };
+  });
+
+  const { x, y, width, height } = geometry;
+
+  const clip = { x: Math.floor(x) - rimRadius - 1, y: Math.floor(y) - rimRadius - 1,
+    width: Math.ceil(x + width) - Math.floor(x) + 2 * rimRadius + 2,
+    height: Math.ceil(y + height) - Math.floor(y) + 2 * rimRadius + 2 };
+  const viewport = page.viewportSize();
+  assert.ok(clip.x >= 0 && clip.y >= 0 && clip.x + clip.width <= viewport.width &&
+    clip.y + clip.height <= viewport.height, 'The search rim and surrounding header fit inside the viewport.');
+
+  const midX = Math.floor(x + width / 2), midY = Math.floor(y + height / 2);
+  const rays = {
+    top: [midX, Math.round(y), 0, -1],
+    right: [Math.round(x + width) - 1, midY, 1, 0],
+    bottom: [midX, Math.round(y + height) - 1, 0, 1],
+    left: [Math.round(x), midY, -1, 0],
+  };
+  const offsets = Array.from({ length: 2 * rimRadius + 1 }, (_, i) => i - rimRadius);
+  const points = Object.values(rays).flatMap(([cx, cy, dx, dy]) =>
+    offsets.map(offset => [cx + dx * offset - clip.x, cy + dy * offset - clip.y]));
+  const png = await page.screenshot({ clip, scale: 'css' });
+  const sampled = await samplePixels(page, png, points);
+  const rgb = value => value.match(/\d+/g).map(Number).slice(0, 3);
+  const fieldRgb = rgb(geometry.field), headerRgb = rgb(geometry.header);
+  // Ignore a faint raster fringe when locating the stroke. Use unrounded pixels for the contrast itself.
+  const matchesFill = (a, b) => a.every((channel, index) => Math.abs(channel - b[index]) <= 3);
+  const sides = Object.fromEntries(Object.keys(rays).map((side, i) => {
+    const pixels = sampled.slice(i * offsets.length, (i + 1) * offsets.length);
+    const inner = pixels.findIndex(colour => !matchesFill(colour, fieldRgb));
+    const outer = pixels.findLastIndex(colour => !matchesFill(colour, headerRgb));
+    const stroke = inner > 0 && outer >= inner && outer < pixels.length - 1;
+    const edge = (index, fill) => !stroke ? null : {
+      offset: offsets[index], colour: pixels[index], ratio: contrast(pixels[index], fill),
+    };
+    return [side, { inner: edge(inner, fieldRgb), outer: edge(outer, headerRgb), pixels }];
+  }));
+  return { geometry, fieldRgb, headerRgb, sides };
+}
+
+function searchRimIssues(sample, idle) {
+  const issues = [];
+  for (const [side, rim] of Object.entries(sample.sides)) {
+    for (const [face, surface] of [['inner', sample.fieldRgb], ['outer', sample.headerRgb]]) {
+      const stroke = rim[face];
+      const ratio = stroke?.ratio ?? 0;
+      if (!stroke || ratio < 3) issues.push({ side, face, stroke, surface, ratio });
+    }
+    if (idle && rim.inner && rim.outer) {
+      const from = rim.inner.offset + rimRadius, to = rim.outer.offset + rimRadius;
+      const changed = rim.pixels.slice(from, to + 1).some((pixel, index) => {
+        const previous = idle.sides[side].pixels[from + index];
+        const distinguishable = contrast(pixel, previous) >= 1.5 ||
+          pixel.some((channel, i) => Math.abs(channel - previous[i]) >= 32);
+        return distinguishable && Math.max(contrast(pixel, sample.fieldRgb), contrast(pixel, sample.headerRgb)) >= 3;
+      });
+      if (!changed) issues.push({ side, face: 'no visible focus change' });
+    }
+  }
+  if (idle && !sample.geometry.focused) issues.push({ face: 'search lacks keyboard focus' });
+  return issues;
+}
+
+function checkSearchRim(sample, label, idle) {
+  const issues = searchRimIssues(sample, idle);
+  check(issues.length === 0, label + ' search rim requires 3:1 on both sides and a distinct keyboard rim when focused',
+    { issues, geometry: sample.geometry });
+  return sample;
 }
 
 function rgbCss(hex) {
@@ -146,7 +250,7 @@ async function feedSamples(page, label) {
   const selected = button(page, 'New for you');
   const all = button(page, 'All posts');
   const search = page.getByPlaceholder('Search users...');
-  const field = search.locator('..');
+
   const selection = async control => (await inspect(control)).background.slice(0, 3).join();
   const selectedFill = await selection(selected);
   const otherFill = await selection(all);
@@ -165,7 +269,7 @@ async function feedSamples(page, label) {
     header: (await inspect(logout)).outer,
     action: await readable(text(logout, 'Logout'), label + ' header action'),
     search: await readable(search, label + ' search placeholder', 4.5, '::placeholder'),
-    searchOutline: await indicator(field, label + ' search boundary', 'border'),
+    searchOutline: checkSearchRim(await measureSearchRim(page, search), label + ' idle'),
     selected: await readable(text(selected, 'New for you'), label + ' selected feed control'),
     unselected: await readable(text(all, 'All posts'), label + ' unselected feed control'),
     heading: await readable(text(page, 'Around the pond'), label + ' feed heading'),
@@ -354,7 +458,83 @@ async function pinAndRestore(page) {
   return { firstPaint, pinText, pinnedFeed };
 }
 
-async function desktop(browser) {
+async function tabTo(page, target) {
+  for (let count = 0; count < 35; count++) {
+    await page.keyboard.press('Tab');
+    if (await target.evaluate(el => el === document.activeElement && el.matches(':focus-visible'))) return;
+  }
+  assert.fail('Keyboard could not reach ' + target);
+}
+
+function searchPolarityCases() {
+  const tick = 30_000;
+  const state = at => {
+    const theme = getPondThemeState(new Date(at));
+    const channel = rgbCss(theme.palette.onHeader).match(/\d+/g).map(Number);
+    return { header: contrast(channel, [255, 255, 255]) > contrast(channel, [0, 0, 0]), page: theme.isDarkStatusBar };
+  };
+  const samples = new Map();
+  const found = new Set();
+  const start = time('00:00');
+  let previous = state(start - tick);
+  for (let at = start; at < start + 86_400_000; at += tick) {
+    const current = state(at);
+    const changed = Object.keys(current).filter(role => current[role] !== previous[role]);
+    if (changed.length > 0) {
+      changed.forEach(role => found.add(role));
+      for (const [when, side] of [[at - tick, 'before'], [at, 'after']]) {
+        const labels = samples.get(when) || [];
+        labels.push(changed.join('+') + '-' + side);
+        samples.set(when, labels);
+      }
+    }
+    previous = current;
+  }
+  assert.deepEqual([...found].sort(), ['header', 'page'], 'automatic samples include both ink polarities');
+  return [...samples].map(([at, labels]) => ({ at, label: labels.join('_') + '-' + new Date(at).toISOString() }));
+}
+
+async function searchMatrix(page, platform, polaritySamples) {
+  const search = page.getByRole('textbox', { name: 'Search users', exact: true });
+  const fixedAt = time('12:00');
+  const setLighting = async lighting => {
+    await page.evaluate(lighting => localStorage.setItem('pond.appearance.v1', JSON.stringify({ lighting, atmosphere: 'full' })), lighting);
+    await page.reload();
+    await search.waitFor();
+  };
+  const measure = async ({ at, label, pin }, carryFocus = false) => {
+    await setClock(page, at);
+    await waitForSky(page, at, pin);
+    const carried = carryFocus ? await measureSearchRim(page, search) : null;
+    await search.evaluate(input => input.blur());
+    const name = platform + ' ' + label;
+    console.log('CHECK ' + name + ' idle and Tab focus');
+    const resting = checkSearchRim(await measureSearchRim(page, search), name + ' idle');
+    const theme = getPondThemeState(new Date(at), pin);
+    check(resting.geometry.header === rgbCss(theme.palette.header), name + ' header renders the chosen sky', resting.geometry);
+    const pageScheme = await page.locator('html').evaluate(element => getComputedStyle(element).colorScheme);
+    check(pageScheme === (theme.isDarkStatusBar ? 'light' : 'dark'), name + ' page uses the expected polarity', pageScheme);
+    await button(page, 'My profile').focus();
+    await tabTo(page, search);
+    const focused = checkSearchRim(await measureSearchRim(page, search), name + ' keyboard', resting);
+    if (carried) checkSearchRim(carried, name + ' focus carried across the polarity switch', resting);
+    return { at: new Date(at).toISOString(), pin, resting, focused, carried };
+  };
+  const results = {};
+  for (const { id } of SKY_CATALOGUE) {
+    await setLighting(id);
+    results[id] = await measure({ at: fixedAt, label: id, pin: id });
+  }
+  await setLighting('automatic');
+  let previous;
+  for (const sample of polaritySamples) {
+    results[sample.label] = await measure(sample, sample.at - previous?.at === 30_000);
+    previous = sample;
+  }
+  return results;
+}
+
+async function desktop(browser, polaritySamples) {
   const context = await browser.newContext({ timezoneId, viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' });
   try {
     await installClock(context, cases[1][1]);
@@ -362,27 +542,20 @@ async function desktop(browser) {
     const page = await context.newPage();
     await page.goto(url);
     await loadFeed(page);
-    const search = page.getByPlaceholder('Search users...');
+    const searchSkies = await searchMatrix(page, 'desktop', polaritySamples);
+    await setClock(page, cases[1][1]);
+    await waitForSky(page, cases[1][1]);
     const selected = button(page, 'New for you');
-    const tabTo = async target => {
-      for (let count = 0; count < 35; count++) {
-        await page.keyboard.press('Tab');
-        if (await target.evaluate(el => el === document.activeElement && el.matches(':focus-visible'))) return;
-      }
-      assert.fail('Keyboard could not reach ' + target);
-    };
-    await tabTo(search);
-    const searchRing = await indicator(search.locator('..'), 'desktop keyboard search', 'border');
-    await tabTo(selected);
+    await tabTo(page, selected);
     const filterRing = await indicator(selected, 'desktop keyboard selected filter', 'outline');
     await page.screenshot({ path: path.join(output, 'desktop-keyboard-filter.png') });
-    return { searchRing, filterRing };
+    return { searchSkies, filterRing };
   } finally {
     await context.close();
   }
 }
 
-async function phone(browser) {
+async function phone(browser, polaritySamples) {
   const context = await browser.newContext({
     timezoneId, viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
     serviceWorkers: 'block', reducedMotion: 'reduce',
@@ -422,19 +595,23 @@ async function phone(browser) {
     // Sample adjacent clock ticks during the evening blend so a stale surface or intermediate paint fails.
     report.transition = await traceTransition(page, time('19:15'));
     report.preferences = await pinAndRestore(page);
+    report.phoneSearch = await searchMatrix(page, '390px phone emulation', polaritySamples);
   } finally {
     await context.close();
   }
 }
 
-(async () => {
+module.exports = { measureSearchRim, samplePixels, searchRimIssues };
+
+if (require.main === module) (async () => {
   fs.mkdirSync(output, { recursive: true });
+  const polaritySamples = searchPolarityCases();
   const browser = await launch();
   try {
     console.log('Chromium ' + browser.version() + ' / ' + timezoneId + ' / ' + url);
     for (const verify of [phone, desktop]) {
       try {
-        const result = await verify(browser);
+        const result = await verify(browser, polaritySamples);
         if (result) report[verify.name] = result;
       } catch (error) {
         check(false, verify.name + ' could not finish', error.stack);
