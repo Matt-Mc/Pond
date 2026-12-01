@@ -31,13 +31,13 @@ function frogPlacement(width: number, height: number, viewBoxWidth: number, vari
   const screenToSceneY = (top: number) => sceneHeight + (top - height - overscanY) / pixelsPerUnit;
   if (compactHero) {
     const y = screenToSceneY(height - 38);
-    return { x: screenToSceneX(Math.min(105, width * 0.27)), y, scale: 0.6 / pixelsPerUnit };
+    return { x: screenToSceneX(width * 0.55), y, scale: 0.6 / pixelsPerUnit };
   }
   if (hero) {
     return { x: screenToSceneX(heroGutter - 48 * pixelsPerUnit), y: 812, scale: 0.88 };
   }
   return {
-    x: screenToSceneX(Math.min(64, width * 0.14)),
+    x: screenToSceneX(width < 1024 ? width * 0.52 : (width - 768) / 2 - 52),
     y: Math.min(912, screenToSceneY(height - 24)),
     scale: Math.min(0.55, 0.58 / pixelsPerUnit),
   };
