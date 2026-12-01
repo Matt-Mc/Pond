@@ -1,12 +1,12 @@
-import React, { useId } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import React, { useId, useState } from 'react';
+import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import type { ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
 import type { Atmosphere, Lighting } from '../lib/theme/appearance';
 import type { PondThemePalette } from '../lib/theme/pondTheme';
 import { SKY_CATALOGUE } from '../lib/theme/skyCatalogue';
-import type { SkyStops } from '../lib/theme/skyCatalogue';
+import type { ResolvedSky, SkyStops } from '../lib/theme/skyCatalogue';
 
 const atmospheres: { value: Atmosphere; label: string; detail: string }[] = [
   { value: 'full', label: 'Full', detail: 'Water, light & gentle life' },
@@ -38,51 +38,77 @@ const cardStyle = {
   borderWidth: 1, borderRadius: 12, minWidth: 0, padding: 8, gap: 5,
 } satisfies ViewStyle;
 
-function LightingChoices({ options, selected, palette: p, select }: {
-  options: LightingOption[];
+function LightingChoices({ automaticSky, selected, palette: p, select }: {
+  automaticSky: ResolvedSky;
   selected: Lighting;
   palette: PondThemePalette;
   select: (id: Lighting) => void;
 }) {
   const group = useId();
+  const { fontScale } = useWindowDimensions();
+  const [nativeWidth, setNativeWidth] = useState(0);
+  const descriptionId = group + '-description';
+  const description = `${automaticSky.current.name}, moving toward ${automaticSky.next.name}.`;
+  const options: LightingOption[] = [
+    { id: 'automatic', name: 'Follow the day', stops: automaticSky.stops }, ...SKY_CATALOGUE,
+  ];
+
   if (Platform.OS === 'web') {
     return <div role="radiogroup" aria-label="Lighting" style={{
-      display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 118px), 1fr))',
+      display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 7.375rem), 1fr))',
     }}>
       <style>{`.pond-sky-option:has(input:focus-visible) { outline: 2px solid rgb(var(--pond-focus)); outline-offset: 2px; }`}</style>
-      {options.map(sky => <label key={sky.id} className="pond-sky-option" style={{
-        display: 'grid', ...cardStyle, borderStyle: 'solid', cursor: 'pointer',
-        gridColumn: sky.id === 'automatic' ? '1 / -1' : undefined,
-        background: selected === sky.id ? p.surfaceMuted : p.surface,
-        borderColor: selected === sky.id ? p.accent : p.border,
-      }}>
-        <span aria-hidden="true" style={{
-          height: 25, borderRadius: 5, background: `linear-gradient(to bottom, ${skyGradient(sky.stops)})`,
-        }} />
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 23 }}>
-          <input type="radio" name={group} value={sky.id} checked={selected === sky.id} onChange={() => select(sky.id)}
-            style={{ margin: 0, inlineSize: 14, blockSize: 14, flexShrink: 0, accentColor: p.accent }} />
-          <span className="font-body" style={{ color: p.text, fontSize: '0.875rem', overflowWrap: 'anywhere' }}>{sky.name}</span>
-        </span>
-      </label>)}
+      {options.map(sky => {
+        const checked = selected === sky.id;
+        const automatic = sky.id === 'automatic';
+        const nameId = group + '-' + sky.id;
+        return <label key={sky.id} className="pond-sky-option" style={{
+          display: 'grid', position: 'relative', ...cardStyle, borderStyle: 'solid', cursor: 'pointer',
+          gridColumn: automatic ? '1 / -1' : undefined,
+          background: checked ? p.surfaceMuted : p.surface,
+          borderColor: checked ? p.accent : p.border,
+        }}>
+          <span aria-hidden="true" style={{
+            height: 25, borderRadius: 5, background: `linear-gradient(to bottom, ${skyGradient(sky.stops)})`,
+          }} />
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 23 }}>
+            <input type="radio" name={group} value={sky.id} checked={checked} onChange={() => select(sky.id)}
+              aria-labelledby={nameId} aria-describedby={automatic ? descriptionId : undefined}
+              style={{ position: 'absolute', margin: 0, opacity: 0 }} />
+            <span aria-hidden="true" style={{ color: p.text, width: '1em', flexShrink: 0, textAlign: 'center' }}>
+              {checked ? '✓' : '○'}
+            </span>
+            <span id={nameId} className="font-body" style={{ color: p.text, fontSize: '0.875rem', overflowWrap: 'anywhere' }}>{sky.name}</span>
+          </span>
+          {automatic && <span id={descriptionId} aria-live="polite" aria-atomic="true" className="font-body"
+            style={{ color: p.subtext, fontSize: '0.8125rem', overflowWrap: 'anywhere' }}>{description}</span>}
+        </label>;
+      })}
     </div>;
   }
+
+  const nativeGap = 8;
+  const useTwoColumns = nativeWidth >= 2 * (118 * fontScale) + nativeGap;
   return <View accessibilityRole="radiogroup" accessibilityLabel="Lighting"
-    style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+    onLayout={event => setNativeWidth(event.nativeEvent.layout.width)}
+    style={{ flexDirection: 'row', flexWrap: 'wrap', gap: nativeGap }}>
     {options.map(sky => {
       const checked = selected === sky.id;
+      const automatic = sky.id === 'automatic';
       return <Pressable key={sky.id} accessibilityRole="radio" accessibilityState={{ checked }}
-        accessibilityLabel={sky.name} onPress={() => select(sky.id)}
+        accessibilityLabel={sky.name} accessibilityHint={automatic ? description : undefined}
+        accessibilityLiveRegion={automatic ? 'polite' : undefined} onPress={() => select(sky.id)}
         style={({ pressed }) => ({
-          ...cardStyle, flexGrow: 1, flexBasis: sky.id === 'automatic' ? '100%' : '46%',
+          ...cardStyle, width: automatic || !useTwoColumns ? '100%' : (nativeWidth - nativeGap) / 2,
           borderColor: checked ? p.accent : p.border,
           backgroundColor: checked || pressed ? p.surfaceMuted : p.surface,
         })}>
         <NativeSwatch stops={sky.stops} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 23 }}>
-          <Text style={{ color: p.accent }}>{checked ? '●' : '○'}</Text>
+          <Text accessibilityElementsHidden importantForAccessibility="no" style={{ color: p.text }}>{checked ? '✓' : '○'}</Text>
           <Text className="font-body" style={{ flex: 1, color: p.text, fontSize: 14 }}>{sky.name}</Text>
         </View>
+        {automatic && <Text className="font-body" style={{ color: p.subtext, fontSize: 13 }}>{description}</Text>}
       </Pressable>;
     })}
   </View>;
@@ -95,10 +121,8 @@ export default function AppearanceSettings() {
     <View style={{ backgroundColor: p.surface, borderColor: p.border, borderWidth: 1, borderRadius: 24, padding: 16, gap: 20 }}>
       <View>
         <Text className="text-pond-text font-heading font-semibold mb-3">Lighting</Text>
-        <LightingChoices
-          options={[{ id: 'automatic', name: 'Follow the day', stops: automaticSky.stops }, ...SKY_CATALOGUE]}
+        <LightingChoices automaticSky={automaticSky}
           selected={appearance.lighting} palette={p} select={lighting => setAppearance({ lighting })} />
-        <Text className="text-pond-subtext text-sm mt-3">Follow the day uses the time on this device.</Text>
       </View>
       <View style={{ height: 1, backgroundColor: p.borderLight }} />
       <View>

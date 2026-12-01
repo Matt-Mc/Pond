@@ -83,22 +83,49 @@ async function legacyFirstPaint(browser) {
 
 async function responsiveNames(page) {
   const grid = group(page);
-  const columns = await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length);
-  assert.equal(columns, 2, 'two columns at 390 CSS pixels');
-  await page.evaluate(() => { document.body.style.zoom = '2'; });
-  const geometry = await grid.locator('label').evaluateAll(labels => labels.map(label => {
-    const name = label.querySelector('span:last-child > span:last-child');
-    const range = document.createRange();
-    range.selectNodeContents(name);
-    const { left, right, top, bottom } = label.getBoundingClientRect();
-    return [...range.getClientRects()].every(rect => rect.left >= left && rect.right <= right + 1 &&
-      rect.top >= top && rect.bottom <= bottom && rect.right <= innerWidth);
-  }));
-  assert.equal(geometry.length, 11);
-  assert.ok(geometry.every(Boolean), 'each line of every name fits inside its card and viewport at 200%');
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await page.screenshot({ path: path.join(out, 'lighting-200-percent.png') });
+  for (const [width, zoom, expectedColumns] of [[390, 1, 2], [320, 1], [390, 2, 1]]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(zoom => { document.body.style.zoom = String(zoom); }, zoom);
+    const columns = await grid.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length);
+    if (expectedColumns) assert.equal(columns, expectedColumns, 'lighting columns at ' + width + 'px and ' + zoom * 100 + '% zoom');
+    const geometry = await grid.getByRole('radio').evaluateAll(radios => radios.map(input => {
+      const card = input.labels[0];
+      const { left, right, top, bottom } = card.getBoundingClientRect();
+      const ids = [input.getAttribute('aria-labelledby'), input.getAttribute('aria-describedby')].filter(Boolean);
+      return ids.map(id => {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById(id));
+        const rects = [...range.getClientRects()];
+        return rects.length > 0 && rects.every(rect => rect.left >= left && rect.right <= right + 1 &&
+          rect.top >= top && rect.bottom <= bottom && rect.right <= innerWidth);
+      });
+    }));
+    assert.equal(geometry.length, 11);
+    assert.equal(geometry.flat().length, 12, 'eleven names and the automatic description');
+    assert.ok(geometry.flat().every(Boolean), 'all names and the description fit at ' + width + 'px and ' + zoom * 100 + '% zoom');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    if (zoom === 2) {
+      await radio(page, 'Follow the day').locator('xpath=ancestor::label').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(out, 'lighting-200-percent.png') });
+    }
+  }
   await page.evaluate(() => { document.body.style.zoom = '1'; });
+}
+
+async function checkedLighting(page, name) {
+  const checked = radio(page, name);
+  const checkmark = group(page).getByText('✓', { exact: true });
+  assert.equal(await checked.isChecked(), true);
+  assert.equal(await checkmark.count(), 1, 'the selected lighting option has one visible checkmark');
+  assert.equal(await checkmark.isVisible(), true);
+  assert.equal(await checkmark.evaluate(marker => marker.closest('label').control.checked), true);
+}
+
+async function automaticDescription(page, expected) {
+  const description = group(page).getByText(expected, { exact: true });
+  await description.waitFor();
+  assert.equal(await description.getAttribute('aria-live'), 'polite');
+  assert.equal(await radio(page, 'Follow the day').getAttribute('aria-describedby'), await description.getAttribute('id'));
 }
 
 async function pinAndReopen(browser) {
@@ -117,6 +144,8 @@ async function pinAndReopen(browser) {
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await openAppearance(page);
+    await checkedLighting(page, 'Follow the day');
+    await automaticDescription(page, 'High Noon, moving toward Afternoon Gold.');
     await responsiveNames(page);
     const mutationsBefore = fixture.mutations.length;
     const tree = await group(page).ariaSnapshot();
@@ -130,7 +159,7 @@ async function pinAndReopen(browser) {
 
     await following.focus();
     await page.keyboard.press('ArrowRight');
-    assert.equal(await radio(page, 'Astronomical Dawn').isChecked(), true);
+    await checkedLighting(page, 'Astronomical Dawn');
     assert.equal(await radio(page, 'Astronomical Dawn').evaluate(input => input === document.activeElement), true);
     await page.screenshot({ path: path.join(out, 'lighting-keyboard-focus.png') });
 
@@ -141,17 +170,23 @@ async function pinAndReopen(browser) {
     });
     assert.deepEqual(await saved(page), { lighting: 'sunset-fire', atmosphere: 'full' });
     await radio(page, 'Dusk Violet').tap();
+    await checkedLighting(page, 'Dusk Violet');
+    await automaticDescription(page, 'High Noon, moving toward Afternoon Gold.');
     await page.getByRole('radio', { name: 'Still atmosphere' }).tap();
     assert.deepEqual(await saved(page), { lighting: 'dusk-violet', atmosphere: 'still' });
     assert.equal(await pageColour(page), dusk);
     await page.waitForFunction(() => document.documentElement.dataset.pondMotion === 'off');
 
     await setClock(page, morning);
+    await automaticDescription(page, 'Morning Haze, moving toward High Noon.');
+    await checkedLighting(page, 'Dusk Violet');
     assert.notEqual(await currentSwatch(), noonSwatch);
     assert.match(await currentSwatch(), /rgb\(143, 184, 224\)/);
     assert.equal(await pageColour(page), dusk);
     assert.deepEqual(fixture.mutations.slice(mutationsBefore), [], 'appearance must stay device-local');
     await page.screenshot({ path: path.join(out, 'lighting-fixed-morning-preview.png') });
+    await following.locator('xpath=ancestor::label').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(out, 'lighting-live-description-while-pinned.png') });
 
     await page.reload();
     await feedReady(page);
@@ -160,7 +195,8 @@ async function pinAndReopen(browser) {
     await openAppearance(page);
     assert.equal(await radio(page, 'Dusk Violet').isChecked(), true);
     assert.equal(await page.getByRole('radio', { name: 'Still atmosphere' }).getAttribute('aria-checked'), 'true');
-    console.log('PASS phone tap, keyboard arrow/focus, accessibility tree, 200% labels, rapid taps, fixed reload, live morning swatch, real fixture photo and zero preference writes');
+    console.log('PASS phone tap, keyboard arrow/focus, concise radio names, visible checkmarks, and readable settings at 320px and 200% zoom');
+    console.log('PASS rapid taps, fixed reload, live automatic swatch and description while pinned, real fixture photo and zero preference writes');
 
     // Let the actual service worker handle the exported app. Decline any new fixture backend traffic.
     await context.route('https://pond-preview.supabase.co/**', route => route.abort('internetdisconnected'));
@@ -174,6 +210,8 @@ async function pinAndReopen(browser) {
     await openAppearance(page);
     assert.equal(await radio(page, 'Dusk Violet').isChecked(), true);
     await radio(page, 'Follow the day').tap();
+    await checkedLighting(page, 'Follow the day');
+    await automaticDescription(page, 'Morning Haze, moving toward High Noon.');
     assert.equal(await pageColour(page), morningHaze);
     assert.deepEqual(await saved(page), { lighting: 'automatic', atmosphere: 'still' });
     await page.getByRole('radio', { name: 'Full atmosphere' }).tap();
