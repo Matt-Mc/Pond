@@ -448,13 +448,6 @@ export function buildPondCssVars(palette: PondThemePalette): Record<string, stri
   return variables;
 }
 
-const LEGACY_SKY_IDS = {
-  dawn: 'first-light',
-  day: 'high-noon',
-  dusk: 'sunset-fire',
-  night: 'midnight',
-} satisfies Record<PondThemePhase, SkyId>;
-
 export function getPondThemeState(now: Date, fixedSkyId?: SkyId): PondThemeState {
   const fixed = SKY_CATALOGUE.find(entry => entry.id === fixedSkyId);
   if (fixed) return themeForSky(fixedSky(fixed));
@@ -549,8 +542,4 @@ export function ensureReadablePalette(source: PondThemePalette): PondThemePalett
   result.action = readableColor(source.action, BLACK, [WHITE], 4.5);
   result.actionHover = readableColor(source.actionHover, BLACK, [WHITE], 4.5);
   return result;
-}
-
-export function getPresetTheme(phase: PondThemePhase): PondThemeState {
-  return getPondThemeState(new Date(0), LEGACY_SKY_IDS[phase]);
 }
