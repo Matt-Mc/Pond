@@ -4,6 +4,8 @@ import type { ResolvedSky, SkyEntry, SkyId, SkyStops } from './skyCatalogue';
 export type PondThemePhase = 'day' | 'dusk' | 'night' | 'dawn';
 
 export interface PondThemePalette {
+  header: string;
+  onHeader: string;
   page: string;
   surface: string;
   surfaceMuted: string;
@@ -62,6 +64,7 @@ export interface SolarWindow {
 }
 
 export const DAY_PALETTE: PondThemePalette = {
+  header: '#FFFFFF', onHeader: '#5B4A36',
   action: '#3F6248', actionHover: '#304F39', onAccent: '#FFFFFF', focus: '#436B50',
   danger: '#A13F39', dangerLight: '#FCECE8', overlay: '#172A24', shadow: '#243D30',
   water: '#C9DDCF', waterDeep: '#9EBDAE', reed: '#547552', lily: '#87A36C', light: '#F3DCA7',
@@ -95,6 +98,7 @@ export const DAY_PALETTE: PondThemePalette = {
 };
 
 export const NIGHT_PALETTE: PondThemePalette = {
+  header: '#163044', onHeader: '#E7F1EE',
   action: '#3F6654', actionHover: '#355946', onAccent: '#FFFFFF', focus: '#B2DBBD',
   danger: '#FFB4A8', dangerLight: '#482E32', overlay: '#061712', shadow: '#030F13',
   water: '#204B50', waterDeep: '#183A43', reed: '#386859', lily: '#51846A', light: '#E8D79D',
@@ -128,6 +132,7 @@ export const NIGHT_PALETTE: PondThemePalette = {
 };
 
 export const TWILIGHT_PALETTE: PondThemePalette = {
+  header: '#E0ECF8', onHeader: '#365167',
   action: '#3D6259', actionHover: '#2E4F48', onAccent: '#FFFFFF', focus: '#375F56',
   danger: '#963C38', dangerLight: '#F9E9E3', overlay: '#183931', shadow: '#304C48',
   water: '#BED8D3', waterDeep: '#94BAB5', reed: '#60826E', lily: '#90AB83', light: '#F6E7BC',
