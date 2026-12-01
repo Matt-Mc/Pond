@@ -219,15 +219,19 @@ function hexToRgbTriplet(hex: string) {
   return `${red} ${green} ${blue}`;
 }
 
-function interpolateHex(dayHex: string, nightHex: string, blend: number) {
-  const day = hexToRgb(dayHex);
-  const night = hexToRgb(nightHex);
+type Rgb = ReturnType<typeof hexToRgb>;
 
-  return rgbToHex(
-    day.red + (night.red - day.red) * blend,
-    day.green + (night.green - day.green) * blend,
-    day.blue + (night.blue - day.blue) * blend
-  );
+function mixRgb(first: Rgb, second: Rgb, blend: number): Rgb {
+  return {
+    red: first.red + (second.red - first.red) * blend,
+    green: first.green + (second.green - first.green) * blend,
+    blue: first.blue + (second.blue - first.blue) * blend,
+  };
+}
+
+function interpolateHex(first: string, second: string, blend: number) {
+  const { red, green, blue } = mixRgb(hexToRgb(first), hexToRgb(second), blend);
+  return rgbToHex(red, green, blue);
 }
 
 export function getSeasonalSolarWindow(now: Date): SolarWindow {
@@ -311,16 +315,68 @@ const skyLightingById = {
   midnight: skyLighting(NIGHT_PALETTE, 1),
 } satisfies Record<SkyId, ReturnType<typeof skyLighting>>;
 
+type SkyUiColors = Pick<PondThemePalette,
+  'header' | 'page' | 'surface' | 'surfaceMuted' | 'action' | 'accentLight' | 'accentSubtle'>;
+
+const skyUiColors = {
+  'astronomical-dawn': {
+    header: '#242440', page: '#2C304A', surface: '#353952', surfaceMuted: '#3A3C5C',
+    action: '#51438E', accentLight: '#333356', accentSubtle: '#443A70',
+  },
+  'blue-hour': {
+    header: '#494F78', page: '#A3ABC4', surface: '#ADB7CF', surfaceMuted: '#A4AFC9',
+    action: '#3958A1', accentLight: '#A5AFCC', accentSubtle: '#98A9D3',
+  },
+  'first-light': {
+    header: '#938BA9', page: '#E9D8DF', surface: '#F6E4E5', surfaceMuted: '#E3CCD9',
+    action: '#704580', accentLight: '#EDD8EC', accentSubtle: '#DAB7D9',
+  },
+  'morning-haze': {
+    header: '#C8DDEE', page: '#DFE9F2', surface: '#EEF5FA', surfaceMuted: '#D9E7F2',
+    action: '#2A5680', accentLight: '#DCECF7', accentSubtle: '#BDD8EB',
+  },
+  'high-noon': {
+    header: '#C1DFFA', page: '#EDF4FC', surface: '#FAFCFF', surfaceMuted: '#E5EFFB',
+    action: '#174F93', accentLight: '#E2EFFD', accentSubtle: '#C4DFFF',
+  },
+  'afternoon-gold': {
+    header: '#EBD4AC', page: '#F2E4CA', surface: '#FCF3E1', surfaceMuted: '#F2E0BE',
+    action: '#80501E', accentLight: '#FAEBCF', accentSubtle: '#F1D6A2',
+  },
+  'golden-hour': {
+    header: '#B97959', page: '#F5D9B9', surface: '#FFEDD7', surfaceMuted: '#F8DFC3',
+    action: '#984123', accentLight: '#FCE4CF', accentSubtle: '#F0BF99',
+  },
+  'sunset-fire': {
+    header: '#451F46', page: '#F2D0BA', surface: '#FAE0CB', surfaceMuted: '#F1CDB7',
+    action: '#96316F', accentLight: '#F2CFCC', accentSubtle: '#E8C7D1',
+  },
+  'dusk-violet': {
+    header: '#30204B', page: '#403451', surface: '#543C5D', surfaceMuted: '#423550',
+    action: '#7552BD', accentLight: '#493B60', accentSubtle: '#594679',
+  },
+  midnight: {
+    header: '#152641', page: '#121D31', surface: '#1D2D47', surfaceMuted: '#233650',
+    action: '#29569B', accentLight: '#273C5A', accentSubtle: '#334D76',
+  },
+} satisfies Record<SkyId, SkyUiColors>;
+
 function tintSkyPalette(entry: SkyEntry): PondThemePalette {
   const { palette } = skyLightingById[entry.id];
+  const ui = skyUiColors[entry.id];
   const horizon = entry.stops[3];
+  const actionHover = interpolateHex(ui.action, BLACK, 0.18);
   return {
     ...palette,
-    page: interpolateHex(palette.page, horizon, 0.12),
-    surface: interpolateHex(palette.surface, horizon, 0.07),
-    surfaceMuted: interpolateHex(palette.surfaceMuted, horizon, 0.12),
-    pageSoft: interpolateHex(palette.pageSoft, horizon, 0.09),
-    dangerLight: interpolateHex(palette.dangerLight, palette.surfaceMuted, 0.35),
+    ...ui,
+    pageSoft: interpolateHex(ui.page, ui.surface, 0.65),
+    actionHover,
+    accent: ui.action,
+    accentHover: actionHover,
+    focus: ui.action,
+    border: interpolateHex(ui.action, ui.page, 0.42),
+    borderLight: interpolateHex(ui.action, ui.page, 0.58),
+    dangerLight: interpolateHex(ui.surface, palette.dangerLight, 0.22),
     water: interpolateHex(palette.water, horizon, 0.34),
     waterDeep: interpolateHex(palette.waterDeep, horizon, 0.26),
     glow: interpolateHex(palette.glow, horizon, 0.23),
@@ -464,28 +520,28 @@ export function getPondThemeState(now: Date, fixedSkyId?: SkyId): PondThemeState
 
 function themeForSky(sky: ResolvedSky): PondThemeState {
   const current = tintSkyPalette(sky.current);
-  const palette = ensureReadablePalette(sky.progress === 0
-    ? current
-    : interpolatePalette(current, tintSkyPalette(sky.next), sky.progress));
+  const next = sky.progress === 0 ? current : tintSkyPalette(sky.next);
+  const palette = ensureReadablePalette(current, next, sky.progress);
   return {
     sky,
     phase: sky.current.phase,
     nightBlend: getSkyNightBlend(sky),
     palette,
-    isDarkStatusBar: contrastRatio(BLACK, palette.page) >= contrastRatio(WHITE, palette.page),
+    isDarkStatusBar: inkFor(palette.page) === BLACK,
   };
 }
 
+function relativeLuminance({ red, green, blue }: Rgb) {
+  const channels = [red, green, blue].map(value => {
+    const c = value / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+}
+
 export function contrastRatio(foreground: string, background: string) {
-  const luminance = (hex: string) => {
-    const { red, green, blue } = hexToRgb(hex);
-    const channels = [red, green, blue].map(value => {
-      const c = value / 255;
-      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-    });
-    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-  };
-  const a = luminance(foreground), b = luminance(background);
+  const a = relativeLuminance(hexToRgb(foreground));
+  const b = relativeLuminance(hexToRgb(background));
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
@@ -517,15 +573,23 @@ function readableColor(color: string, target: string, backgrounds: readonly stri
   return best;
 }
 
-export function ensureReadablePalette(source: PondThemePalette): PondThemePalette {
+function inkFor(background: string) {
+  return contrastRatio(BLACK, background) >= contrastRatio(WHITE, background) ? BLACK : WHITE;
+}
+
+export function ensureReadablePalette(current: PondThemePalette, next = current, progress = 0): PondThemePalette {
+  const source = progress === 0 ? current : interpolatePalette(current, next, progress);
   const result = { ...source };
-  const dark = contrastRatio(BLACK, source.page);
-  const light = contrastRatio(WHITE, source.page);
-  const ink = dark >= light ? BLACK : WHITE;
-  // Bring reading surfaces together as the page crosses the black/white text threshold.
-  const separation = smoothstep(Math.min(1, (Math.max(dark, light) - CONTRAST_SWITCH) / 4.5));
+  const ink = inkFor(source.page);
+  const pageRgb = mixRgb(hexToRgb(current.page), hexToRgb(next.page), progress);
+  const luminance = relativeLuminance(pageRgb) + 0.05;
+  const pageContrast = Math.max(luminance / 0.05, 1.05 / luminance);
+  // Bring reading surfaces together at the polarity switch, then round each fill once.
+  const separation = smoothstep(Math.min(1, (pageContrast - CONTRAST_SWITCH) / 10));
   for (const key of ['surface', 'surfaceMuted', 'pageSoft', 'accentLight', 'accentSubtle', 'dangerLight'] as const) {
-    const tint = interpolateHex(source.page, source[key], separation);
+    const tintRgb = mixRgb(hexToRgb(current[key]), hexToRgb(next[key]), progress);
+    const { red, green, blue } = mixRgb(pageRgb, tintRgb, separation);
+    const tint = rgbToHex(red, green, blue);
     result[key] = readableColor(tint, source.page, [ink], 4.5);
   }
 
@@ -536,13 +600,15 @@ export function ensureReadablePalette(source: PondThemePalette): PondThemePalett
   }
   result.danger = readableColor(source.danger, ink, [...surfaces, result.dangerLight], 4.5);
   for (const key of CONTROL_OUTLINES) {
-    result[key] = readableColor(source[key], ink, surfaces, 3);
+    result[key] = readableColor(source[key], ink, textBackgrounds, 3);
   }
   for (const [key, background] of [['info', 'infoLight'], ['success', 'successLight'], ['warning', 'warningLight']] as const) {
     const tint = result[background];
-    const statusInk = contrastRatio(BLACK, tint) >= contrastRatio(WHITE, tint) ? BLACK : WHITE;
+    const statusInk = inkFor(tint);
     result[key] = readableColor(source[key], statusInk, [tint], 4.5);
   }
+  const headerInk = inkFor(source.header);
+  result.onHeader = readableColor(interpolateHex(headerInk, source.header, 0.12), headerInk, [source.header], 4.5);
   result.onAccent = WHITE;
   result.action = readableColor(source.action, BLACK, [WHITE], 4.5);
   result.actionHover = readableColor(source.actionHover, BLACK, [WHITE], 4.5);

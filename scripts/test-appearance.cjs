@@ -39,6 +39,7 @@ const TARGET_ZONE = 'America/Toronto';
 const SURFACES = ['page', 'surface', 'surfaceMuted', 'pageSoft'];
 const DECORATIVE = ['water', 'waterDeep', 'reed', 'lily', 'light', 'glow',
   'warm', 'warmLight', 'warmSubtle', 'sand', 'sandLight', 'sandSubtle', 'shadow', 'overlay'];
+const UI_FILLS = ['header', 'action', 'actionHover'];
 const TINTS = [...SURFACES, 'accentLight', 'accentSubtle', 'dangerLight', 'infoLight', 'successLight', 'warningLight'];
 
 const EXPECTED_SKIES = [
@@ -109,6 +110,10 @@ function rgb(color) {
   return color.slice(1).match(/../g).map(channel => Number.parseInt(channel, 16));
 }
 
+function usesLightInk(color) {
+  return contrastRatio('#000000', color) < contrastRatio('#FFFFFF', color);
+}
+
 function largestChannelDifference(first, second) {
   let result = { delta: -1 };
   for (const key of Object.keys(first)) {
@@ -145,13 +150,18 @@ function checkContrast(theme, label, worst) {
     }
   }
   for (const background of [...SURFACES, 'dangerLight']) check('danger', 'danger', background, 4.5);
-  for (const background of ['action', 'actionHover']) check('action', 'onAccent', background, 4.5);
-  for (const background of SURFACES) {
+  check('action', 'onAccent', 'action', 4.5);
+  check('pressedAction', 'onAccent', 'actionHover', 4.5);
+  assert.ok(contrastRatio(p.onAccent, p.actionHover) > contrastRatio(p.onAccent, p.action), label + ' pressed action darkens');
+  check('headerTextAndFocus', 'onHeader', 'header', 4.5);
+  for (const background of [...SURFACES, 'accentLight', 'accentSubtle']) {
     for (const foreground of ['focus', 'border', 'borderLight']) check('control', foreground, background, 3);
   }
   for (const [foreground, background] of [['info', 'infoLight'], ['success', 'successLight'], ['warning', 'warningLight']]) {
     check('statusLabel', foreground, background, 4.5);
   }
+  assert.equal(usesLightInk(p.text), theme.isDarkStatusBar, label + ' body ink follows page polarity');
+  assert.notEqual(usesLightInk(p.onHeader), usesLightInk(p.header), label + ' header ink follows header polarity');
   const icons = theme.isDarkStatusBar ? '#000000' : '#FFFFFF';
   const iconContrast = contrastRatio(icons, p.page);
   assert.ok(iconContrast >= 4.5 && iconContrast >= contrastRatio(theme.isDarkStatusBar ? '#FFFFFF' : '#000000', p.page), label);
@@ -162,6 +172,7 @@ test('catalogue colours, fixed skies at opposite hours and the four legacy phase
   inZone(TARGET_ZONE, () => {
     assert.deepEqual(SKY_CATALOGUE.map(({ id, name, referenceMinute, stops }) => ({ id, name, minute: referenceMinute, stops })), EXPECTED_SKIES);
     const worst = {};
+    const anchors = new Map();
     for (const expected of EXPECTED_SKIES) {
       const fixed = getPondThemeState(atCivilTime('2026-06-21', 2 * 60 * MINUTE), expected.id);
       assert.deepEqual(fixed, getPondThemeState(atCivilTime('2026-12-21', 14 * 60 * MINUTE), expected.id));
@@ -170,10 +181,38 @@ test('catalogue colours, fixed skies at opposite hours and the four legacy phase
       assert.equal(fixed.sky.progress, 0);
       assert.deepEqual(fixed.sky.stops, expected.stops);
       checkContrast(fixed, expected.id, worst);
+      anchors.set(expected.id, fixed.palette);
       t.diagnostic(expected.name + ' at 02:00 and 14:00 ' + expected.stops.join(' ')
         + ' water ' + fixed.palette.water + ' waterDeep ' + fixed.palette.waterDeep
-        + ' surface ' + fixed.palette.surface + ' page ' + fixed.palette.page);
+        + ' surface ' + fixed.palette.surface + ' page ' + fixed.palette.page
+        + ' muted ' + fixed.palette.surfaceMuted + ' header ' + fixed.palette.header
+        + ' action ' + fixed.palette.action + ' selected ' + fixed.palette.accentSubtle);
     }
+    for (const role of ['header', 'action', 'accentSubtle', ...SURFACES]) {
+      assert.equal(new Set([...anchors.values()].map(palette => palette[role])).size, EXPECTED_SKIES.length, role);
+      for (const palette of anchors.values()) assert.match(palette[role], /^#[0-9a-f]{6}$/i, role);
+    }
+    for (const id of ['morning-haze', 'high-noon', 'midnight']) {
+      const [red, green, blue] = rgb(anchors.get(id).action);
+      assert.ok(blue > green && green > red && blue - red >= 60, id + ' lake blue action');
+    }
+    for (const id of ['afternoon-gold', 'golden-hour']) {
+      const [red, green, blue] = rgb(anchors.get(id).action);
+      assert.ok(red > green && green > blue && red - blue >= 60, id + ' ochre or copper action');
+    }
+    const violet = anchors.get('dusk-violet');
+    const [violetRed, violetGreen, violetBlue] = rgb(violet.action);
+    assert.ok(violetBlue > violetRed && violetRed > violetGreen && violetBlue - violetGreen >= 90,
+      'Dusk Violet lilac action');
+    const sunset = anchors.get('sunset-fire');
+    const [headerRed, headerGreen, headerBlue] = rgb(sunset.header);
+    const [paperRed, paperGreen, paperBlue] = rgb(sunset.surface);
+    const [actionRed, actionGreen, actionBlue] = rgb(sunset.action);
+    assert.ok(headerBlue > headerRed && headerRed > headerGreen && headerBlue < 100, 'Sunset Fire plum header');
+    assert.ok(paperRed > paperGreen && paperGreen > paperBlue && paperGreen > 190, 'Sunset Fire peach paper');
+    assert.ok(actionRed > actionBlue && actionBlue > actionGreen + 30, 'Sunset Fire mulberry action');
+    assert.ok(largestChannelDifference({ action: sunset.action }, { action: sunset.danger }).delta >= 30,
+      'Sunset Fire action and error have distinct colours');
     for (const [phase, id] of Object.entries({ dawn: 'first-light', day: 'high-noon', dusk: 'sunset-fire', night: 'midnight' })) {
       const migrated = parseAppearance(JSON.stringify({ lighting: phase, atmosphere: 'still' }));
       assert.deepEqual(migrated, { lighting: id, atmosphere: 'still' });
@@ -183,6 +222,10 @@ test('catalogue colours, fixed skies at opposite hours and the four legacy phase
     }
     const vars = buildPondCssVars(getPondThemeState(atCivilTime('2026-06-21'), 'first-light').palette);
     assert.equal(vars['--color-primary-500'], vars['--pond-action']);
+    assert.equal(vars['--color-primary-700'], vars['--pond-action-hover']);
+    const sunsetVars = buildPondCssVars(sunset);
+    assert.equal(sunsetVars['--pond-header'], rgb(sunset.header).join(' '));
+    assert.equal(sunsetVars['--pond-on-header'], rgb(sunset.onHeader).join(' '));
     assert.equal(vars['--color-background-300'], vars['--pond-border']);
     assert.equal(vars['--color-outline-400'], vars['--pond-border']);
     assert.equal(vars['--color-indicator-info'], vars['--pond-focus']);
@@ -217,8 +260,15 @@ test('civil anchors match the reference fractions and every adjacent sky blends 
         assert.equal(exact.sky.current.id, current.id);
         assert.equal(exact.sky.next.id, next.id);
         assert.deepEqual(exact.palette, getPondThemeState(atCivilTime(date), current.id).palette);
-        const before = sample(start - 1_000).sky;
-        const after = sample(start + 1_000).sky;
+        const beforeTheme = sample(start - 1_000);
+        const afterTheme = sample(start + 1_000);
+        const { sky: before } = beforeTheme;
+        const { sky: after } = afterTheme;
+        for (const side of [beforeTheme, afterTheme]) {
+          const jump = largestChannelDifference(paletteTokens(exact, [...TINTS, ...UI_FILLS]),
+            paletteTokens(side, [...TINTS, ...UI_FILLS]));
+          assert.ok(jump.delta <= 1, date + ' ' + current.id + ' ' + JSON.stringify(jump));
+        }
         assert.equal(before.current.id, previous.id);
         assert.equal(after.current.id, current.id);
         assert.ok(largestChannelDifference(before.stops, exact.sky.stops).delta <= 1);
@@ -226,7 +276,17 @@ test('civil anchors match the reference fractions and every adjacent sky blends 
         anchorSamples.push([current.id, timeLabel(start), before.stops.join(' '), current.stops.join(' '), after.stops.join(' ')]);
 
         const duration = end - start;
-        const midpoint = sample(start + Math.round(duration / 2)).sky;
+        const midTheme = sample(start + Math.round(duration / 2));
+        const { sky: midpoint } = midTheme;
+        const fixedNext = getPondThemeState(atCivilTime(date), next.id);
+        for (const role of [...UI_FILLS, 'page']) {
+          const from = rgb(exact.palette[role]);
+          const to = rgb(fixedNext.palette[role]);
+          for (const [channel, value] of rgb(midTheme.palette[role]).entries()) {
+            assert.ok(Math.abs(value - (from[channel] + to[channel]) / 2) <= 0.5,
+              date + ' ' + current.id + ' midpoint ' + role);
+          }
+        }
         assert.equal(midpoint.current.id, current.id);
         assert.equal(midpoint.next.id, next.id);
         const max = largestChannelDifference(current.stops, next.stops).delta;
@@ -277,7 +337,9 @@ test('seasonal clock and contrast matrix at 30-second resolution', t => {
         const end = atCivilTime(date, 0, 1).getTime();
         const worst = {};
         const jumps = [];
-        let statusSwitches = 0;
+        const polaritySwitches = [];
+        let uiMax = { delta: 0 };
+        let midnight;
         let skyMax = { delta: 0 };
         let decorativeMax = { delta: 0 };
         let waterMax = { delta: 0 };
@@ -297,7 +359,15 @@ test('seasonal clock and contrast matrix at 30-second resolution', t => {
           if (nativeRatio < nativeInputFocusMin.ratio) nativeInputFocusMin = { ratio: nativeRatio, at: stamp(now) };
           if (previous) {
             assert.ok(theme.nightBlend >= 0 && theme.nightBlend <= 1);
-            if (theme.isDarkStatusBar !== before.isDarkStatusBar) statusSwitches += 1;
+            const ui = largestChannelDifference(paletteTokens(before, UI_FILLS), paletteTokens(theme, UI_FILLS));
+            const tints = largestChannelDifference(paletteTokens(before, TINTS), paletteTokens(theme, TINTS));
+            const pageSwitch = theme.isDarkStatusBar !== before.isDarkStatusBar;
+            const headerSwitch = usesLightInk(theme.palette.header) !== usesLightInk(before.palette.header);
+            if (pageSwitch || headerSwitch) {
+              polaritySwitches.push({ page: pageSwitch, header: headerSwitch, at: stamp(now), ui, tints,
+                body: [before.palette.text, theme.palette.text], headerText: [before.palette.onHeader, theme.palette.onHeader] });
+            }
+            if (time === end) midnight = { ui, tints };
             const sky = largestChannelDifference(before.sky.stops, theme.sky.stops);
             const decoration = largestChannelDifference(paletteTokens(before, DECORATIVE), paletteTokens(theme, DECORATIVE));
             if (civilTime(now) - civilTime(previous) === STEP) {
@@ -307,7 +377,8 @@ test('seasonal clock and contrast matrix at 30-second resolution', t => {
                 paletteTokens(before, ['water', 'waterDeep']), paletteTokens(theme, ['water', 'waterDeep'])), now);
               readingSurfaceMax = updateMaximum(readingSurfaceMax, largestChannelDifference(
                 paletteTokens(before, SURFACES), paletteTokens(theme, SURFACES)), now);
-              tintMax = updateMaximum(tintMax, largestChannelDifference(paletteTokens(before, TINTS), paletteTokens(theme, TINTS)), now);
+              tintMax = updateMaximum(tintMax, tints, now);
+              uiMax = updateMaximum(uiMax, ui, now);
             } else {
               assert.notEqual(previous.getTimezoneOffset(), now.getTimezoneOffset());
               jumps.push({ from: stamp(previous), to: stamp(now), offsets: [previous.getTimezoneOffset(), now.getTimezoneOffset()],
@@ -318,15 +389,18 @@ test('seasonal clock and contrast matrix at 30-second resolution', t => {
           previous = now;
           before = theme;
         }
-        assert.equal(statusSwitches, 2);
+        assert.equal(polaritySwitches.filter(switches => switches.page).length, 2);
+        assert.equal(polaritySwitches.filter(switches => switches.header).length, 2);
         assert.equal(jumps.length, (end - start) === DAY ? 0 : 1);
-        const evidence = { zone, date, ticks: (end - start) / STEP, skyMax, decorativeMax, waterMax, readingSurfaceMax, tintMax, statusSwitches,
+        assert.ok(midnight.ui.delta <= 3 && midnight.tints.delta <= 3, JSON.stringify(midnight));
+        const evidence = { zone, date, ticks: (end - start) / STEP, skyMax, decorativeMax, waterMax, readingSurfaceMax, tintMax, uiMax, polaritySwitches, midnight,
           worst, editorFocusMin, nativeInputFocusMin, jumps };
         t.diagnostic(JSON.stringify(evidence));
         assert.ok(skyMax.delta <= 3, JSON.stringify(evidence));
         assert.ok(decorativeMax.delta <= 3, JSON.stringify(evidence));
         assert.ok(readingSurfaceMax.delta <= 3, JSON.stringify(evidence));
         assert.ok(tintMax.delta <= 3, JSON.stringify(evidence));
+        assert.ok(uiMax.delta <= 3, JSON.stringify(evidence));
       }
     });
   }
