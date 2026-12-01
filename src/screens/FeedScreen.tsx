@@ -532,6 +532,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
           )}
         </View>
       </PondScrollView>
+      <View pointerEvents="none" className="h-20 shrink-0 lg:hidden" />
     </Container>
   );
 }
