@@ -501,10 +501,10 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
   return (
     <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
-      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
+      <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4">
         <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} className="flex-row items-center min-h-[44px]">
-          <Text className="text-pond-accent text-lg mr-2">←</Text>
-          <Text className="text-pond-accent text-base">Back to Profile</Text>
+          <Text className="text-pond-on-header text-lg mr-2">←</Text>
+          <Text className="text-pond-on-header text-base">Back to Profile</Text>
         </TouchableOpacity>
       </View>
 
@@ -690,15 +690,15 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
               <Button
                 onPress={handleSaveProfile}
                 isDisabled={isSaving || isUploading}
-                className="bg-primary-500 rounded-full"
+                className="rounded-full"
               >
                 {isSaving ? (
                   <View className="flex-row items-center justify-center">
                     <LoadingFrog size={20} showQuote={false} message="" />
-                    <ButtonText className="text-white font-semibold text-base ml-2">Saving Changes...</ButtonText>
+                    <ButtonText className="font-semibold text-base ml-2">Saving Changes...</ButtonText>
                   </View>
                 ) : (
-                  <ButtonText className="text-white font-semibold text-base">Save Changes</ButtonText>
+                  <ButtonText className="font-semibold text-base">Save Changes</ButtonText>
                 )}
               </Button>
             </View>
@@ -794,15 +794,15 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                       <Button
                         onPress={handleVerify2FA}
                         isDisabled={isVerifying2FA}
-                        className="flex-1 bg-primary-500 rounded-full"
+                        className="flex-1 rounded-full"
                       >
                         {isVerifying2FA ? (
                           <View className="flex-row items-center justify-center">
                             <LoadingFrog size={20} showQuote={false} message="" />
-                            <ButtonText className="text-white font-medium text-sm ml-2">Verifying...</ButtonText>
+                            <ButtonText className="font-medium text-sm ml-2">Verifying...</ButtonText>
                           </View>
                         ) : (
-                          <ButtonText className="text-white font-medium text-sm">Verify & Enable</ButtonText>
+                          <ButtonText className="font-medium text-sm">Verify & Enable</ButtonText>
                         )}
                       </Button>
 
@@ -890,7 +890,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
             <View className="mb-8">
               <TouchableOpacity
                 onPress={() => navigation.navigate('AdminDashboard')}
-                className="bg-pond-text py-3 rounded-full"
+                className="bg-pond-action py-3 rounded-full"
               >
                 <Text className="text-pond-on-accent text-center font-bold">Admin Dashboard</Text>
               </TouchableOpacity>

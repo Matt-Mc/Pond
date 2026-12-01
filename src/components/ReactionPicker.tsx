@@ -46,7 +46,8 @@ function PickerSheet({ onClose, onSelect, selected }: Omit<ReactionPickerProps, 
           {tones.map((value, index) => <Pressable key={value} accessibilityRole="button"
             accessibilityLabel={toneNames[index] + ' skin tone'} accessibilityState={{ selected: value === tone }}
             onPress={() => { changeTone(value); setShowTones(false); }}
-            style={[styles.control, { backgroundColor: value === tone ? p.accentLight : 'transparent' }]}>
+            style={[styles.control, { borderBottomWidth: 2, borderBottomColor: value === tone ? p.accent : 'transparent',
+              backgroundColor: value === tone ? p.accentLight : 'transparent' }]}>
             <Text style={styles.emoji}>✋{value}</Text>
           </Pressable>)}
         </View>}
@@ -60,7 +61,8 @@ function PickerSheet({ onClose, onSelect, selected }: Omit<ReactionPickerProps, 
             const active = selected.includes(item.emoji);
             return <Pressable key={item.emoji} accessibilityRole="button" accessibilityLabel={item.name}
               accessibilityState={{ selected: active }} onPress={() => choose(item.emoji)}
-              style={[styles.control, { width: cellWidth, backgroundColor: active ? p.accentLight : 'transparent' }]}>
+              style={[styles.control, { width: cellWidth, borderBottomWidth: 2, borderBottomColor: active ? p.accent : 'transparent',
+                backgroundColor: active ? p.accentLight : 'transparent' }]}>
               <Text style={styles.emoji}>{item.emoji}</Text>
             </Pressable>;
           })}</View>} />

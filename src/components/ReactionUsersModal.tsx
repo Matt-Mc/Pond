@@ -78,7 +78,7 @@ export default function ReactionUsersModal({ visible, onClose, emoji, postId, co
           <Text className="text-pond-text font-medium">{user.display_name || 'Pond member'}</Text>
         </Pressable>)}
         {loading && <LoadingFrog message="Loading reactions..." />}
-        {error && <Text accessibilityRole="alert" className="text-pond-text py-3">Reactions couldn’t be loaded. Please try again.</Text>}
+        {error && <Text accessibilityRole="alert" className="text-pond-danger py-3">Reactions couldn’t be loaded. Please try again.</Text>}
         {!loading && (error || offset < total) && <Button variant="outline" onPress={() => void fetchUsers(offset, generation.current)}>
           <ButtonText>{error ? 'Retry loading reactions' : 'Load more people'}</ButtonText>
         </Button>}

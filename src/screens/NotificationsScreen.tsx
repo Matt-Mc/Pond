@@ -239,14 +239,14 @@ export default function NotificationsScreen({ navigation }: ScreenProps<'Notific
     return (
         <Container className="flex-1 bg-pond-page">
             {/* Header */}
-            <View className="border-b border-pond-sand/20 bg-pond-page px-4 py-3 flex-row items-center">
+            <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4 flex-row items-center">
                 <TouchableOpacity onPress={() => navigation.goBack()} className="min-w-[72px] flex-row items-center">
-                    <Text className="text-pond-accent text-lg mr-2">←</Text>
-                    <Text className="text-pond-accent text-base">Back</Text>
+                    <Text className="text-pond-on-header text-lg mr-2">←</Text>
+                    <Text className="text-pond-on-header text-base">Back</Text>
                 </TouchableOpacity>
 
                 <View className="flex-1 items-center">
-                    <Text className="text-pond-text font-heading font-bold text-2xl">Notifications</Text>
+                    <Text className="text-pond-on-header font-heading font-bold text-2xl">Notifications</Text>
                 </View>
 
                 <View className="min-w-[72px]" />

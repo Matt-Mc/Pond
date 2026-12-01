@@ -353,8 +353,10 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
                   onPress={() => {
                     if (index) backToFeed();
                     setAllPosts(Boolean(index));
-                  }} style={{ minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 20, backgroundColor: allPosts === Boolean(index) ? palette.surfaceMuted : 'transparent' }}>
-                  <Text style={{ color: allPosts === Boolean(index) ? palette.accent : palette.subtext, fontSize: 12 }}>{label}</Text>
+                  }} style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 20,
+                    backgroundColor: allPosts === Boolean(index) || pressed ? palette.accentLight : 'transparent' })}>
+                  <Text style={{ color: allPosts === Boolean(index) ? palette.accent : palette.subtext, fontSize: 12,
+                    textDecorationLine: allPosts === Boolean(index) ? 'underline' : 'none' }}>{label}</Text>
                 </Pressable>)}
               </View>
             </View>
@@ -427,7 +429,7 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
                   <Button
                     onPress={handleRefreshFeed}
                     size="sm"
-                    className="bg-primary-500 hover:bg-primary-600 rounded-full shadow-soft"
+                    className="rounded-full shadow-soft"
                     style={{ paddingHorizontal: 24, minWidth: 'auto' }}
                   >
                     <ButtonText className="text-sm font-medium">

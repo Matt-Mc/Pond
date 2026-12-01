@@ -46,7 +46,7 @@ function ComposerAction({ label, icon, accessibilityLabel, expanded, disabled, o
     accessibilityState={{ disabled, expanded }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => ({ minWidth: 44, minHeight: 44, paddingHorizontal: 10, borderRadius: 12,
       flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
-      backgroundColor: pressed || expanded ? p.surfaceMuted : 'transparent', opacity: disabled ? 0.5 : 1 })}>
+      backgroundColor: pressed || expanded ? p.accentLight : 'transparent', opacity: disabled ? 0.5 : 1 })}>
     {icon && <ComposerIcon name={icon} color={p.accent} />}
     {label && <Text style={{ color: p.accent, fontFamily: 'Manrope_600SemiBold', fontSize: 14 }}>{label}</Text>}
   </Pressable>;
@@ -232,7 +232,7 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePo
           <Pressable accessibilityRole="button" accessibilityLabel={`Share with ${audienceLabel}`}
             accessibilityState={{ expanded: panel === 'audience', disabled: locked }} disabled={locked}
             onPress={() => setPanel(panel === 'audience' ? null : 'audience')}
-            style={({ pressed }) => ({ minHeight: 44, maxWidth: '100%', alignSelf: 'flex-start', justifyContent: 'center', opacity: pressed ? 0.65 : 1 })}>
+            style={({ pressed }) => ({ minHeight: 44, maxWidth: '100%', alignSelf: 'flex-start', justifyContent: 'center', backgroundColor: pressed ? p.accentLight : 'transparent' })}>
             <Text style={{ color: p.subtext, fontSize: 12 }}>Share with</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Text numberOfLines={1} style={{ flexShrink: 1, color: p.accent, fontFamily: 'Manrope_700Bold', fontSize: 16 }}>{audienceLabel}</Text>
@@ -245,7 +245,7 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePo
           : <ComposerAction icon="close" accessibilityLabel="Close composer" disabled={locked} onPress={closeWriter} />}
       </> : <>
         <Pressable accessibilityRole="button" accessibilityLabel="Start a post" disabled={locked} onPress={openWriter}
-          style={({ pressed }) => ({ flex: 1, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.65 : 1 })}>
+          style={({ pressed }) => ({ flex: 1, minHeight: 44, justifyContent: 'center', backgroundColor: pressed ? p.accentLight : 'transparent' })}>
           <Text style={{ color: p.text, fontFamily: 'Manrope_600SemiBold', fontSize: 17 }}>Share a moment</Text>
         </Pressable>
         {savedDrafts.length > 0 && <ComposerAction label={`Drafts (${savedDrafts.length})`} expanded={panel === 'drafts'}
@@ -265,7 +265,7 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: CreatePo
           {savedDrafts.length === 0 && <Text style={{ color: p.subtext, paddingVertical: 12 }}>Start a thought below. We’ll keep it here for you.</Text>}
           {savedDrafts.map(draft => <View key={draft.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
             <Pressable accessibilityRole="button" disabled={locked} onPress={() => { quietly(drafts.open(draft.id)); openWriter(); }}
-              style={{ flex: 1, backgroundColor: p.surface, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: draft.id === active.id ? p.accent : p.border }}>
+              style={{ flex: 1, backgroundColor: draft.id === active.id ? p.accentLight : p.surface, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: draft.id === active.id ? p.accent : p.border }}>
               <Text numberOfLines={1} style={{ color: p.text, fontSize: 14 }}>{draft.event ? draft.event.title.trim() || 'An event in the making' : draft.content.replace(/[#*_>`]/g, '').trim() || 'A photo moment'}</Text>
               <Text style={{ color: p.subtext, fontSize: 11, marginTop: 4 }}>{draft.id === active.id ? 'Writing now · ' : ''}{new Date(draft.updatedAt).toLocaleDateString()}{draft.imageUris.length ? ` · ${draft.imageUris.length} photos` : ''}</Text>
             </Pressable>

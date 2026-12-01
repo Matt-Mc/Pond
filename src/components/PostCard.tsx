@@ -115,9 +115,9 @@ export default function PostCard({
                                 onPress={() => onEdit(post)}
                                 size="xs"
                                 variant="outline"
-                                className="rounded-full px-3 py-1.5 bg-pond-surface-muted hover:bg-pond-sand-light"
+                                className="rounded-full px-3 py-1.5 bg-pond-surface-muted data-[hover=true]:bg-pond-accent-light"
                             >
-                                <ButtonText className="text-xs font-medium text-pond-subtext">Edit</ButtonText>
+                                <ButtonText className="text-xs font-medium text-pond-subtext data-[hover=true]:text-pond-subtext data-[active=true]:text-pond-subtext">Edit</ButtonText>
                             </Button>
                         )}
                         {onDelete && (
@@ -125,9 +125,9 @@ export default function PostCard({
                                 onPress={handleDelete}
                                 size="xs"
                                 variant="outline"
-                                className="rounded-full px-3 py-1.5 bg-pond-surface-muted hover:bg-pond-warm-light"
+                                className="rounded-full px-3 py-1.5 border-pond-danger bg-pond-danger-light data-[hover=true]:border-pond-danger data-[hover=true]:bg-pond-danger-light data-[active=true]:border-pond-danger data-[active=true]:bg-pond-danger-light"
                             >
-                                <ButtonText className="text-xs font-medium text-pond-danger">Delete</ButtonText>
+                                <ButtonText className="text-xs font-medium text-pond-danger data-[hover=true]:text-pond-danger data-[active=true]:text-pond-danger">Delete</ButtonText>
                             </Button>
                         )}
                     </View>

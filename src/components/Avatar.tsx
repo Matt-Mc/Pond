@@ -33,7 +33,7 @@ export default function Avatar({ avatarUrl, displayName, size = 'md', className 
 
   return (
     <View
-      className={`${sizeClass} rounded-full bg-pond-action items-center justify-center overflow-hidden ${className}`}
+      className={`${sizeClass} rounded-full bg-[#dceade] items-center justify-center overflow-hidden ${className}`}
       style={style}
     >
       {avatarUrl ? (
@@ -43,7 +43,7 @@ export default function Avatar({ avatarUrl, displayName, size = 'md', className 
           style={{ resizeMode: 'cover' }}
         />
       ) : (
-        <Text className={`text-white font-bold ${textSize}`}>{initials}</Text>
+        <Text className={`text-[#254c38] font-bold ${textSize}`}>{initials}</Text>
       )}
     </View>
   );

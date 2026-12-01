@@ -117,11 +117,12 @@ export default function AppHeader({
   const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
   return (
-    <View className="bg-pond-surface border-b border-pond-border py-3" style={{ zIndex: 100 }}>
+    <View className="pond-header bg-pond-header border-b border-pond-border py-3" style={{ zIndex: 100 }}>
       <View className="flex-row items-center justify-between px-4" style={{ zIndex: 100 }}>
         {/* Profile picture - click to show menu */}
         <View>
           <Pressable
+            accessibilityRole="button" accessibilityLabel="Profile menu" accessibilityState={{ expanded: showProfileMenu }}
             onPress={() => setShowProfileMenu(!showProfileMenu)}
             className="flex-row items-center relative"
           >
@@ -135,10 +136,11 @@ export default function AppHeader({
             <Input
               variant="outline"
               size="md"
-              className="border-pond-border bg-pond-surface"
+              className="border-pond-border bg-pond-surface-muted data-[focus=true]:bg-pond-surface"
             >
               <InputField
                 className="text-pond-text placeholder:text-pond-subtext"
+                aria-label="Search users"
                 placeholder="Search users..."
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -147,7 +149,7 @@ export default function AppHeader({
               />
             </Input>
             {isSearching && (
-              <Text className="text-pond-subtext text-sm px-3 mt-1">...</Text>
+              <Text className="text-pond-on-header text-sm px-3 mt-1">...</Text>
             )}
             {searchQuery.length > 0 && !isSearching && (
               <Pressable
@@ -156,16 +158,17 @@ export default function AppHeader({
                   setSearchResults([]);
                   setShowResults(false);
                 }}
-                className="absolute right-3 top-3"
+                accessibilityRole="button" accessibilityLabel="Clear search"
+                className="pond-header-control-on-surface absolute right-3 top-3"
               >
-                <Text className="text-pond-subtext text-sm">✕</Text>
+                <Text className="text-pond-text text-sm">✕</Text>
               </Pressable>
             )}
 
             {/* Search results dropdown */}
             {showResults && searchQuery.length > 0 && (
               <View
-                className="absolute top-full left-0 right-0 mt-1 bg-pond-surface border border-pond-border rounded"
+                className="pond-header-control-on-surface absolute top-full left-0 right-0 mt-1 bg-pond-surface border border-pond-border rounded"
                 style={{
                   zIndex: 1000,
                   maxHeight: 320,
@@ -214,9 +217,10 @@ export default function AppHeader({
         <Button
           onPress={handleSignOut}
           size="sm"
-          className="bg-primary-500 hover:bg-primary-600"
+          action="default"
+          className="rounded-full border border-pond-on-header bg-pond-header data-[hover=true]:bg-pond-header data-[active=true]:bg-pond-header"
         >
-          <ButtonText className="text-sm">Logout</ButtonText>
+          <ButtonText className="text-sm text-pond-on-header data-[hover=true]:underline data-[active=true]:underline">Logout</ButtonText>
         </Button>
       </View>
 
@@ -233,37 +237,40 @@ export default function AppHeader({
           </ModalHeader>
           <ModalBody className="p-0">
             <Pressable
+              accessibilityRole="button" accessibilityState={{ selected: currentScreen === 'profile' }}
               onPress={() => {
                 setShowProfileMenu(false);
                 onNavigateToProfile();
               }}
-              className={`px-4 py-3 border-b border-pond-border ${currentScreen === 'profile' ? 'bg-pond-surface-muted' : ''}`}
+              className={`px-4 py-3 border-b border-pond-border ${currentScreen === 'profile' ? 'bg-pond-accent-light' : ''}`}
             >
-              <Text className={`text-base ${currentScreen === 'profile' ? 'text-pond-accent font-semibold' : 'text-pond-text'}`}>
+              <Text className={`text-base ${currentScreen === 'profile' ? 'text-pond-accent font-semibold underline' : 'text-pond-text'}`}>
                 Profile
               </Text>
             </Pressable>
 
             <Pressable
+              accessibilityRole="button" accessibilityState={{ selected: currentScreen === 'friends' }}
               onPress={() => {
                 setShowProfileMenu(false);
                 onNavigateToFriends();
               }}
-              className={`px-4 py-3 border-b border-pond-border flex-row items-center justify-between ${currentScreen === 'friends' ? 'bg-pond-surface-muted' : ''}`}
+              className={`px-4 py-3 border-b border-pond-border flex-row items-center justify-between ${currentScreen === 'friends' ? 'bg-pond-accent-light' : ''}`}
             >
-              <Text className={`text-base ${currentScreen === 'friends' ? 'text-teal-400 font-semibold' : 'text-pond-text'}`}>
+              <Text className={`text-base ${currentScreen === 'friends' ? 'text-pond-accent font-semibold underline' : 'text-pond-text'}`}>
                 Friends
               </Text>
             </Pressable>
 
             <Pressable
+              accessibilityRole="button" accessibilityState={{ selected: currentScreen === 'settings' }}
               onPress={() => {
                 setShowProfileMenu(false);
                 onNavigateToSettings();
               }}
-              className={`px-4 py-3 ${currentScreen === 'settings' ? 'bg-pond-surface-muted' : ''}`}
+              className={`px-4 py-3 ${currentScreen === 'settings' ? 'bg-pond-accent-light' : ''}`}
             >
-              <Text className={`text-base ${currentScreen === 'settings' ? 'text-teal-400 font-semibold' : 'text-pond-text'}`}>
+              <Text className={`text-base ${currentScreen === 'settings' ? 'text-pond-accent font-semibold underline' : 'text-pond-text'}`}>
                 Settings
               </Text>
             </Pressable>

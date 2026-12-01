@@ -106,7 +106,7 @@ export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, o
   const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'User';
 
   return (
-    <View className="bg-pond-surface border-b border-pond-sand-subtle py-3" style={{ zIndex: 100 }}>
+    <View className="pond-header bg-pond-header border-b border-pond-border py-3" style={{ zIndex: 100 }}>
       {/* Top Bar content */}
       <View className="flex-row items-center justify-between px-4 w-full max-w-3xl mx-auto" style={{ zIndex: 100 }}>
         <Pressable
@@ -127,6 +127,7 @@ export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, o
           >
             <InputField
               className="text-base text-pond-text placeholder:text-pond-subtext"
+              aria-label="Search users"
               placeholder="Search users..."
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -135,7 +136,7 @@ export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, o
             />
           </Input>
           {isSearching && (
-            <Text className="text-pond-subtext text-sm px-2 mt-1">...</Text>
+            <Text className="text-pond-on-header text-sm px-2 mt-1">...</Text>
           )}
           {searchQuery.length > 0 && !isSearching && (
             <Pressable
@@ -144,16 +145,17 @@ export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, o
                 setSearchResults([]);
                 setShowResults(false);
               }}
-              className="absolute right-4 top-3"
+              accessibilityRole="button" accessibilityLabel="Clear search"
+              className="pond-header-control-on-surface absolute right-4 top-3"
             >
-              <Text className="text-pond-subtext text-sm">✕</Text>
+              <Text className="text-pond-text text-sm">✕</Text>
             </Pressable>
           )}
 
           {/* Search results dropdown */}
           {showResults && searchQuery.length > 0 && (
             <View
-              className="absolute top-full left-0 right-0 mt-2 bg-pond-surface border border-pond-border-light rounded-2xl shadow-soft-md overflow-hidden"
+              className="pond-header-control-on-surface absolute top-full left-0 right-0 mt-2 bg-pond-surface border border-pond-border-light rounded-2xl shadow-soft-md overflow-hidden"
               style={{
                 zIndex: 1000,
                 maxHeight: 320,
@@ -200,9 +202,10 @@ export default function FeedHeader({ onNavigateToSettings, onNavigateToSearch, o
           <Button
             onPress={handleSignOut}
             size="sm"
-            className="bg-primary-500 hover:bg-primary-600 rounded-full shadow-soft"
+            action="default"
+            className="rounded-full border border-pond-on-header bg-pond-header data-[hover=true]:bg-pond-header data-[active=true]:bg-pond-header"
           >
-            <ButtonText className="text-sm font-medium">Logout</ButtonText>
+            <ButtonText className="text-sm font-medium text-pond-on-header data-[hover=true]:underline data-[active=true]:underline">Logout</ButtonText>
           </Button>
         </View>
       </View>
