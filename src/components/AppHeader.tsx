@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import Avatar from './Avatar';
 import { useToast } from '../lib/ToastContext';
 import { Button, ButtonText } from '../../components/ui/button';
-import { Input, InputField } from '../../components/ui/input';
+import { HeaderSearchInput, InputField } from '../../components/ui/input';
 import { Pressable } from '../../components/ui/pressable';
 import { 
   Modal, 
@@ -133,10 +133,9 @@ export default function AppHeader({
         {/* Search bar */}
         {showSearch && (
           <View className="flex-1 mx-4" style={{ zIndex: 100 }}>
-            <Input
+            <HeaderSearchInput
               variant="outline"
               size="md"
-              className="border-pond-border bg-pond-surface-muted data-[focus=true]:bg-pond-surface"
             >
               <InputField
                 className="text-pond-text placeholder:text-pond-subtext"
@@ -147,7 +146,7 @@ export default function AppHeader({
                 onSubmitEditing={handleSearchSubmit}
                 returnKeyType="search"
               />
-            </Input>
+            </HeaderSearchInput>
             {isSearching && (
               <Text className="text-pond-on-header text-sm px-3 mt-1">...</Text>
             )}
