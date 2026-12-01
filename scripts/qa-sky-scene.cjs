@@ -5,6 +5,7 @@ const path = require('node:path');
 const ts = require('typescript');
 const { chromium } = require(process.env.POND_PLAYWRIGHT_PATH || 'playwright');
 const { fixtures } = require('./qa-writing.cjs');
+const { measureSearchRim, samplePixels, searchRimIssues } = require('./qa-sky-ui.cjs');
 
 const preview = new URL(process.env.POND_PREVIEW_URL || 'http://127.0.0.1:8094');
 assert.ok(['localhost', '127.0.0.1'].includes(preview.hostname), 'Use a loopback preview');
@@ -83,20 +84,6 @@ function gradientPixel(stops, position) {
   const [end, last] = stops[nextIndex];
   const fraction = (position - start) / (end - start);
   return rgb(first).map((channel, index) => channel + (rgb(last)[index] - channel) * fraction);
-}
-
-async function samplePixels(page, screenshot, points) {
-  return page.evaluate(async ({ png, points }) => {
-    const image = new Image();
-    image.src = 'data:image/png;base64,' + png;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext('2d');
-    context.drawImage(image, 0, 0);
-    return points.map(([x, y]) => Array.from(context.getImageData(x, y, 1, 1).data).slice(0, 3));
-  }, { png: screenshot.toString('base64'), points });
 }
 
 async function setClock(page, date) {
@@ -258,6 +245,7 @@ async function verifyViewport(browser, name, viewport, isMobile) {
   const feedContext = await browser.newContext(options);
   const errors = [];
   const report = {};
+  const searchIssues = [];
   try {
     await signedIn(feedContext);
     const landing = await publicContext.newPage();
@@ -328,18 +316,22 @@ async function verifyViewport(browser, name, viewport, isMobile) {
       await dialog.waitFor({ state: 'hidden' });
       await feed.getByTestId('feed-timeline').evaluate(el => { el.scrollTop = 0; });
 
-      await feed.keyboard.press('Tab');
-      await search.focus();
-      const searchRoot = search.locator('xpath=ancestor::*[@data-focus="true"][1]');
-      await searchRoot.waitFor();
-      const focus = {
-        search: await assertFocus(searchRoot, { label: label + ' search root', property: 'borderTopColor' }),
+      const verifySearch = (sample, state, idle) => {
+        const issues = searchRimIssues(sample, idle);
+        if (issues.length) {
+          const failure = { label, state, issues, geometry: sample.geometry };
+          searchIssues.push(failure);
+          console.error('FAIL search rim ' + JSON.stringify(failure));
+        }
+        return sample;
       };
-      await feed.mouse.move(...await search.evaluate(el => {
-        const rect = el.getBoundingClientRect();
-        return [rect.x + rect.width / 2, rect.y + rect.height / 2];
-      }));
-      focus.searchHovered = await assertFocus(searchRoot, { label: label + ' hovered search root', property: 'borderTopColor' });
+      await search.evaluate(input => input.blur());
+      const idle = verifySearch(await measureSearchRim(feed, search), 'idle');
+      await feed.getByLabel('My profile', { exact: true }).focus();
+      await feed.keyboard.press('Tab');
+      const focus = { search: verifySearch(await measureSearchRim(feed, search), 'keyboard', idle) };
+      await search.hover();
+      focus.searchHovered = verifySearch(await measureSearchRim(feed, search), 'hovered keyboard', idle);
       await feed.screenshot({ path: path.join(output, label + '-search-focus.png') });
       const selected = feed.getByRole('button', { name: 'New for you', exact: true });
       await selected.focus();
@@ -384,7 +376,8 @@ async function verifyViewport(browser, name, viewport, isMobile) {
     }
     await feed.screenshot({ path: path.join(output, name + '-settings-textarea-focus.png') });
     assert.deepEqual(errors, [], name + ' browser runtime errors');
-    fs.writeFileSync(path.join(output, name + '.json'), JSON.stringify({ viewport, report, settingsFocus: focus }, null, 2));
+    fs.writeFileSync(path.join(output, name + '.json'), JSON.stringify({ viewport, report, settingsFocus: focus, searchIssues }, null, 2));
+    assert.equal(searchIssues.length, 0, name + ' search rim failures. See captured measurements.');
   } finally {
     await publicContext.close();
     await feedContext.close();
