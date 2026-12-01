@@ -2,6 +2,13 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { APPEARANCE_KEY, LEGACY_SKY_IDS, SKY_CATALOGUE, buildPondCssVars, getPondThemeState } = require('./load-theme.cjs');
+
+const startupThemes = Object.fromEntries(SKY_CATALOGUE.map(({ id }) => {
+  const state = getPondThemeState(new Date(0), id);
+  const vars = buildPondCssVars(state.palette);
+  return [id, [vars['--pond-page'], vars['--pond-text'], state.isDarkStatusBar ? 'light' : 'dark', state.palette.page]];
+}));
 const { name, description } = require('../app.json').expo.web;
 const dist = path.resolve(process.argv[2] || path.join(__dirname, '..', 'dist'));
 const original = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
@@ -18,7 +25,35 @@ const serviceWorker = `
       });
     }
   </script>`;
-const shell = original.replace('</head>', serviceWorker + '\n</head>');
+const savedAppearance = `
+  <style>
+    html, body { background-color: rgb(var(--pond-page, 255 249 241)); }
+    @media (prefers-color-scheme: dark) {
+      html, body { background-color: rgb(var(--pond-page, 14 35 54)); }
+    }
+  </style>
+  <script>
+    try {
+      const lighting = JSON.parse(localStorage.getItem(${JSON.stringify(APPEARANCE_KEY)}) || 'null')?.lighting;
+      if (typeof lighting === 'string') {
+        const names = ${JSON.stringify(LEGACY_SKY_IDS)};
+        const themes = ${JSON.stringify(startupThemes)};
+        const has = (record, property) => Object.prototype.hasOwnProperty.call(record, property);
+        const id = has(names, lighting) ? names[lighting] : lighting;
+        if (has(themes, id)) {
+          const [page, text, colorScheme, themeColor] = themes[id];
+          const style = document.documentElement.style;
+          style.setProperty('--pond-page', page);
+          style.setProperty('--pond-text', text);
+          style.setProperty('--pond-startup-page', page);
+          style.setProperty('--pond-startup-text', text);
+          style.colorScheme = colorScheme;
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor);
+        }
+      }
+    } catch {}
+  </script>`;
+const shell = original.replace('</head>', savedAppearance + serviceWorker + '\n</head>');
 
 // Deep links boot the same application without advertising an invitation or an auth form in search.
 const app = shell.replace(/<title>.*?<\/title>/, '<title>Pond</title>')
@@ -50,12 +85,12 @@ const startup = `
     #pond-entry .pond-public { min-height: 100%; }
     #pond-entry [role="status"] { display: none; }
     .pond-starting #pond-entry .pond-public { display: none; }
-    .pond-starting #pond-entry { display: grid; place-items: center; background: rgb(var(--pond-page, 255 249 241)); }
-    .pond-starting #pond-entry [role="status"] { display: block; font: 700 2rem system-ui, sans-serif; letter-spacing: -.08em; color: rgb(var(--pond-text, 38 61 48)); animation: pond-wordmark 0s 350ms backwards; }
+    .pond-starting #pond-entry { display: grid; place-items: center; background: rgb(var(--pond-startup-page, 255 249 241)); }
+    .pond-starting #pond-entry [role="status"] { display: block; font: 700 2rem system-ui, sans-serif; letter-spacing: -.08em; color: rgb(var(--pond-startup-text, 38 61 48)); animation: pond-wordmark 0s 350ms backwards; }
     @keyframes pond-wordmark { from { visibility: hidden; } to { visibility: visible; } }
     @media (prefers-color-scheme: dark) {
-      .pond-starting #pond-entry { background: rgb(var(--pond-page, 14 35 54)); }
-      .pond-starting #pond-entry [role="status"] { color: rgb(var(--pond-text, 234 241 235)); }
+      .pond-starting #pond-entry { background: rgb(var(--pond-startup-page, 14 35 54)); }
+      .pond-starting #pond-entry [role="status"] { color: rgb(var(--pond-startup-text, 234 241 235)); }
     }
   </style>
   <script>

@@ -9,7 +9,7 @@ require.extensions['.ts'] = (module, filename) => {
   }).outputText;
   module._compile(source, filename);
 };
-const { getPondThemeState, getPresetTheme, getSeasonalSolarWindow, contrastRatio, buildPondCssVars } = require('../src/lib/theme/pondTheme.ts');
+const { getPondThemeState, getSeasonalSolarWindow, contrastRatio, buildPondCssVars } = require('../src/lib/theme/pondTheme.ts');
 const { SKY_CATALOGUE } = require('../src/lib/theme/skyCatalogue.ts');
 const { parseAppearance, getMotionScale } = require('../src/lib/theme/appearance.ts');
 if (original) require.extensions['.ts'] = original; else delete require.extensions['.ts'];
@@ -18,7 +18,7 @@ test('appearance recovers from invalid or obsolete local storage', () => {
   for (const value of [null, '{', 'null', '42', '{"lighting":"unknown","atmosphere":"unknown"}']) {
     assert.deepEqual(parseAppearance(value), { lighting: 'automatic', atmosphere: 'full' });
   }
-  assert.deepEqual(parseAppearance('{"lighting":"night","atmosphere":"still"}'), { lighting: 'night', atmosphere: 'still' });
+  assert.deepEqual(parseAppearance('{"lighting":"night","atmosphere":"still"}'), { lighting: 'midnight', atmosphere: 'still' });
 });
 test('system reduction, still mode, and inactivity override decorative motion', () => {
   for (const atmosphere of ['full', 'gentle', 'still']) {
@@ -175,11 +175,13 @@ test('catalogue colours, fixed skies at opposite hours and the four legacy phase
         + ' surface ' + fixed.palette.surface + ' page ' + fixed.palette.page);
     }
     for (const [phase, id] of Object.entries({ dawn: 'first-light', day: 'high-noon', dusk: 'sunset-fire', night: 'midnight' })) {
-      const legacy = getPresetTheme(phase);
+      const migrated = parseAppearance(JSON.stringify({ lighting: phase, atmosphere: 'still' }));
+      assert.deepEqual(migrated, { lighting: id, atmosphere: 'still' });
+      const legacy = getPondThemeState(atCivilTime('2026-06-21'), migrated.lighting);
       assert.equal(legacy.phase, phase);
       assert.deepEqual(legacy, getPondThemeState(atCivilTime('2026-06-21'), id));
     }
-    const vars = buildPondCssVars(getPresetTheme('dawn').palette);
+    const vars = buildPondCssVars(getPondThemeState(atCivilTime('2026-06-21'), 'first-light').palette);
     assert.equal(vars['--color-primary-500'], vars['--pond-action']);
     assert.equal(vars['--color-background-300'], vars['--pond-border']);
     assert.equal(vars['--color-outline-400'], vars['--pond-border']);

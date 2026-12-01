@@ -492,14 +492,11 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
   const Container = PondScreen;
 
-  if (profileLoading || profileLoadError) return <Container className="flex-1 bg-pond-page p-6">
-    <Button variant="outline" onPress={() => navigation.goBack()}><ButtonText>Back to Profile</ButtonText></Button>
-    {profileLoading ? <LoadingFrog message="Loading your settings..." /> : <View className="py-6">
-      <Text accessibilityRole="alert" className="text-pond-text mb-4">Your settings couldn’t be loaded. Please retry before editing.</Text>
-      <Button onPress={() => void loadProfile()}><ButtonText>Retry loading settings</ButtonText></Button>
-      {user && <DeleteAccountSection key={user.id} userId={user.id} />}
-    </View>}
-  </Container>;
+  const profileUnavailable = profileLoading ? <LoadingFrog message="Loading your settings..." /> : profileLoadError ? <View className="py-6">
+    <Text accessibilityRole="alert" className="text-pond-text mb-4">Your settings couldn’t be loaded. Please retry before editing.</Text>
+    <Button onPress={() => void loadProfile()}><ButtonText>Retry loading settings</ButtonText></Button>
+    {user && <DeleteAccountSection key={user.id} userId={user.id} />}
+  </View> : null;
 
   return (
     <Container className="flex-1 bg-pond-page">
@@ -517,6 +514,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
           <AppearanceSettings />
 
+          {profileUnavailable ?? <>
           {/* Profile & Privacy Settings - Combined */}
           <View className="mb-8">
             <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Profile & Privacy</Text>
@@ -904,6 +902,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
               Pond v1.0.0 • Built with Expo & Supabase
             </Text>
           </View>
+          </>}
         </View>
       </PondScrollView>
     </Container>
