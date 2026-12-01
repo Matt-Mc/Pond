@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { A } from '@expo/html-elements';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import PondScreen from '../components/PondScreen';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import PondScreen, { PondScrollView } from '../components/PondScreen';
 import FloatingLogoMark from '../components/FloatingLogoMark';
 import { ScreenProps } from '../navigation/types';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
@@ -48,17 +48,20 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
     : { onPress: () => navigation.push('Login', { mode }) };
 
   return (
-    <PondScreen variant="quiet">
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.page, { backgroundColor: palette.page }]}>
+    <PondScreen variant="hero">
+      <PondScrollView style={{ flex: 1 }} contentContainerStyle={styles.page}>
         <View style={[styles.wrap, { paddingHorizontal: width < 600 ? 22 : 44 }]}>
-          <View style={[styles.header, { borderColor: palette.border }]}>
-            <Text accessibilityLabel="Pond" style={[styles.wordmark, { color: palette.text }]}>pond.</Text>
-            <Pressable accessibilityRole="link" {...authLink('login')} style={styles.textLink}>
+          <View style={styles.header}>
+            <View style={[styles.headerPill, { backgroundColor: palette.surface }]}>
+              <Text accessibilityLabel="Pond" style={[styles.wordmark, { color: palette.text }]}>pond.</Text>
+            </View>
+            <Pressable accessibilityRole="link" {...authLink('login')} className="web:focus-visible:outline-offset-[-4px]"
+              style={[styles.textLink, styles.headerPill, { backgroundColor: palette.surface }]}>
               <Text style={[styles.label, { color: palette.accent }]}>Log in</Text>
             </Pressable>
           </View>
           <View style={[styles.main, stacked ? styles.stacked : styles.columns]}>
-            <View style={[styles.intro, !stacked && styles.column]}>
+            <View style={[styles.intro, !stacked && styles.column, { backgroundColor: palette.surface }]}>
               <View role="heading" aria-level={1}>
                 <Text style={[styles.title, { color: palette.text, fontSize: stacked ? 42 : 54 }]}>Take it slow</Text>
                 <Text style={[styles.title, { color: palette.accent, fontSize: stacked ? 42 : 54 }]}>Stay close.</Text>
@@ -73,7 +76,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
             </View>
             <View style={[styles.preview, !stacked && styles.column]}><CatchUpExample /></View>
           </View>
-          <View style={[styles.footer, { borderColor: palette.border }]}>
+          <View style={[styles.footer, { backgroundColor: palette.surface }]}>
             <Text style={[styles.meta, { color: palette.subtext }]}>© {new Date().getFullYear()} Pond</Text>
             <View style={styles.footerLinks}>
               {Platform.OS === 'web' && (
@@ -90,7 +93,7 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
             </View>
           </View>
         </View>
-      </ScrollView>
+      </PondScrollView>
     </PondScreen>
   );
 }
@@ -98,13 +101,14 @@ export default function LandingScreen({ navigation }: ScreenProps<'Landing'>) {
 const styles = StyleSheet.create({
   page: { flexGrow: 1 },
   wrap: { flexGrow: 1, width: '100%', maxWidth: 1180, alignSelf: 'center' },
-  header: { minHeight: 78, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1 },
+  header: { minHeight: 78, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerPill: { borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
   wordmark: { fontFamily: 'Manrope_700Bold', fontSize: 32, letterSpacing: -2 },
   main: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
   columns: { flexDirection: 'row', gap: 58, paddingVertical: 60 },
   stacked: { gap: 32, paddingVertical: 36 },
   column: { flex: 1, minWidth: 0 },
-  intro: { width: '100%', maxWidth: 480, alignItems: 'flex-start' },
+  intro: { width: '100%', maxWidth: 480, alignItems: 'flex-start', borderRadius: 22, padding: 22 },
   title: { fontFamily: 'Merriweather_400Regular', letterSpacing: -1.8 },
   description: { fontFamily: 'Manrope_400Regular', fontSize: 17, lineHeight: 28, marginTop: 18, maxWidth: 390 },
   signup: { minHeight: 50, paddingHorizontal: 26, paddingVertical: 13, borderRadius: 25, justifyContent: 'center', marginTop: 24 },
@@ -121,7 +125,7 @@ const styles = StyleSheet.create({
   replyBody: { fontFamily: 'Manrope_400Regular', fontSize: 15, lineHeight: 23, marginTop: 2 },
   exampleEnd: { marginHorizontal: 24, minHeight: 76, paddingVertical: 12, borderTopWidth: 1, alignItems: 'flex-start', justifyContent: 'center' },
   outline: { minHeight: 44, paddingHorizontal: 17, justifyContent: 'center', borderRadius: 22, borderWidth: 1 },
-  footer: { minHeight: 76, borderTopWidth: 1, paddingVertical: 10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
+  footer: { minHeight: 76, borderRadius: 22, marginBottom: 16, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
   footerLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 },
   textLink: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
 });

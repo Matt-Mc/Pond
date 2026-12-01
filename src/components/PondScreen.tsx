@@ -14,12 +14,13 @@ export default function PondScreen({ children, variant = 'quiet', style, ...prop
   const scrollY = useSharedValue(0);
   const active = useIsFocused();
   const { palette } = usePondTheme();
-  const Container = Platform.OS === 'web' ? View : SafeAreaView;
+  const backgroundColor = palette.page;
+  const screen = <View {...props} style={[{ flex: 1, backgroundColor, overflow: 'hidden' }, style]}>
+    <PondScene variant={variant} scrollY={scrollY} active={active} />
+    {children}
+  </View>;
   return <ActiveContext.Provider value={active}><ScrollContext.Provider value={scrollY}>
-    <Container {...props} style={[{ flex: 1, backgroundColor: palette.page, overflow: 'hidden' }, style]}>
-      <PondScene variant={variant} scrollY={scrollY} active={active} />
-      {children}
-    </Container>
+    {Platform.OS === 'web' ? screen : <SafeAreaView style={{ flex: 1, backgroundColor }}>{screen}</SafeAreaView>}
   </ScrollContext.Provider></ActiveContext.Provider>;
 }
 export function PondScrollView({ onScroll, ...props }: ScrollViewProps & { className?: string }) {
