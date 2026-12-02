@@ -317,11 +317,11 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
 
   if (!profile && !loading) {
     return (
-      <Container variant="content" className="flex-1 bg-pond-page">
-        <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
+      <Container className="flex-1 bg-pond-page">
+        <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4">
           <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
-            <Text className="text-pond-accent text-lg mr-2">←</Text>
-            <Text className="text-pond-accent text-base">Back</Text>
+            <Text className="text-pond-on-header text-lg mr-2">←</Text>
+            <Text className="text-pond-on-header text-base">Back</Text>
           </TouchableOpacity>
         </View>
         <View className="flex-1 items-center justify-center p-8">
@@ -342,12 +342,12 @@ export default function UserProfileScreen({ navigation, route }: ScreenProps<'Us
   const isOwnProfile = user?.id === userId;
 
   return (
-    <Container variant="content" className="flex-1 bg-pond-page">
+    <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
-      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
+      <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4">
         <TouchableOpacity onPress={onBack} className="flex-row items-center">
-          <Text className="text-pond-accent text-lg mr-2">←</Text>
-          <Text className="text-pond-accent text-base">Back to Feed</Text>
+          <Text className="text-pond-on-header text-lg mr-2">←</Text>
+          <Text className="text-pond-on-header text-base">Back to Feed</Text>
         </TouchableOpacity>
       </View>
 

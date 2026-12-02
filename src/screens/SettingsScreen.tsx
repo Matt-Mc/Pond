@@ -492,22 +492,19 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
   const Container = PondScreen;
 
-  if (profileLoading || profileLoadError) return <Container className="flex-1 bg-pond-page p-6">
-    <Button variant="outline" onPress={() => navigation.goBack()}><ButtonText>Back to Profile</ButtonText></Button>
-    {profileLoading ? <LoadingFrog message="Loading your settings..." /> : <View className="py-6">
-      <Text accessibilityRole="alert" className="text-pond-text mb-4">Your settings couldn’t be loaded. Please retry before editing.</Text>
-      <Button onPress={() => void loadProfile()}><ButtonText>Retry loading settings</ButtonText></Button>
-      {user && <DeleteAccountSection key={user.id} userId={user.id} />}
-    </View>}
-  </Container>;
+  const profileUnavailable = profileLoading ? <LoadingFrog message="Loading your settings..." /> : profileLoadError ? <View className="py-6">
+    <Text accessibilityRole="alert" className="text-pond-text mb-4">Your settings couldn’t be loaded. Please retry before editing.</Text>
+    <Button onPress={() => void loadProfile()}><ButtonText>Retry loading settings</ButtonText></Button>
+    {user && <DeleteAccountSection key={user.id} userId={user.id} />}
+  </View> : null;
 
   return (
     <Container className="flex-1 bg-pond-page">
       {/* Header with back button */}
-      <View className="bg-pond-surface border-b border-pond-sand/30 py-3 px-4">
+      <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4">
         <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} className="flex-row items-center min-h-[44px]">
-          <Text className="text-pond-accent text-lg mr-2">←</Text>
-          <Text className="text-pond-accent text-base">Back to Profile</Text>
+          <Text className="text-pond-on-header text-lg mr-2">←</Text>
+          <Text className="text-pond-on-header text-base">Back to Profile</Text>
         </TouchableOpacity>
       </View>
 
@@ -517,6 +514,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
 
           <AppearanceSettings />
 
+          {profileUnavailable ?? <>
           {/* Profile & Privacy Settings - Combined */}
           <View className="mb-8">
             <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Profile & Privacy</Text>
@@ -692,15 +690,15 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
               <Button
                 onPress={handleSaveProfile}
                 isDisabled={isSaving || isUploading}
-                className="bg-primary-500 rounded-full"
+                className="rounded-full"
               >
                 {isSaving ? (
                   <View className="flex-row items-center justify-center">
                     <LoadingFrog size={20} showQuote={false} message="" />
-                    <ButtonText className="text-white font-semibold text-base ml-2">Saving Changes...</ButtonText>
+                    <ButtonText className="font-semibold text-base ml-2">Saving Changes...</ButtonText>
                   </View>
                 ) : (
-                  <ButtonText className="text-white font-semibold text-base">Save Changes</ButtonText>
+                  <ButtonText className="font-semibold text-base">Save Changes</ButtonText>
                 )}
               </Button>
             </View>
@@ -796,15 +794,15 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                       <Button
                         onPress={handleVerify2FA}
                         isDisabled={isVerifying2FA}
-                        className="flex-1 bg-primary-500 rounded-full"
+                        className="flex-1 rounded-full"
                       >
                         {isVerifying2FA ? (
                           <View className="flex-row items-center justify-center">
                             <LoadingFrog size={20} showQuote={false} message="" />
-                            <ButtonText className="text-white font-medium text-sm ml-2">Verifying...</ButtonText>
+                            <ButtonText className="font-medium text-sm ml-2">Verifying...</ButtonText>
                           </View>
                         ) : (
-                          <ButtonText className="text-white font-medium text-sm">Verify & Enable</ButtonText>
+                          <ButtonText className="font-medium text-sm">Verify & Enable</ButtonText>
                         )}
                       </Button>
 
@@ -892,7 +890,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
             <View className="mb-8">
               <TouchableOpacity
                 onPress={() => navigation.navigate('AdminDashboard')}
-                className="bg-pond-text py-3 rounded-full"
+                className="bg-pond-action py-3 rounded-full"
               >
                 <Text className="text-pond-on-accent text-center font-bold">Admin Dashboard</Text>
               </TouchableOpacity>
@@ -904,6 +902,7 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
               Pond v1.0.0 • Built with Expo & Supabase
             </Text>
           </View>
+          </>}
         </View>
       </PondScrollView>
     </Container>

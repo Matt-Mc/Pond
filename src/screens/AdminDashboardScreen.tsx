@@ -78,10 +78,10 @@ export default function AdminDashboardScreen({ navigation }: ScreenProps<'AdminD
   return (
     <Container className="flex-1 bg-pond-page">
       {/* Header */}
-      <View className="bg-pond-surface/95 border-b border-pond-sand py-3 px-4 backdrop-blur-md">
+      <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4">
         <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
-          <Text className="text-pond-accent text-lg mr-2 font-body">←</Text>
-          <Text className="text-pond-accent text-base font-body-medium">Back</Text>
+          <Text className="text-pond-on-header text-lg mr-2 font-body">←</Text>
+          <Text className="text-pond-on-header text-base font-body-medium">Back</Text>
         </TouchableOpacity>
       </View>
 

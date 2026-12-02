@@ -51,12 +51,12 @@ export default function NotificationBell({ onPress, className }: NotificationBel
     return (
         <Pressable accessibilityLabel="Notifications" onPress={onPress} className={`relative p-2 ${className || ''}`}>
             {/* Bell Icon (Text for now, could be SVG) */}
-            <Text className="text-2xl text-pond-text">🔔</Text>
+            <Text className="text-2xl text-pond-on-header">🔔</Text>
 
             {/* Unread Badge */}
             {unreadCount > 0 && (
-                <View className="absolute top-0 right-0 bg-pond-action rounded-full w-5 h-5 items-center justify-center border-2 border-pond-page">
-                    <Text className="text-white text-[10px] font-heading font-medium">
+                <View className="absolute top-0 right-0 bg-pond-surface rounded-full w-5 h-5 items-center justify-center border-2 border-pond-on-header">
+                    <Text className="text-pond-text text-[10px] font-heading font-medium">
                         {unreadCount > 9 ? '9+' : unreadCount}
                     </Text>
                 </View>

@@ -21,6 +21,8 @@ module.exports = {
       colors: {
         // Pond custom color palette (preserved for backward compatibility)
         pond: {
+          header: 'rgb(var(--pond-header)/<alpha-value>)',
+          'on-header': 'rgb(var(--pond-on-header)/<alpha-value>)',
           action: 'rgb(var(--pond-action)/<alpha-value>)',
           'action-hover': 'rgb(var(--pond-action-hover)/<alpha-value>)',
           'on-accent': 'rgb(var(--pond-on-accent)/<alpha-value>)',

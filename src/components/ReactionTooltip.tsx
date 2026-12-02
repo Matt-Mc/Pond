@@ -21,9 +21,9 @@ export default function ReactionTooltip({ userNames, totalCount }: ReactionToolt
       className="absolute bottom-full mb-2 rounded-xl px-4 py-2.5 shadow-soft-md z-50"
       style={{
         minWidth: 150,
-        backgroundColor: 'rgba(44, 62, 80, 0.95)',
+        backgroundColor: palette.surface,
         borderWidth: 1,
-        borderColor: 'rgba(44, 62, 80, 0.8)',
+        borderColor: palette.border,
         shadowColor: palette.text,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.15,
@@ -32,12 +32,12 @@ export default function ReactionTooltip({ userNames, totalCount }: ReactionToolt
       }}
     >
       {displayNames.map((name, index) => (
-        <Text key={index} className="text-sm py-0.5" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+        <Text key={index} className="text-sm py-0.5" style={{ color: palette.text }}>
           {name}
         </Text>
       ))}
       {remainingCount > 0 && (
-        <Text className="text-sm py-0.5" style={{ color: 'rgba(255, 255, 255, 0.6)' }}>
+        <Text className="text-sm py-0.5" style={{ color: palette.subtext }}>
           +{remainingCount} more
         </Text>
       )}
@@ -55,7 +55,7 @@ export default function ReactionTooltip({ userNames, totalCount }: ReactionToolt
           borderTopWidth: 6,
           borderLeftColor: 'transparent',
           borderRightColor: 'transparent',
-          borderTopColor: 'rgba(44, 62, 80, 0.95)',
+          borderTopColor: palette.surface,
         }}
       />
     </View>

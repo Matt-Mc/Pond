@@ -19,8 +19,9 @@ export default function EventForm({ value, onChange, disabled }: { value: EventD
       {[30, 60, 90, 120, 180, ...([30, 60, 90, 120, 180].includes(value.durationMinutes) ? [] : [value.durationMinutes])].map(minutes => <Pressable key={minutes} accessibilityRole="button"
         aria-pressed={value.durationMinutes === minutes}
         accessibilityState={{ selected: value.durationMinutes === minutes, disabled }} disabled={disabled} onPress={() => onChange({ ...value, durationMinutes: minutes })}
-        style={{ minHeight: 44, justifyContent: 'center', borderRadius: 22, paddingHorizontal: 13, backgroundColor: value.durationMinutes === minutes ? p.action : p.surface }}>
-        <Text style={{ color: value.durationMinutes === minutes ? p.onAccent : p.text, fontSize: 12 }}>{minutes < 60 ? `${minutes} min` : `${minutes / 60} hr`}</Text>
+        style={{ minHeight: 44, justifyContent: 'center', borderRadius: 22, paddingHorizontal: 13, backgroundColor: value.durationMinutes === minutes ? p.accentLight : p.surface }}>
+        <Text style={{ color: value.durationMinutes === minutes ? p.accent : p.text, fontSize: 12,
+          textDecorationLine: value.durationMinutes === minutes ? 'underline' : 'none' }}>{minutes < 60 ? `${minutes} min` : `${minutes / 60} hr`}</Text>
       </Pressable>)}
     </View></View>
     <View><Text style={label}>Where? <Text>(optional)</Text></Text><TextInput accessibilityLabel="Event location" placeholder="A place, address, or meeting link" placeholderTextColor={p.subtext}

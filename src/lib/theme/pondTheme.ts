@@ -1,6 +1,11 @@
+import { SKY_CATALOGUE } from './skyCatalogue';
+import type { ResolvedSky, SkyEntry, SkyId, SkyStops } from './skyCatalogue';
+
 export type PondThemePhase = 'day' | 'dusk' | 'night' | 'dawn';
 
 export interface PondThemePalette {
+  header: string;
+  onHeader: string;
   page: string;
   surface: string;
   surfaceMuted: string;
@@ -44,6 +49,7 @@ export interface PondThemePalette {
 }
 
 export interface PondThemeState {
+  sky: ResolvedSky;
   phase: PondThemePhase;
   nightBlend: number;
   palette: PondThemePalette;
@@ -58,6 +64,7 @@ export interface SolarWindow {
 }
 
 export const DAY_PALETTE: PondThemePalette = {
+  header: '#FFFFFF', onHeader: '#5B4A36',
   action: '#3F6248', actionHover: '#304F39', onAccent: '#FFFFFF', focus: '#436B50',
   danger: '#A13F39', dangerLight: '#FCECE8', overlay: '#172A24', shadow: '#243D30',
   water: '#C9DDCF', waterDeep: '#9EBDAE', reed: '#547552', lily: '#87A36C', light: '#F3DCA7',
@@ -91,6 +98,7 @@ export const DAY_PALETTE: PondThemePalette = {
 };
 
 export const NIGHT_PALETTE: PondThemePalette = {
+  header: '#163044', onHeader: '#E7F1EE',
   action: '#3F6654', actionHover: '#355946', onAccent: '#FFFFFF', focus: '#B2DBBD',
   danger: '#FFB4A8', dangerLight: '#482E32', overlay: '#061712', shadow: '#030F13',
   water: '#204B50', waterDeep: '#183A43', reed: '#386859', lily: '#51846A', light: '#E8D79D',
@@ -124,6 +132,7 @@ export const NIGHT_PALETTE: PondThemePalette = {
 };
 
 export const TWILIGHT_PALETTE: PondThemePalette = {
+  header: '#E0ECF8', onHeader: '#365167',
   action: '#3D6259', actionHover: '#2E4F48', onAccent: '#FFFFFF', focus: '#375F56',
   danger: '#963C38', dangerLight: '#F9E9E3', overlay: '#183931', shadow: '#304C48',
   water: '#BED8D3', waterDeep: '#94BAB5', reed: '#60826E', lily: '#90AB83', light: '#F6E7BC',
@@ -162,32 +171,24 @@ export const DUSK_PALETTE: PondThemePalette = {
   reed: '#6A7960', lily: '#99AA79', light: '#F3C391', border: '#D9C5B3',
 };
 
-const MIDDAY_HOUR = 12;
-const TWILIGHT_DARKNESS = 0.38;
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const CLOCK_STEP_MS = 30_000;
+const BLACK = '#000000';
+const WHITE = '#FFFFFF';
 
-function clamp01(value: number) {
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value;
+function smoothstep(value: number) {
+  return value * value * (3 - 2 * value);
 }
 
-function smoothstep(edge0: number, edge1: number, value: number) {
-  if (edge0 === edge1) {
-    return value >= edge1 ? 1 : 0;
-  }
-
-  const x = clamp01((value - edge0) / (edge1 - edge0));
-  return x * x * (3 - 2 * x);
+function getCivilDate(now: Date) {
+  const date = new Date(0);
+  date.setUTCFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+  return date;
 }
 
-function getDayOfYear(now: Date) {
-  const start = new Date(now.getFullYear(), 0, 0);
-  const diff = now.getTime() - start.getTime();
-  return Math.floor(diff / 86400000);
-}
-
-function getHourOfDay(now: Date) {
-  return now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+function getCivilTime(now: Date) {
+  return now.getHours() * HOUR_MS + now.getMinutes() * 60_000 + now.getSeconds() * 1000 + now.getMilliseconds();
 }
 
 function hexToRgb(hex: string) {
@@ -218,19 +219,29 @@ function hexToRgbTriplet(hex: string) {
   return `${red} ${green} ${blue}`;
 }
 
-function interpolateHex(dayHex: string, nightHex: string, blend: number) {
-  const day = hexToRgb(dayHex);
-  const night = hexToRgb(nightHex);
+type Rgb = ReturnType<typeof hexToRgb>;
 
-  return rgbToHex(
-    day.red + (night.red - day.red) * blend,
-    day.green + (night.green - day.green) * blend,
-    day.blue + (night.blue - day.blue) * blend
-  );
+function mixRgb(first: Rgb, second: Rgb, blend: number): Rgb {
+  return {
+    red: first.red + (second.red - first.red) * blend,
+    green: first.green + (second.green - first.green) * blend,
+    blue: first.blue + (second.blue - first.blue) * blend,
+  };
+}
+
+function interpolateHex(first: string, second: string, blend: number) {
+  const { red, green, blue } = mixRgb(hexToRgb(first), hexToRgb(second), blend);
+  return rgbToHex(red, green, blue);
 }
 
 export function getSeasonalSolarWindow(now: Date): SolarWindow {
-  const dayOfYear = getDayOfYear(now);
+  return getSolarWindowForCivilDate(getCivilDate(now));
+}
+
+function getSolarWindowForCivilDate(date: Date): SolarWindow {
+  const yearStart = new Date(date);
+  yearStart.setUTCMonth(0, 1);
+  const dayOfYear = 1 + (date.getTime() - yearStart.getTime()) / DAY_MS;
   const seasonFactor = Math.cos((2 * Math.PI * (dayOfYear - 172)) / 365);
   const sunriseCenter = 6.5 - 1.25 * seasonFactor;
   const sunsetCenter = 18.75 + 1.25 * seasonFactor;
@@ -244,77 +255,191 @@ export function getSeasonalSolarWindow(now: Date): SolarWindow {
 }
 
 export function getNightBlend(now: Date, window: SolarWindow) {
-  const hour = getHourOfDay(now);
-
-  if (hour >= window.nightStart || hour < window.sunriseStart) {
-    return 1;
-  }
-
-  if (hour >= window.sunriseStart && hour < window.dayStart) {
-    return 1 - smoothstep(window.sunriseStart, window.dayStart, hour) * (1 - TWILIGHT_DARKNESS);
-  }
-
-  if (hour >= window.dayStart && hour < MIDDAY_HOUR) {
-    return TWILIGHT_DARKNESS * (1 - smoothstep(window.dayStart, MIDDAY_HOUR, hour));
-  }
-
-  if (hour >= MIDDAY_HOUR && hour < window.sunsetStart) {
-    return TWILIGHT_DARKNESS * smoothstep(MIDDAY_HOUR, window.sunsetStart, hour);
-  }
-
-  if (hour >= window.sunsetStart && hour < window.nightStart) {
-    return TWILIGHT_DARKNESS + smoothstep(window.sunsetStart, window.nightStart, hour) * (1 - TWILIGHT_DARKNESS);
-  }
-
-  return 0;
+  return getSkyNightBlend(resolveAutomaticSky(getCivilDate(now), getCivilTime(now), window));
 }
 
-function getInterpolatedPalette(now: Date, window: SolarWindow) {
-  const hour = getHourOfDay(now);
-
-  if (hour >= window.nightStart || hour < window.sunriseStart) {
-    return NIGHT_PALETTE;
-  }
-
-  if (hour >= window.sunriseStart && hour < window.dayStart) {
-    const blend = smoothstep(window.sunriseStart, window.dayStart, hour);
-    return interpolatePalette(NIGHT_PALETTE, TWILIGHT_PALETTE, blend);
-  }
-
-  if (hour >= window.dayStart && hour < MIDDAY_HOUR) {
-    const blend = smoothstep(window.dayStart, MIDDAY_HOUR, hour);
-    return interpolatePalette(TWILIGHT_PALETTE, DAY_PALETTE, blend);
-  }
-
-  if (hour >= MIDDAY_HOUR && hour < window.sunsetStart) {
-    const blend = smoothstep(MIDDAY_HOUR, window.sunsetStart, hour);
-    return interpolatePalette(DAY_PALETTE, DUSK_PALETTE, blend);
-  }
-
-  if (hour >= window.sunsetStart && hour < window.nightStart) {
-    const blend = smoothstep(window.sunsetStart, window.nightStart, hour);
-    return interpolatePalette(DUSK_PALETTE, NIGHT_PALETTE, blend);
-  }
-
-  return DAY_PALETTE;
+interface SkyAnchor {
+  entry: SkyEntry;
+  time: number;
 }
 
-function getThemePhase(now: Date, window: SolarWindow): PondThemePhase {
-  const hour = getHourOfDay(now);
+function getSkyAnchors(window: SolarWindow): SkyAnchor[] {
+  const pinHours: Partial<Record<SkyId, number>> = {
+    'astronomical-dawn': Math.min(SKY_CATALOGUE[0].referenceMinute / 60, window.sunriseStart - 0.75),
+    'blue-hour': window.sunriseStart,
+    'morning-haze': window.dayStart,
+    'high-noon': 12,
+    'golden-hour': window.sunsetStart,
+    'dusk-violet': window.nightStart,
+    midnight: 23.5,
+  };
+  const pins = SKY_CATALOGUE.flatMap(entry => {
+    const hours = pinHours[entry.id];
+    return hours === undefined ? [] : [{ entry, hours }];
+  });
+  let nextPin = 0;
 
-  if (hour >= window.nightStart || hour < window.sunriseStart) {
-    return 'night';
+  return SKY_CATALOGUE.map(entry => {
+    const next = pins[nextPin];
+    if (entry.id === next.entry.id) {
+      nextPin += 1;
+      return { entry, time: Math.round(next.hours * HOUR_MS) };
+    }
+
+    const previous = pins[nextPin - 1];
+    const referenceSpan = next.entry.referenceMinute - previous.entry.referenceMinute;
+    const fraction = (entry.referenceMinute - previous.entry.referenceMinute) / referenceSpan;
+    const hours = previous.hours + (next.hours - previous.hours) * fraction;
+    return { entry, time: Math.round(hours * HOUR_MS) };
+  });
+}
+
+function fixedSky(entry: SkyEntry): ResolvedSky {
+  return { current: entry, next: entry, progress: 0, stops: entry.stops };
+}
+
+function skyLighting(palette: PondThemePalette, nightBlend: number) {
+  return { palette, nightBlend };
+}
+
+const skyLightingById = {
+  'astronomical-dawn': skyLighting(NIGHT_PALETTE, 1),
+  'blue-hour': skyLighting(interpolatePalette(NIGHT_PALETTE, TWILIGHT_PALETTE, 0.6), 0.65),
+  'first-light': skyLighting(TWILIGHT_PALETTE, 0.38),
+  'morning-haze': skyLighting(interpolatePalette(TWILIGHT_PALETTE, DAY_PALETTE, 0.55), 0.14),
+  'high-noon': skyLighting(DAY_PALETTE, 0),
+  'afternoon-gold': skyLighting(interpolatePalette(DAY_PALETTE, DUSK_PALETTE, 0.28), 0.1),
+  'golden-hour': skyLighting(DUSK_PALETTE, 0.38),
+  'sunset-fire': skyLighting(interpolatePalette(DUSK_PALETTE, NIGHT_PALETTE, 0.35), 0.38),
+  'dusk-violet': skyLighting(NIGHT_PALETTE, 0.9),
+  midnight: skyLighting(NIGHT_PALETTE, 1),
+} satisfies Record<SkyId, ReturnType<typeof skyLighting>>;
+
+type SkyUiColors = Pick<PondThemePalette,
+  'header' | 'page' | 'surface' | 'surfaceMuted' | 'action' | 'accentLight' | 'accentSubtle'>;
+
+const skyUiColors = {
+  'astronomical-dawn': {
+    header: '#242440', page: '#2C304A', surface: '#353952', surfaceMuted: '#3A3C5C',
+    action: '#51438E', accentLight: '#333356', accentSubtle: '#443A70',
+  },
+  'blue-hour': {
+    header: '#494F78', page: '#A3ABC4', surface: '#ADB7CF', surfaceMuted: '#A4AFC9',
+    action: '#3958A1', accentLight: '#A5AFCC', accentSubtle: '#98A9D3',
+  },
+  'first-light': {
+    header: '#938BA9', page: '#E9D8DF', surface: '#F6E4E5', surfaceMuted: '#E3CCD9',
+    action: '#704580', accentLight: '#EDD8EC', accentSubtle: '#DAB7D9',
+  },
+  'morning-haze': {
+    header: '#C8DDEE', page: '#DFE9F2', surface: '#EEF5FA', surfaceMuted: '#D9E7F2',
+    action: '#2A5680', accentLight: '#DCECF7', accentSubtle: '#BDD8EB',
+  },
+  'high-noon': {
+    header: '#C1DFFA', page: '#EDF4FC', surface: '#FAFCFF', surfaceMuted: '#E5EFFB',
+    action: '#174F93', accentLight: '#E2EFFD', accentSubtle: '#C4DFFF',
+  },
+  'afternoon-gold': {
+    header: '#EBD4AC', page: '#F2E4CA', surface: '#FCF3E1', surfaceMuted: '#F2E0BE',
+    action: '#80501E', accentLight: '#FAEBCF', accentSubtle: '#F1D6A2',
+  },
+  'golden-hour': {
+    header: '#B97959', page: '#F5D9B9', surface: '#FFEDD7', surfaceMuted: '#F8DFC3',
+    action: '#984123', accentLight: '#FCE4CF', accentSubtle: '#F0BF99',
+  },
+  'sunset-fire': {
+    header: '#451F46', page: '#F2D0BA', surface: '#FAE0CB', surfaceMuted: '#F1CDB7',
+    action: '#96316F', accentLight: '#F2CFCC', accentSubtle: '#E8C7D1',
+  },
+  'dusk-violet': {
+    header: '#30204B', page: '#403451', surface: '#543C5D', surfaceMuted: '#423550',
+    action: '#7552BD', accentLight: '#493B60', accentSubtle: '#594679',
+  },
+  midnight: {
+    header: '#152641', page: '#121D31', surface: '#1D2D47', surfaceMuted: '#233650',
+    action: '#29569B', accentLight: '#273C5A', accentSubtle: '#334D76',
+  },
+} satisfies Record<SkyId, SkyUiColors>;
+
+function tintSkyPalette(entry: SkyEntry): PondThemePalette {
+  const { palette } = skyLightingById[entry.id];
+  const ui = skyUiColors[entry.id];
+  const horizon = entry.stops[3];
+  const actionHover = interpolateHex(ui.action, BLACK, 0.18);
+  return {
+    ...palette,
+    ...ui,
+    pageSoft: interpolateHex(ui.page, ui.surface, 0.65),
+    actionHover,
+    accent: ui.action,
+    accentHover: actionHover,
+    focus: ui.action,
+    border: interpolateHex(ui.action, ui.page, 0.42),
+    borderLight: interpolateHex(ui.action, ui.page, 0.58),
+    dangerLight: interpolateHex(ui.surface, palette.dangerLight, 0.22),
+    water: interpolateHex(palette.water, horizon, 0.34),
+    waterDeep: interpolateHex(palette.waterDeep, horizon, 0.26),
+    glow: interpolateHex(palette.glow, horizon, 0.23),
+    light: interpolateHex(palette.light, horizon, 0.12),
+  };
+}
+
+function maxRgbDifference(first: string, second: string) {
+  const a = hexToRgb(first);
+  const b = hexToRgb(second);
+  return Math.max(Math.abs(a.red - b.red), Math.abs(a.green - b.green), Math.abs(a.blue - b.blue));
+}
+
+function easeSkyProgress(position: number, duration: number, current: SkyEntry, next: SkyEntry) {
+  const maxDifference = Math.max(...current.stops.map((stop, index) => maxRgbDifference(stop, next.stops[index])));
+  const maxSlope = (3 * duration) / (CLOCK_STEP_MS * maxDifference);
+  if (maxSlope >= 1.5) return smoothstep(position);
+
+  // Integrate the rising and falling slopes around a flat middle. The area stays 1.
+  const shoulder = 1.5 * (1 - 1 / maxSlope);
+  const distance = Math.min(position, 1 - position);
+  const shoulderProgress = distance / shoulder;
+  const elapsed = distance < shoulder
+    ? maxSlope * shoulder * shoulderProgress ** 2 * (1 - shoulderProgress / 3)
+    : 0.5 + maxSlope * (distance - 0.5);
+  return position < 0.5 ? elapsed : 1 - elapsed;
+}
+
+function resolveAutomaticSky(date: Date, time: number, window: SolarWindow): ResolvedSky {
+  const anchors = getSkyAnchors(window);
+  const nextIndex = anchors.findIndex(anchor => time < anchor.time);
+  let current: SkyAnchor;
+  let next: SkyAnchor;
+  if (nextIndex === 0) {
+    const midnight = anchors[anchors.length - 1];
+    current = { ...midnight, time: midnight.time - DAY_MS };
+    next = anchors[0];
+  } else if (nextIndex === -1) {
+    current = anchors[anchors.length - 1];
+    const tomorrow = new Date(date.getTime() + DAY_MS);
+    const dawn = getSkyAnchors(getSolarWindowForCivilDate(tomorrow))[0];
+    next = { ...dawn, time: dawn.time + DAY_MS };
+  } else {
+    current = anchors[nextIndex - 1];
+    next = anchors[nextIndex];
   }
 
-  if (hour >= window.sunriseStart && hour < MIDDAY_HOUR) {
-    return 'dawn';
-  }
+  const duration = next.time - current.time;
+  const progress = easeSkyProgress((time - current.time) / duration, duration, current.entry, next.entry);
+  const [top, upper, lower, horizon] = current.entry.stops;
+  const stops: SkyStops = time === current.time ? current.entry.stops : [
+    interpolateHex(top, next.entry.stops[0], progress),
+    interpolateHex(upper, next.entry.stops[1], progress),
+    interpolateHex(lower, next.entry.stops[2], progress),
+    interpolateHex(horizon, next.entry.stops[3], progress),
+  ];
+  return { current: current.entry, next: next.entry, progress, stops };
+}
 
-  if (hour >= MIDDAY_HOUR && hour < window.sunsetStart) {
-    return 'day';
-  }
-
-  return 'dusk';
+function getSkyNightBlend(sky: ResolvedSky) {
+  const current = skyLightingById[sky.current.id].nightBlend;
+  const next = skyLightingById[sky.next.id].nightBlend;
+  return current + (next - current) * sky.progress;
 }
 
 export function interpolatePalette(
@@ -384,60 +509,108 @@ export function buildPondCssVars(palette: PondThemePalette): Record<string, stri
   return variables;
 }
 
-export function getPondThemeState(now: Date): PondThemeState {
-  const solarWindow = getSeasonalSolarWindow(now);
-  const nightBlend = getNightBlend(now, solarWindow);
+export function getPondThemeState(now: Date, fixedSkyId?: SkyId): PondThemeState {
+  const fixed = SKY_CATALOGUE.find(entry => entry.id === fixedSkyId);
+  if (fixed) return themeForSky(fixedSky(fixed));
 
+  const date = getCivilDate(now);
+  const sky = resolveAutomaticSky(date, getCivilTime(now), getSolarWindowForCivilDate(date));
+  return themeForSky(sky);
+}
+
+function themeForSky(sky: ResolvedSky): PondThemeState {
+  const current = tintSkyPalette(sky.current);
+  const next = sky.progress === 0 ? current : tintSkyPalette(sky.next);
+  const palette = ensureReadablePalette(current, next, sky.progress);
   return {
-    phase: getThemePhase(now, solarWindow),
-    nightBlend,
-    palette: ensureReadablePalette(getInterpolatedPalette(now, solarWindow)),
-    isDarkStatusBar: nightBlend < 0.45,
+    sky,
+    phase: sky.current.phase,
+    nightBlend: getSkyNightBlend(sky),
+    palette,
+    isDarkStatusBar: inkFor(palette.page) === BLACK,
   };
+}
+
+function relativeLuminance({ red, green, blue }: Rgb) {
+  const channels = [red, green, blue].map(value => {
+    const c = value / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
 
 export function contrastRatio(foreground: string, background: string) {
-  const luminance = (hex: string) => {
-    const { red, green, blue } = hexToRgb(hex);
-    const channels = [red, green, blue].map(value => {
-      const c = value / 255;
-      return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-    });
-    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-  };
-  const a = luminance(foreground), b = luminance(background);
+  const a = relativeLuminance(hexToRgb(foreground));
+  const b = relativeLuminance(hexToRgb(background));
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-// Check intermediate solar colours too, not only the named presets.
-export function ensureReadablePalette(source: PondThemePalette): PondThemePalette {
-  const result = { ...source };
-  let backgrounds = [source.page, source.surface, source.surfaceMuted, source.pageSoft];
-  const dark = Math.min(...backgrounds.map(bg => contrastRatio('#18251D', bg)));
-  const light = Math.min(...backgrounds.map(bg => contrastRatio('#FFFFFF', bg)));
-  const target = dark >= light ? '#18251D' : '#FFFFFF';
-  // At the middle of twilight, different surfaces can straddle the contrast threshold.
-  // Move only those surfaces slightly toward a common readable side.
-  for (const key of ['page', 'surface', 'surfaceMuted', 'pageSoft'] as const) {
-    for (let step = 0; step <= 20; step++) {
-      const color = interpolateHex(source[key], target === '#FFFFFF' ? '#0E2336' : '#FFF9F1', step / 20);
-      result[key] = color;
-      if (contrastRatio(target, color) >= 4.6) break;
-    }
-  }
-  backgrounds = [result.page, result.surface, result.surfaceMuted, result.pageSoft];
-  for (const key of ['text', 'textSoft', 'subtext', 'subtextLight', 'accent', 'danger'] as const) {
-    for (let step = 0; step <= 20; step++) {
-      const color = interpolateHex(source[key], target, step / 20);
-      result[key] = color;
-      if (backgrounds.every(bg => contrastRatio(color, bg) >= 4.5)) break;
-    }
-  }
-  result.onAccent = contrastRatio('#FFFFFF', result.action) >= 4.5 ? '#FFFFFF' : '#14241B';
-  return result;
+const READING_SURFACES = ['page', 'surface', 'surfaceMuted', 'pageSoft'] as const;
+const TEXT_ON_SURFACES = ['text', 'textSoft', 'subtext', 'subtextLight', 'accent', 'accentHover'] as const;
+const CONTROL_OUTLINES = ['border', 'borderLight', 'focus'] as const;
+const CONTRAST_SWITCH = Math.sqrt(21);
+
+function minimumContrast(color: string, backgrounds: readonly string[]) {
+  return Math.min(...backgrounds.map(background => contrastRatio(color, background)));
 }
 
-export function getPresetTheme(phase: PondThemePhase): PondThemeState {
-  const palette = { day: DAY_PALETTE, dawn: TWILIGHT_PALETTE, dusk: DUSK_PALETTE, night: NIGHT_PALETTE }[phase];
-  return { phase, palette: ensureReadablePalette(palette), nightBlend: phase === 'night' ? 1 : phase === 'day' ? 0 : 0.38, isDarkStatusBar: phase !== 'night' };
+function readableColor(color: string, target: string, backgrounds: readonly string[], minimum: number) {
+  if (minimumContrast(color, backgrounds) >= minimum) return color;
+
+  let low = 0;
+  let high = 1;
+  let best = target;
+  for (let step = 0; step < 8; step += 1) {
+    const progress = (low + high) / 2;
+    const candidate = interpolateHex(color, target, progress);
+    if (minimumContrast(candidate, backgrounds) >= minimum) {
+      best = candidate;
+      high = progress;
+    } else {
+      low = progress;
+    }
+  }
+  return best;
+}
+
+function inkFor(background: string) {
+  return contrastRatio(BLACK, background) >= contrastRatio(WHITE, background) ? BLACK : WHITE;
+}
+
+export function ensureReadablePalette(current: PondThemePalette, next = current, progress = 0): PondThemePalette {
+  const source = progress === 0 ? current : interpolatePalette(current, next, progress);
+  const result = { ...source };
+  const ink = inkFor(source.page);
+  const pageRgb = mixRgb(hexToRgb(current.page), hexToRgb(next.page), progress);
+  const luminance = relativeLuminance(pageRgb) + 0.05;
+  const pageContrast = Math.max(luminance / 0.05, 1.05 / luminance);
+  // Bring reading surfaces together at the polarity switch, then round each fill once.
+  const separation = smoothstep(Math.min(1, (pageContrast - CONTRAST_SWITCH) / 10));
+  for (const key of ['surface', 'surfaceMuted', 'pageSoft', 'accentLight', 'accentSubtle', 'dangerLight'] as const) {
+    const tintRgb = mixRgb(hexToRgb(current[key]), hexToRgb(next[key]), progress);
+    const { red, green, blue } = mixRgb(pageRgb, tintRgb, separation);
+    const tint = rgbToHex(red, green, blue);
+    result[key] = readableColor(tint, source.page, [ink], 4.5);
+  }
+
+  const surfaces = READING_SURFACES.map(key => result[key]);
+  const textBackgrounds = [...surfaces, result.accentLight, result.accentSubtle];
+  for (const key of TEXT_ON_SURFACES) {
+    result[key] = readableColor(source[key], ink, textBackgrounds, 4.5);
+  }
+  result.danger = readableColor(source.danger, ink, [...surfaces, result.dangerLight], 4.5);
+  for (const key of CONTROL_OUTLINES) {
+    result[key] = readableColor(source[key], ink, textBackgrounds, 3);
+  }
+  for (const [key, background] of [['info', 'infoLight'], ['success', 'successLight'], ['warning', 'warningLight']] as const) {
+    const tint = result[background];
+    const statusInk = inkFor(tint);
+    result[key] = readableColor(source[key], statusInk, [tint], 4.5);
+  }
+  const headerInk = inkFor(source.header);
+  result.onHeader = readableColor(interpolateHex(headerInk, source.header, 0.12), headerInk, [source.header], 4.5);
+  result.onAccent = WHITE;
+  result.action = readableColor(source.action, BLACK, [WHITE], 4.5);
+  result.actionHover = readableColor(source.actionHover, BLACK, [WHITE], 4.5);
+  return result;
 }
