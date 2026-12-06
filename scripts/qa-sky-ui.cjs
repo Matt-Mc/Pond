@@ -247,32 +247,18 @@ async function capturePhoto(page, label) {
 
 async function feedSamples(page, label) {
   const logout = button(page, 'Logout');
-  const selected = button(page, 'New for you');
-  const all = button(page, 'All posts');
   const search = page.getByPlaceholder('Search users...');
-
-  const selection = async control => (await inspect(control)).background.slice(0, 3).join();
-  const selectedFill = await selection(selected);
-  const otherFill = await selection(all);
-  await all.tap();
-  await text(page, 'Every moment, in order.').waitFor();
-  check(await selection(all) === selectedFill && await selection(selected) === otherFill,
-    label + ' selected style moves when the reader switches feed');
-  await selected.tap();
-  await text(page, /A few moments from your friends/).waitFor();
-  const selectedStyle = await inspect(selected);
-  const allStyle = await inspect(all);
-  check(selectedStyle.background.slice(0, 3).join() !== allStyle.background.slice(0, 3).join(),
-    label + ' selected control has a distinct fill');
+  check(await text(page, 'Around the pond').count() === 0, label + ' catch-up header is absent');
+  check(await button(page, 'New for you').count() === 0 && await button(page, 'All posts').count() === 0,
+    label + ' catch-up feed controls are absent');
+  check(await page.getByRole('link', { name: 'Catch-up preview', exact: true }).count() === 0,
+    label + ' catch-up preview link is absent from the ordinary feed');
   const metadata = page.getByRole('button', { name: /Open Jamie Park.s mini profile/ }).first().getByText(/^\d+[mhd] ago$/);
   const result = {
     header: (await inspect(logout)).outer,
     action: await readable(text(logout, 'Logout'), label + ' header action'),
     search: await readable(search, label + ' search placeholder', 4.5, '::placeholder'),
     searchOutline: checkSearchRim(await measureSearchRim(page, search), label + ' idle'),
-    selected: await readable(text(selected, 'New for you'), label + ' selected feed control'),
-    unselected: await readable(text(all, 'All posts'), label + ' unselected feed control'),
-    heading: await readable(text(page, 'Around the pond'), label + ' feed heading'),
     post: await readable(text(page, photoPost.content), label + ' post'),
     metadata: await readable(metadata, label + ' post metadata'),
     reactions: await readable(text(page.getByLabel(/View people who reacted with/).first(), '2'), label + ' reaction count'),
@@ -356,7 +342,6 @@ function compareSkies(captures) {
   const roles = {
     header: sample => sample.header,
     headerAction: sample => sample.action.background,
-    filter: sample => sample.selected.background,
     paper: sample => sample.post.background,
     submit: sample => sample.composer.enabled.background,
   };
@@ -379,13 +364,12 @@ async function traceTransition(page, start) {
 
   const elements = {
     action: await button(page, 'Logout').elementHandle(),
-    filter: await button(page, 'New for you').elementHandle(),
     post: await text(page, photoPost.content).elementHandle(),
   };
   const ticks = [];
   for (let index = 1; index <= 12; index++) {
     const at = start + index * 30_000;
-    const frames = await page.evaluate(async ({ action, filter, post, at, sceneStop }) => {
+    const frames = await page.evaluate(async ({ action, post, at, sceneStop }) => {
       const background = element => {
         for (let node = element; node; node = node.parentElement) {
           const colour = getComputedStyle(node).backgroundColor;
@@ -395,7 +379,6 @@ async function traceTransition(page, start) {
       const read = () => ({
         header: background(action.parentElement),
         action: background(action),
-        filter: background(filter),
         paper: background(post),
         sky: document.querySelector(sceneStop)?.getAttribute('stop-color'),
       });
@@ -414,7 +397,7 @@ async function traceTransition(page, start) {
     }), 'automatic sky and UI change in the same frame at ' + new Date(at).toISOString(), frames);
     ticks.push({ at, first, last });
   }
-  for (const key of ['sky', 'header', 'action', 'filter', 'paper']) {
+  for (const key of ['sky', 'header', 'action', 'paper']) {
     check(ticks.some(({ first, last }) => first[key] !== last[key]), 'automatic evening blend changes ' + key);
   }
   return ticks;
@@ -545,11 +528,7 @@ async function desktop(browser, polaritySamples) {
     const searchSkies = await searchMatrix(page, 'desktop', polaritySamples);
     await setClock(page, cases[1][1]);
     await waitForSky(page, cases[1][1]);
-    const selected = button(page, 'New for you');
-    await tabTo(page, selected);
-    const filterRing = await indicator(selected, 'desktop keyboard selected filter', 'outline');
-    await page.screenshot({ path: path.join(output, 'desktop-keyboard-filter.png') });
-    return { searchSkies, filterRing };
+    return { searchSkies };
   } finally {
     await context.close();
   }

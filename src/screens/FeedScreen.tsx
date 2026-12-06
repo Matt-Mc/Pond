@@ -21,7 +21,6 @@ import { getFeedPage } from '../lib/feed';
 import { getPostCommentsBatch } from '../lib/comments';
 
 const POSTS_PER_PAGE = 10;
-const CATCHUP_PREVIEW_HREF = '/?catchup=preview';
 const dayHeading = new Intl.DateTimeFormat(undefined, {
   weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
 });
@@ -345,56 +344,34 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
           }} />
           {!tourOpen && <CreatePostBox onPostCreated={handlePostCreated} />}
 
-          <View className="bg-pond-surface rounded-2xl p-4" style={{ marginBottom: 20, gap: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-              <Text style={{ color: palette.text, fontFamily: 'Manrope_600SemiBold', fontSize: 23 }}>Around the pond</Text>
-              <View style={{ flexDirection: 'row', backgroundColor: palette.surface, padding: 4, borderRadius: 24, borderWidth: 1, borderColor: palette.border }}>
-                {['New for you', 'All posts'].map((label, index) => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: allPosts === Boolean(index) }}
-                  onPress={() => {
-                    if (index) backToFeed();
-                    setAllPosts(Boolean(index));
-                  }} style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 16, justifyContent: 'center', borderRadius: 20,
-                    backgroundColor: allPosts === Boolean(index) || pressed ? palette.accentLight : 'transparent' })}>
-                  <Text style={{ color: allPosts === Boolean(index) ? palette.accent : palette.subtext, fontSize: 12,
-                    textDecorationLine: allPosts === Boolean(index) ? 'underline' : 'none' }}>{label}</Text>
-                </Pressable>)}
-              </View>
+          {!allPosts && !inPreview && Platform.OS !== 'web' && preview.storageReady && (
+            <View className="w-full max-w-3xl px-4" style={{ marginBottom: 8 }}>
+              <CatchupPreviewEntry canResume={preview.canResume}
+                disabled={!checkpointReady || checkpointError || preview.loading || savingCheckpoint}
+                onResume={preview.resumeReading} onStart={preview.start} />
             </View>
-            <Text style={{ color: palette.subtext, fontSize: 12 }}>
-              {inPreview || !ordinaryFeedEnabled ? 'Catch-up preview. Read ten moments at a time.'
-                : allPosts ? 'Every moment, in order.'
-                : checkpoint ? 'Shared since you last marked your pond caught up.'
-                : 'A few moments from your friends. Mark caught up when you’re ready.'}
+          )}
+          {!ordinaryFeedEnabled && !inPreview && Platform.OS === 'web' && preview.storageReady && (
+            <View className="w-full max-w-3xl px-4" style={{ marginBottom: 8 }}>
+              <CatchupPreviewEntry canResume={preview.canResume}
+                disabled={!checkpointReady || checkpointError || preview.loading || savingCheckpoint}
+                onResume={preview.resumeReading} onStart={preview.start} />
+            </View>
+          )}
+          {!ordinaryFeedEnabled && <View className="w-full max-w-3xl px-4" style={{ marginBottom: 8 }}>
+            <Button variant="outline" onPress={backToFeed}><ButtonText>Back to feed</ButtonText></Button>
+          </View>}
+          {inPreview && preview.reading?.anchorLost && (
+            <Text accessibilityRole="alert" style={{ color: palette.subtext }}>
+              {preview.reading.posts.length
+                ? 'Your saved moment is unavailable. Here’s the next older moment.'
+                : 'Your saved moment is unavailable. There are no older new moments.'}
             </Text>
-            {!allPosts && !inPreview && (
-              Platform.OS === 'web' && ordinaryFeedEnabled ? (
-                <Pressable accessibilityRole="link" {...{ href: CATCHUP_PREVIEW_HREF }}
-                  style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
-                  <Text style={{ color: palette.accent, textDecorationLine: 'underline' }}>Catch-up preview</Text>
-                </Pressable>
-              ) : preview.storageReady && (
-                <View className="items-start gap-2">
-                  <CatchupPreviewEntry canResume={preview.canResume}
-                    disabled={!checkpointReady || checkpointError || preview.loading || savingCheckpoint}
-                    onResume={preview.resumeReading} onStart={preview.start} />
-                  {!ordinaryFeedEnabled && (
-                    <Button variant="outline" onPress={backToFeed}><ButtonText>Back to feed</ButtonText></Button>
-                  )}
-                </View>
-              )
-            )}
-            {inPreview && preview.reading?.anchorLost && (
-              <Text accessibilityRole="alert" style={{ color: palette.subtext }}>
-                {preview.reading.posts.length
-                  ? 'Your saved moment is unavailable. Here’s the next older moment.'
-                  : 'Your saved moment is unavailable. There are no older new moments.'}
-              </Text>
-            )}
-            {checkpointError && <View accessibilityRole="alert" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-              <Text style={{ color: palette.danger, fontSize: 12 }}>Your reading progress couldn’t sync.</Text>
-              <Pressable accessibilityRole="button" onPress={() => void sync()} style={{ padding: 12 }}><Text style={{ color: palette.accent }}>Retry reading progress</Text></Pressable>
-            </View>}
-          </View>
+          )}
+          {checkpointError && <View accessibilityRole="alert" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <Text style={{ color: palette.danger, fontSize: 12 }}>Your reading progress couldn’t sync.</Text>
+            <Pressable accessibilityRole="button" onPress={() => void sync()} style={{ padding: 12 }}><Text style={{ color: palette.accent }}>Retry reading progress</Text></Pressable>
+          </View>}
 
           {/* Divider or Refresh Button */}
           {showOrdinaryFeed && posts.length > 0 && showRefreshButton ? (
@@ -488,7 +465,6 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
                   <CatchupPreviewEntry canResume={preview.canResume}
                     disabled={!checkpointReady || checkpointError || savingCheckpoint}
                     onResume={preview.resumeReading} onStart={preview.start} />
-                  <Button variant="outline" onPress={backToFeed}><ButtonText>Back to feed</ButtonText></Button>
                 </View>
               )}
               {inPreview && !preview.paused && (
