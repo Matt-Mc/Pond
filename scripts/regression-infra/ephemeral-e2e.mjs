@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { formatSupabaseStartFailure } from './safe-diagnostics.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const runtime = resolve(root, 'tests/.runtime');
@@ -32,16 +33,17 @@ function sanitized(value) {
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, '$1[REDACTED]');
 }
 
-function run(command, args, { env = baseEnvironment, quiet = false, allowFailure = false } = {}) {
+function run(command, args, { env = baseEnvironment, quiet = false, silent = false, allowFailure = false } = {}) {
   return new Promise((resolveRun, rejectRun) => {
     const child = spawn(command, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
-    child.stdout.on('data', (chunk) => { stdout += chunk; if (!quiet) process.stdout.write(sanitized(chunk)); });
-    child.stderr.on('data', (chunk) => { stderr += chunk; if (!quiet) process.stderr.write(sanitized(chunk)); });
-    child.on('error', rejectRun);
+    child.stdout.on('data', (chunk) => { if (silent) return; stdout += chunk; if (!quiet) process.stdout.write(sanitized(chunk)); });
+    child.stderr.on('data', (chunk) => { if (silent) return; stderr += chunk; if (!quiet) process.stderr.write(sanitized(chunk)); });
+    child.on('error', (error) => rejectRun(silent ? new Error('Supabase CLI could not be started; startup output was suppressed.') : error));
     child.on('close', (code, signal) => {
       if (code === 0 || allowFailure) resolveRun({ code: code ?? 1, stdout, stderr, signal });
+      else if (silent) rejectRun(new Error(formatSupabaseStartFailure(code, signal)));
       else rejectRun(new Error(`${command} ${args[0] || ''} exited ${code ?? signal}: ${sanitized(stderr || stdout).trim().split('\n').slice(-12).join('\n')}`));
     });
   });
@@ -68,7 +70,7 @@ async function main() {
   if (!jwtSecret) throw new Error('The temporary Supabase configuration omitted its generated JWT secret.');
   secrets.add(jwtSecret);
   stackStarted = true;
-  await run('supabase', ['--workdir', projectDir, 'start', '--exclude', 'studio,edge-runtime,logflare,vector,postgres-meta,supavisor']);
+  await run('supabase', ['--workdir', projectDir, 'start', '--exclude', 'studio,edge-runtime,logflare,vector,postgres-meta,supavisor'], { silent: true });
   const status = await run('supabase', ['--workdir', projectDir, 'status', '--output', 'env', '--output-format', 'text'], { quiet: true });
   const values = Object.fromEntries(status.stdout.split(/\r?\n/).map((line) => {
     const match = line.match(/^\s*(?:export\s+)?([A-Z_]+)=(.*)\s*$/);
@@ -121,7 +123,7 @@ try {
 } finally {
   if (server && server.exitCode === null) { server.kill('SIGTERM'); await Promise.race([once(server, 'exit'), new Promise((resolveWait) => setTimeout(resolveWait, 3000))]); }
   if (stackStarted) {
-    try { await run('supabase', ['--workdir', projectDir, 'stop', '--no-backup', '--project-id', 'pond-regression-local'], { quiet: true }); }
+    try { await run('supabase', ['--workdir', projectDir, 'stop', '--no-backup', '--project-id', 'pond-regression-local'], { silent: true }); }
     catch (error) { console.error(`Local Supabase cleanup failed: ${sanitized(error.message)}`); process.exitCode = 1; }
   }
   await rm(projectDir, { recursive: true, force: true });

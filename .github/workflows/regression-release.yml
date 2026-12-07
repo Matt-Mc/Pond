@@ -37,7 +37,7 @@ jobs:
       - name: Typecheck and existing behavioral checks
         run: npm run typecheck && npm run test:feed && npm run test:social && npm run test:writing && npm run test:events && npm run test:appearance
       - name: Validate the empty-database baseline and migration chain
-        run: node scripts/regression-infra/test-baseline-migrations.cjs
+        run: node scripts/regression-infra/test-baseline-migrations.cjs && node --test scripts/regression-infra/test-safe-diagnostics.cjs
       - name: Install pinned Supabase CLI and Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/supabase-cli" --no-save --no-audit --no-fund supabase@3.5.0

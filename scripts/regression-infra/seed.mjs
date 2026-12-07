@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { requireRegressionEnvironment } from './guard.mjs';
+import { formatHttpFailure, formatSdkFailure } from './safe-diagnostics.mjs';
 import { createClient } from '@supabase/supabase-js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -12,7 +13,7 @@ const serviceKey = process.env.POND_TEST_SUPABASE_SERVICE_ROLE_KEY;
 const api = (path) => `${target.baseUrl}${path}`;
 const admin = createClient(target.baseUrl, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
 
-async function request(path, { method = 'GET', body, headers = {}, storage = false, allowNotFound = false } = {}) {
+async function request(path, { operation, method = 'GET', body, headers = {}, allowNotFound = false } = {}) {
   const response = await fetch(api(path), {
     method,
     headers: {
@@ -24,7 +25,11 @@ async function request(path, { method = 'GET', body, headers = {}, storage = fal
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (allowNotFound && response.status === 404) return null;
-  if (!response.ok) throw new Error(`${storage ? 'Storage' : 'Supabase'} request failed (HTTP ${response.status}); check the isolated project's schema, bucket, and service role configuration.`);
+  if (!response.ok) {
+    let errorBody = null;
+    try { errorBody = await response.json(); } catch { /* response details stay suppressed */ }
+    throw new Error(formatHttpFailure(operation, response.status, errorBody));
+  }
   if (response.status === 204) return null;
   const raw = await response.text();
   return raw ? JSON.parse(raw) : null;
@@ -33,7 +38,7 @@ async function request(path, { method = 'GET', body, headers = {}, storage = fal
 async function allAuthUsers() {
   const users = [];
   for (let page = 1; page <= 100; page += 1) {
-    const result = await request(`/auth/v1/admin/users?page=${page}&per_page=1000`);
+    const result = await request(`/auth/v1/admin/users?page=${page}&per_page=1000`, { operation: 'auth-list-users' });
     const batch = Array.isArray(result?.users) ? result.users : [];
     users.push(...batch);
     if (batch.length < 1000) return users;
@@ -43,21 +48,22 @@ async function allAuthUsers() {
 
 async function validateSchema() {
   for (const table of ['profiles', 'profile_settings', 'posts', 'friendships', 'personal_ponds', 'post_reactions', 'post_comments']) {
-    await request(`/rest/v1/${table}?select=*&limit=0`);
+    await request(`/rest/v1/${table}?select=*&limit=0`, { operation: `schema-check:${table}` });
   }
-  await request('/storage/v1/bucket/post-images', { storage: true });
+  await request('/storage/v1/bucket/post-images', { operation: 'schema-check:post-images-bucket' });
 }
 
 async function deleteFixtureAccount(user, password) {
   const account = createClient(target.baseUrl, process.env.POND_TEST_SUPABASE_ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data: session, error: signInError } = await account.auth.signInWithPassword({ email: user.email, password });
   if (signInError || session?.user?.id !== user.id) {
+    if (signInError) throw new Error(`${formatSdkFailure('fixture-cleanup:sign-in', signInError)} Safe account cleanup stopped.`);
     throw new Error('Could not authenticate the configured fixture account for safe cleanup; no account deletion was forced.');
   }
 
   for (let batch = 0; batch < 1000; batch += 1) {
     const { data, error } = await account.rpc('delete_my_account', { expected_user_id: user.id });
-    if (error) throw new Error('The isolated project rejected its account-deletion RPC; no direct Auth deletion was attempted.');
+    if (error) throw new Error(`${formatSdkFailure('fixture-cleanup:delete-rpc', error)} No direct Auth deletion was attempted.`);
     if (data?.deleted === true) return;
     const bucket = data?.bucket;
     const paths = data?.paths;
@@ -70,7 +76,7 @@ async function deleteFixtureAccount(user, password) {
       }
     }
     const { error: removeError } = await admin.storage.from(bucket).remove(paths);
-    if (removeError) throw new Error(`Could not remove a fixture user's ${bucket} objects; account deletion stopped.`);
+    if (removeError) throw new Error(`${formatSdkFailure(`fixture-cleanup:storage:${bucket}`, removeError)} Account deletion stopped.`);
   }
   throw new Error('Fixture account cleanup exceeded the bounded storage-batch limit.');
 }
@@ -91,6 +97,7 @@ async function removeOldFixtures(users, configuredAccounts) {
 
 async function createUser(email, password, displayName) {
   const user = await request('/auth/v1/admin/users', {
+    operation: 'auth-create-user',
     method: 'POST',
     body: { email, password, email_confirm: true, user_metadata: { display_name: displayName, pond_regression_fixture: true } },
   });
@@ -104,6 +111,7 @@ async function insert(table, rows, select = '', onConflict = '') {
   if (onConflict) params.set('on_conflict', onConflict);
   const query = params.size ? `?${params}` : '';
   const result = await request(`/rest/v1/${table}${query}`, {
+    operation: `insert:${table}`,
     method: 'POST',
     body: rows,
     headers: { Prefer: `${onConflict ? 'resolution=merge-duplicates,' : ''}${select ? 'return=representation' : 'return=minimal'}` },
@@ -169,7 +177,11 @@ async function main() {
     },
     body: image,
   });
-  if (!response.ok) throw new Error(`Storage fixture upload failed (HTTP ${response.status}); check the isolated project's post-images bucket.`);
+  if (!response.ok) {
+    let errorBody = null;
+    try { errorBody = await response.json(); } catch { /* response details stay suppressed */ }
+    throw new Error(formatHttpFailure('storage-upload:post-images', response.status, errorBody));
+  }
 
   const now = new Date();
   const postSpecs = [
@@ -195,7 +207,7 @@ async function main() {
   // The production insert trigger counts CURRENT_DATE, even for backdated fixtures.
   // Reconstruct history only for the two newly created disposable identities.
   for (const userId of [accounts.userA, accounts.userB]) {
-    await request('/rest/v1/posting_history?user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' });
+    await request('/rest/v1/posting_history?user_id=eq.' + encodeURIComponent(userId), { operation: 'delete:posting-history', method: 'DELETE' });
     const counts = new Map();
     for (const post of postRows.filter(row => row.user_id === userId)) {
       const date = new Date(post.created_at).toISOString().slice(0, 10);
@@ -203,7 +215,7 @@ async function main() {
     }
     const history = [...counts].map(([post_date, post_count]) => ({ user_id: userId, post_date, post_count }));
     await insert('posting_history', history);
-    const observed = await request('/rest/v1/posting_history?user_id=eq.' + encodeURIComponent(userId) + '&select=post_date,post_count');
+    const observed = await request('/rest/v1/posting_history?user_id=eq.' + encodeURIComponent(userId) + '&select=post_date,post_count', { operation: 'verify:posting-history' });
     if (!Array.isArray(observed) || observed.length !== history.length || observed.some(row => counts.get(row.post_date) !== row.post_count)) {
       throw new Error('Disposable fixture posting history did not match seeded UTC dates.');
     }
@@ -257,8 +269,8 @@ async function main() {
     maxBuffer: 200_000,
   });
   if (validation.error || validation.status !== 0) {
-    const diagnostic = (validation.stderr || validation.stdout || validation.error?.message || 'unknown validator error').trim().split('\n')[0];
-    throw new Error(`Regression suite rejected the generated fixture manifest: ${diagnostic}`);
+    const exitCode = Number.isInteger(validation.status) ? validation.status : 'spawn-error';
+    throw new Error(`Regression suite rejected the generated fixture manifest (validator ${exitCode}); details suppressed.`);
   }
   console.log(`Seeded and suite-validated three disposable accounts and ${postRows.length} ordered posts in isolated Supabase project ${target.projectRef}.`);
 }
