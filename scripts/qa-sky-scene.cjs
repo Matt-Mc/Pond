@@ -285,7 +285,6 @@ async function verifyViewport(browser, name, viewport, isMobile) {
         heroAccent: await textContrast(landing.getByText('Stay close.', { exact: true }), label + ' landing accent'),
         login: await textContrast(loginHeading, label + ' login title'),
         feed: await textContrast(post, label + ' feed writing'),
-        feedHeading: await textContrast(feed.getByText('Around the pond', { exact: true }), label + ' feed heading'),
       };
       await openPhoto.scrollIntoViewIfNeeded();
       const photo = openPhoto.getByLabel('Post photo', { exact: true });
@@ -333,17 +332,8 @@ async function verifyViewport(browser, name, viewport, isMobile) {
       await search.hover();
       focus.searchHovered = verifySearch(await measureSearchRim(feed, search), 'hovered keyboard', idle);
       await feed.screenshot({ path: path.join(output, label + '-search-focus.png') });
-      const selected = feed.getByRole('button', { name: 'New for you', exact: true });
-      await selected.focus();
-      await selected.hover();
-      const selectedStyle = await selected.evaluate(el => ({
-        bg: getComputedStyle(el).backgroundColor, focusVisible: el.matches(':focus-visible'),
-      }));
-      const unselected = feed.getByRole('button', { name: 'All posts', exact: true });
-      const unselectedBg = await unselected.evaluate(el => getComputedStyle(el).backgroundColor);
-      assert.notEqual(selectedStyle.bg, unselectedBg, label + ' renders different selected and unselected fills');
-      assert.equal(selectedStyle.focusVisible, true, label + ' selected control has keyboard focus');
-      focus.selected = await assertFocus(selected, { label: label + ' selected/hovered feed control', property: 'outlineColor' });
+      assert.equal(await feed.getByText('Around the pond', { exact: true }).count(), 0, label + ' catch-up header is removed');
+      assert.equal(await feed.getByRole('button', { name: 'All posts', exact: true }).count(), 0, label + ' catch-up controls are removed');
       await feed.getByRole('button', { name: 'Start a post', exact: true }).press('Enter');
       const editor = feed.getByRole('textbox', { name: 'Your post', exact: true });
       await editor.focus();

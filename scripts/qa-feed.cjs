@@ -35,6 +35,10 @@ async function check(browser, width, timezoneId) {
     const timeline = page.getByTestId('feed-timeline');
     const scrollToEnd = () => timeline.evaluate(el => { el.scrollTop = el.scrollHeight; });
     await page.getByText('Timeline moment 9', { exact: true }).waitFor();
+    assert.equal(await page.getByText('Around the pond', { exact: true }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'New for you', exact: true }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'All posts', exact: true }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: 'Catch-up preview', exact: true }).count(), 0);
     assert.deepEqual(offsets, [0]);
     await scrollToEnd();
     await page.getByText('Older posts could not be loaded. Your place is saved.').waitFor();
@@ -57,12 +61,12 @@ async function check(browser, width, timezoneId) {
       });
       assert.equal(heading, expected[index]);
     }
-    await page.getByRole('link', { name: 'Catch-up preview', exact: true }).click();
+    await page.goto(previewUrl);
     await page.waitForURL(previewUrl);
     await page.getByRole('button', { name: 'Try catch-up preview', exact: true }).waitFor();
     assert.deepEqual(offsets, [0, 10, 10, 20]);
     console.log('PASS: automatic paging, retry, end of history, and local day groups at ' + width + 'px in ' + timezoneId + '. Offsets ' + JSON.stringify(offsets));
-    console.log('PASS: the feed link opens the preview chooser without another ordinary page at ' + width + 'px');
+    console.log('PASS: the direct preview route opens its chooser without another ordinary page at ' + width + 'px');
   } finally { await context.close(); }
 }
 
@@ -103,16 +107,14 @@ async function checkLeavingPreview(browser, width) {
       page.waitForRequest(request => request.method() === 'POST' && isPreviewPage(request.url())),
       button('Try catch-up preview').click(),
     ]);
-    await button('All posts').click();
+    await button('Back to feed').click();
     await page.getByText('A quiet moment 0', { exact: true }).waitFor();
     const response = page.waitForResponse(resp => isPreviewPage(resp.url()));
     release();
     await (await response).finished();
-    await button('New for you').click();
-    await page.getByRole('link', { name: 'Catch-up preview', exact: true }).waitFor({ timeout: 3500 });
     assert.equal(await page.getByText(later.content, { exact: true }).count(), 0);
     assert.equal(await page.evaluate(key => localStorage.getItem(key), 'pond.catchup-preview.v1:' + uid), null);
-    console.log(`PASS: leaving a pending preview keeps ordinary New for you and ignores the late page and save at ${width}px`);
+    console.log(`PASS: leaving a pending preview returns to the ordinary feed and ignores the late page and save at ${width}px`);
   } finally {
     release();
     await context.close();
@@ -229,7 +231,6 @@ async function checkPreview(browser, width, scenario = 'pause') {
       assertFeedPageCount('after reading the next 10', 2);
       await button('Pause here').click();
       await button('Back to feed').click();
-      await page.getByRole('link', { name: 'Catch-up preview', exact: true }).waitFor();
       await text(previewPosts[9].content).waitFor();
       assert.deepEqual(ordinaryOffsets, [0]);
       assert.equal(calls.length, 2);
@@ -343,15 +344,7 @@ async function checkPreview(browser, width, scenario = 'pause') {
     assert.equal(calls.length, 8);
     assert.equal(await text(previewPosts[0].content).count(), 0);
     assert.deepEqual(ordinaryOffsets, []);
-    await button('All posts').click();
-    await text(previewPosts[0].content).waitFor();
-    await scrollToEnd();
-    await text(previewPosts[18].content).waitFor();
-    await scrollToEnd();
-    await text(older.content).waitFor();
-    assert.equal(calls.length, 8);
-    assert.deepEqual(ordinaryOffsets, [0, 10, 20]);
-    console.log('PASS: reload, stable cursor retry, tied timestamps, account isolation, older fallback, 28 moments reachable, snapshot mark, later arrivals and All posts at ' + width + 'px');
+    console.log('PASS: reload, stable cursor retry, tied timestamps, account isolation, older fallback, 28 preview moments reachable, snapshot mark, later arrivals at ' + width + 'px');
     console.log('Preview page calls: 1 start, 1 resume, 1 failed next and 1 retry, 2 in the other account, 1 fallback resume, 1 new snapshot');
   } finally {
     await context.close();
