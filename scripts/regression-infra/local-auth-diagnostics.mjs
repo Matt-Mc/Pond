@@ -25,12 +25,12 @@ export function classifyLocalAuthLogs(text) {
 export async function readLocalAuthCategories() {
   const logs = await Promise.all(['auth', 'db'].map(async (service) => {
     try {
-      const { stdout } = await execFileAsync('docker', [
+      const { stdout, stderr } = await execFileAsync('docker', [
         'logs', '--since', '5m', '--tail', '400', `supabase_${service}_pond-regression-local`,
       ], { encoding: 'utf8', timeout: 3000, maxBuffer: 1024 * 1024 });
-      return stdout;
+      return [stdout, stderr].join('\n');
     } catch (error) {
-      return typeof error?.stdout === 'string' ? error.stdout : '';
+      return [error?.stdout, error?.stderr].filter(value => typeof value === 'string').join('\n');
     }
   }));
   return classifyLocalAuthLogs(logs.join('\n'));
