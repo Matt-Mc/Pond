@@ -38,16 +38,6 @@ CREATE TABLE public.friendships (
   CONSTRAINT friendships_user_id_2_fkey FOREIGN KEY (user_id_2) REFERENCES auth.users(id),
   CONSTRAINT friendships_requester_id_fkey FOREIGN KEY (requester_id) REFERENCES auth.users(id)
 );
-CREATE TABLE public.post_reactions (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  post_id uuid NOT NULL,
-  user_id uuid NOT NULL,
-  emoji text NOT NULL,
-  created_at timestamp with time zone DEFAULT now(),
-  CONSTRAINT post_reactions_pkey PRIMARY KEY (id),
-  CONSTRAINT post_reactions_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.posts(id),
-  CONSTRAINT post_reactions_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
-);
 CREATE TABLE public.posts (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL,
@@ -57,6 +47,16 @@ CREATE TABLE public.posts (
   updated_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
   CONSTRAINT posts_pkey PRIMARY KEY (id),
   CONSTRAINT posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
+);
+CREATE TABLE public.post_reactions (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  post_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  emoji text NOT NULL,
+  created_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT post_reactions_pkey PRIMARY KEY (id),
+  CONSTRAINT post_reactions_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.posts(id),
+  CONSTRAINT post_reactions_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
 CREATE TABLE public.profile_settings (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -429,8 +429,6 @@ COMMENT ON TABLE admin_users IS 'Administrative users with elevated privileges';
 COMMENT ON TABLE invite_codes IS 'User invite codes for tracking referrals and building community';
 COMMENT ON TABLE user_referrals IS 'Tracks who invited whom and signup completion status';
 
-COMMENT ON COLUMN profiles.show_own_posts_in_feed IS 'Whether user wants to see their own posts in the feed';
-COMMENT ON COLUMN profiles.show_email IS 'Whether to show email in profile (privacy setting)';
 COMMENT ON COLUMN posts.image_url IS 'Can store single URL string or JSON array of URL strings';
 COMMENT ON COLUMN friendships.requester_id IS 'User who initiated the friendship request';
 COMMENT ON COLUMN friendships.status IS 'Friendship status: pending or accepted';
