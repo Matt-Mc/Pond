@@ -6,8 +6,8 @@ const ALLOWED_ERROR_CODES = new Set([
 ]);
 
 export function safeErrorCode(body) {
-  const candidate = typeof body?.code === 'string' ? body.code : '';
-  return ALLOWED_ERROR_CODES.has(candidate) ? candidate : 'unclassified';
+  const candidates = [body?.error_code, body?.code];
+  return candidates.find((candidate) => typeof candidate === 'string' && ALLOWED_ERROR_CODES.has(candidate)) || 'unclassified';
 }
 
 export function formatHttpFailure(operation, status, body) {

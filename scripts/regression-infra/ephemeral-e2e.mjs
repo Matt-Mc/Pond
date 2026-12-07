@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatSupabaseStartFailure } from './safe-diagnostics.mjs';
+import { readLocalAuthCategories } from './local-auth-diagnostics.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const runtime = resolve(root, 'tests/.runtime');
@@ -99,7 +100,15 @@ async function main() {
   };
   for (const key of Object.keys(common)) if (key.endsWith('_PASSWORD') || key.endsWith('_EMAIL')) secrets.add(common[key]);
   const seedEnv = { ...baseEnvironment, ...common, POND_TEST_SUPABASE_SERVICE_ROLE_KEY: serviceKey };
-  await run(process.execPath, ['scripts/regression-infra/seed.mjs'], { env: seedEnv });
+  try {
+    await run(process.execPath, ['scripts/regression-infra/seed.mjs'], { env: seedEnv });
+  } catch (error) {
+    if (/auth-list-users failed/.test(error.message)) {
+      const categories = await readLocalAuthCategories();
+      if (categories.length) console.error(`Local Supabase service categories: ${categories.join(', ')}`);
+    }
+    throw error;
+  }
 
   const buildEnv = { ...baseEnvironment, EXPO_PUBLIC_SUPABASE_URL: apiUrl, EXPO_PUBLIC_SUPABASE_ANON_KEY: anonKey, POND_BUILD_SOURCE_REVISION: process.env.GITHUB_SHA || 'local' };
   await run('npm', ['run', 'build'], { env: buildEnv });
