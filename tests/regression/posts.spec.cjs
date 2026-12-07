@@ -1,4 +1,5 @@
 const { test, expect, config } = require('./fixtures.cjs');
+const { deleteOwnedRows } = require('./rest-helpers.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -72,7 +73,7 @@ test('failed retry creates one persisted image post, supports edit/delete, and t
   const postId = created.id;
   expect(postId).toBeTruthy();
   const token = await accessToken(account);
-  backendGuard.addCleanup('image post', () => deleteOwnedRows(token, 'posts', { id: `eq.${postId}`, user_id: `eq.${account.id}` }));
+  backendGuard.addCleanup('image post', () => deleteOwnedRows(config, token, 'posts', { id: `eq.${postId}`, user_id: `eq.${account.id}` }));
   expect(insertAttempts).toBe(2);
   const duplicates = new URLSearchParams({ select: 'id', user_id: `eq.${account.id}`, content: `eq.${initialText}` });
   const duplicateResponse = await fetch(`${config.supabaseUrl}/rest/v1/posts?${duplicates}`, {
@@ -135,7 +136,7 @@ test('failed retry creates one persisted image post, supports edit/delete, and t
   const textPost = await textPostResponse.json();
   expect(textPost.content).toBe(textOnly);
   const emptyToken = await accessToken(emptyAccount);
-  backendGuard.addCleanup('text-only post', () => deleteOwnedRows(emptyToken, 'posts', { id: `eq.${textPost.id}`, user_id: `eq.${emptyAccount.id}` }));
+  backendGuard.addCleanup('text-only post', () => deleteOwnedRows(config, emptyToken, 'posts', { id: `eq.${textPost.id}`, user_id: `eq.${emptyAccount.id}` }));
   await page.reload();
   await expect(page.getByTestId('feed-timeline').getByText(textOnly, { exact: true })).toBeVisible();
   const storedTextPost = await fetch(`${config.supabaseUrl}/rest/v1/posts?id=eq.${encodeURIComponent(textPost.id)}&select=id,user_id,content,image_url`, {

@@ -1,4 +1,5 @@
 const { test, expect, config } = require('./fixtures.cjs');
+const { deleteOwnedRows } = require('./rest-helpers.cjs');
 
 async function accessToken(account) {
   const response = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=password`, {
@@ -10,15 +11,6 @@ async function accessToken(account) {
   const session = await response.json();
   expect(session.user.id).toBe(account.id);
   return session.access_token;
-}
-
-async function deleteOwnedRows(token, table, filters) {
-  const query = new URLSearchParams({ ...filters, select: 'id' });
-  const response = await fetch(`${config.supabaseUrl}/rest/v1/${table}?${query}`, {
-    method: 'DELETE',
-    headers: { apikey: config.anonKey, authorization: `Bearer ${token}`, prefer: 'return=minimal' },
-  });
-  if (![200, 204].includes(response.status)) throw new Error('An isolated test row could not be cleaned up.');
 }
 
 async function expectNoRows(response) {
@@ -57,7 +49,7 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
   await expect(page.getByText(config.fixtures.posts.userB.content, { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Back to Feed', exact: true }).click();
-  backendGuard.addCleanup('reaction', () => deleteOwnedRows(userAToken, 'post_reactions', {
+  backendGuard.addCleanup('reaction', () => deleteOwnedRows(config, userAToken, 'post_reactions', {
     post_id: `eq.${config.fixtures.posts.userB.id}`,
     user_id: `eq.${config.accounts.userA.id}`,
   }));
@@ -76,17 +68,11 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
   await persistedHeart.click();
 
   const note = `Regression comment ${Date.now()}`;
-  backendGuard.addCleanup('comment', async () => {
-    const query = new URLSearchParams({
-      select: 'id', post_id: `eq.${config.fixtures.posts.userB.id}`,
-      user_id: `eq.${config.accounts.userA.id}`, content: `eq.${note}`,
-    });
-    const response = await fetch(`${config.supabaseUrl}/rest/v1/post_comments?${query}`, {
-      method: 'DELETE',
-      headers: { apikey: config.anonKey, authorization: `Bearer ${userAToken}`, prefer: 'return=minimal' },
-    });
-    if (![200, 204].includes(response.status)) throw new Error('An isolated test comment could not be cleaned up.');
-  });
+  backendGuard.addCleanup('comment', () => deleteOwnedRows(config, userAToken, 'post_comments', {
+    post_id: `eq.${config.fixtures.posts.userB.id}`,
+    user_id: `eq.${config.accounts.userA.id}`,
+    content: `eq.${note}`,
+  }));
   const commentPost = page.getByText(config.fixtures.posts.userB.content, { exact: true })
     .locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
   await commentPost.getByPlaceholder('Add a comment...', { exact: true }).fill(note);
@@ -143,6 +129,6 @@ test('anonymous and ordinary users cannot read, update, or delete another accoun
     expect(ownerRead.ok).toBeTruthy();
     expect(await ownerRead.json()).toEqual([{ id: postId, content }]);
   } finally {
-    await deleteOwnedRows(tokenA, 'posts', { id: `eq.${postId}`, user_id: `eq.${accountA.id}` });
+    await deleteOwnedRows(config, tokenA, 'posts', { id: `eq.${postId}`, user_id: `eq.${accountA.id}` });
   }
 });

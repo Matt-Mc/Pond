@@ -38,11 +38,13 @@ test('local Auth and Postgres logs collapse to fixed categories only', async () 
   const categories = classifyLocalAuthLogs([
     `Auth: database error listing users with ${secret}`,
     `ERROR: permission denied for table users ${secret}`,
-    `ERROR: relation auth.user_private_${secret} does not exist`,
+    `ERROR: relation "auth.identities" does not exist; ${secret}`,
+    `ERROR: relation "auth.${secret}" does not exist`,
   ].join('\n'));
   assert.deepEqual(categories, [
     'auth-list-users-database-error',
     'postgres-auth-users-permission-denied',
+    'postgres-missing-auth-relation:identities',
     'postgres-missing-relation',
   ]);
   assert.equal(categories.join(' ').includes(secret), false);

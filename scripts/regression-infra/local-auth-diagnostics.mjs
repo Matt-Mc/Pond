@@ -2,6 +2,11 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
+const AUTH_TABLES = new Set([
+  'audit_log_entries', 'flow_state', 'identities', 'instances', 'mfa_amr_claims',
+  'mfa_challenges', 'mfa_factors', 'one_time_tokens', 'refresh_tokens',
+  'saml_providers', 'schema_migrations', 'sessions', 'sso_domains', 'sso_providers', 'users',
+]);
 const CATEGORY_MATCHERS = [
   [/database error listing users|error listing users/i, 'auth-list-users-database-error'],
   [/permission denied for (?:table|relation) users/i, 'postgres-auth-users-permission-denied'],
@@ -18,6 +23,18 @@ export function classifyLocalAuthLogs(text) {
   const categories = new Set();
   for (const [pattern, category] of CATEGORY_MATCHERS) {
     if (pattern.test(text)) categories.add(category);
+  }
+  if (categories.has('postgres-missing-relation')) {
+    const relationPattern = /relation\s+(?:"([a-zA-Z_][a-zA-Z0-9_$.]*)"|([a-zA-Z_][a-zA-Z0-9_$.]*))\s+does not exist/gi;
+    for (const match of text.matchAll(relationPattern)) {
+      const relation = match[1] || match[2];
+      const parts = relation.split('.');
+      const table = parts.at(-1);
+      const authQualified = parts.length > 1 && parts.at(-2) === 'auth';
+      if (AUTH_TABLES.has(table) && (authQualified || parts.length === 1)) {
+        categories.add(`postgres-missing-auth-relation:${table}`);
+      }
+    }
   }
   return [...categories].sort();
 }
