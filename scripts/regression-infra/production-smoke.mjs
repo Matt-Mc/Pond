@@ -1,17 +1,19 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium, devices } from 'playwright';
+import { isTrustedReadOnlyRequest, validateProductionSmokeEvidence } from './production-smoke-guard.mjs';
 
 const required = ['POND_PRODUCTION_BASE_URL', 'POND_DEPLOYMENT_STATUS', 'POND_DEPLOYMENT_ENVIRONMENT', 'POND_DEPLOYMENT_REF', 'POND_DEPLOYMENT_SHA', 'POND_DEPLOYMENT_URL'];
 for (const name of required) if (!process.env[name]) throw new Error(`Missing production deployment evidence: ${name}.`);
-if (process.env.POND_DEPLOYMENT_STATUS !== 'success' || process.env.POND_DEPLOYMENT_ENVIRONMENT !== 'Production' || !['main', 'refs/heads/main'].includes(process.env.POND_DEPLOYMENT_REF) || !/^[a-f0-9]{40}$/i.test(process.env.POND_DEPLOYMENT_SHA)) {
-  throw new Error('Production smoke requires a successful Production deployment of a full main-branch commit SHA.');
-}
-const trusted = new URL(process.env.POND_PRODUCTION_BASE_URL);
-const deployed = new URL(process.env.POND_DEPLOYMENT_URL);
-if (trusted.protocol !== 'https:' || deployed.protocol !== 'https:' || trusted.origin !== deployed.origin || trusted.username || trusted.password || trusted.pathname !== '/' || trusted.search || trusted.hash) {
-  throw new Error('Deployment status URL does not match the trusted production HTTPS origin.');
-}
+const evidence = validateProductionSmokeEvidence({
+  status: process.env.POND_DEPLOYMENT_STATUS,
+  environment: process.env.POND_DEPLOYMENT_ENVIRONMENT,
+  ref: process.env.POND_DEPLOYMENT_REF,
+  sha: process.env.POND_DEPLOYMENT_SHA,
+  trustedBaseUrl: process.env.POND_PRODUCTION_BASE_URL,
+  deploymentUrl: process.env.POND_DEPLOYMENT_URL,
+});
+const trustedOrigin = evidence.trustedOrigin;
 await mkdir('evidence', { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const captures = [];
@@ -21,13 +23,13 @@ try {
     const page = await context.newPage();
     await page.route('**/*', async route => {
       const request = route.request();
-      if (!['GET', 'HEAD'].includes(request.method()) || new URL(request.url()).origin !== trusted.origin) return route.abort();
+      if (!isTrustedReadOnlyRequest(request.url(), request.method(), trustedOrigin)) return route.abort();
       return route.continue();
     });
-    const response = await page.goto(trusted.origin, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    const response = await page.goto(trustedOrigin, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     if (!response || response.status() !== 200 || !response.headers()['content-type']?.toLowerCase().includes('text/html')) throw new Error(`${name} production page did not return same-origin HTML 200.`);
     const revision = await page.locator('meta[name="pond-source-revision"]').getAttribute('content');
-    if (revision !== process.env.POND_DEPLOYMENT_SHA) throw new Error(`Production response did not prove intended deployed SHA via build revision metadata (${name}).`);
+    if (revision !== evidence.commitSha) throw new Error(`Production response did not prove intended deployed SHA via build revision metadata (${name}).`);
     await page.getByRole('heading', { name: /^Take it slow\.?\s*Stay close\.$/ }).waitFor({ state: 'visible', timeout: 15_000 });
     await page.getByRole('link', { name: 'Log in', exact: true }).waitFor({ state: 'visible' });
     await page.getByRole('link', { name: 'Create an account', exact: true }).waitFor({ state: 'visible' });
@@ -42,6 +44,6 @@ try {
 } finally {
   await browser.close();
 }
-const evidence = { commit_sha: process.env.POND_DEPLOYMENT_SHA, deployment_ref: process.env.POND_DEPLOYMENT_REF, environment: 'Production', base_url: trusted.origin, checked_at: new Date().toISOString(), result: 'passed', read_only: true, captures };
-await writeFile('evidence/production-smoke.json', `${JSON.stringify(evidence, null, 2)}\n`, { mode: 0o600 });
-console.log(`Production desktop/mobile read-only smoke passed for ${trusted.origin} at ${process.env.POND_DEPLOYMENT_SHA}.`);
+const report = { commit_sha: evidence.commitSha, deployment_ref: process.env.POND_DEPLOYMENT_REF, environment: 'Production', base_url: trustedOrigin, deployment_url: evidence.deploymentUrl, checked_at: new Date().toISOString(), result: 'passed', read_only: true, captures };
+await writeFile('evidence/production-smoke.json', `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+console.log(`Production desktop/mobile read-only smoke passed for ${trustedOrigin} at ${evidence.commitSha}.`);

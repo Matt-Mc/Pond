@@ -49,3 +49,9 @@ test('local Auth and Postgres logs collapse to fixed categories only', async () 
   ]);
   assert.equal(categories.join(' ').includes(secret), false);
 });
+
+test('JSON Auth logs retain only allowlisted missing relation identifiers', async () => {
+  const { classifyLocalAuthLogs } = await import('./local-auth-diagnostics.mjs');
+  const input = JSON.stringify({error: 'relation "auth.users" does not exist', secret: 'private-value'});
+  assert.deepEqual(classifyLocalAuthLogs(input), ['postgres-missing-auth-relation:users', 'postgres-missing-relation']);
+});

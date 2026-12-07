@@ -20,6 +20,14 @@ const CATEGORY_MATCHERS = [
 ];
 
 export function classifyLocalAuthLogs(text) {
+  // Auth emits JSON lines; decode JSON string fields before matching SQL identifiers.
+  const decoded = text.split('\n').flatMap(line => {
+    try {
+      const value = JSON.parse(line);
+      return Object.values(value || {}).filter(field => typeof field === 'string');
+    } catch { return []; }
+  });
+  text = [text, ...decoded].join('\n');
   const categories = new Set();
   for (const [pattern, category] of CATEGORY_MATCHERS) {
     if (pattern.test(text)) categories.add(category);
