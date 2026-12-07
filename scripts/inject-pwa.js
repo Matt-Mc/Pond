@@ -11,7 +11,10 @@ const startupThemes = Object.fromEntries(SKY_CATALOGUE.map(({ id }) => {
 }));
 const { name, description } = require('../app.json').expo.web;
 const dist = path.resolve(process.argv[2] || path.join(__dirname, '..', 'dist'));
-const original = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+const sourceRevision = process.env.VERCEL_GIT_COMMIT_SHA || process.env.POND_BUILD_SOURCE_REVISION;
+if (sourceRevision && !/^[a-f0-9]{40}$/i.test(sourceRevision)) throw new Error('Invalid build source revision.');
+const original = fs.readFileSync(path.join(dist, 'index.html'), 'utf8').replace('</head>',
+  (sourceRevision ? '<meta name="pond-source-revision" content="' + sourceRevision + '">' : '') + '</head>');
 const root = '<div id="root"></div>';
 if (!original.includes(root)) throw new Error('Expected the empty Expo root in the exported HTML.');
 
