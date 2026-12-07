@@ -5,15 +5,8 @@ on:
   deployment_status:
   workflow_dispatch:
     inputs:
-      mode:
-        description: Which isolated check to run
-        required: true
-        type: choice
-        options:
-          - preview-regression
-        default: preview-regression
       self_test:
-        description: Run the controlled failing assertion without secrets, reset, or deployment
+        description: Run only the controlled failing assertion without Supabase, credentials, or deployment
         required: false
         type: boolean
         default: false
@@ -22,137 +15,44 @@ permissions:
   contents: read
 
 jobs:
-  required-release-regression:
-    name: Required release regression
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'preview-regression')
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    environment: pond-preview-regression
+  secretless-ephemeral-regression:
+    name: Secretless ephemeral regression
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.self_test != true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     concurrency:
-      group: pond-preview-regression
+      group: pond-ephemeral-regression-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: false
     steps:
-      - name: Require trusted repository execution
-        env:
-          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          REPOSITORY: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == pull_request && "$PR_HEAD_REPOSITORY" != "$REPOSITORY" ]]; then
-            echo 'Fork pull requests cannot receive the protected preview environment; run this gate only from the trusted repository.' >&2
-            exit 1
-          fi
-          if [[ "$EVENT_NAME" == workflow_dispatch && "$REF_NAME" != refs/heads/main ]]; then
-            echo 'Manual preview runs must be dispatched from main.' >&2
-            exit 1
-          fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Typecheck and existing behavioral unit checks
+      - name: Typecheck and existing behavioral checks
         run: npm run typecheck && npm run test:feed && npm run test:social && npm run test:writing && npm run test:events && npm run test:appearance
-      - name: Fail-closed gate self-test
-        if: inputs.self_test == true
-        env:
-          POND_GATE_SELF_TEST: '1'
-        run: npx playwright test -c playwright.regression.config.ts --grep 'controlled isolated-target gate assertion' --reporter=list,junit
-      - name: Install Chromium for the real preview run
-        if: inputs.self_test != true
-        run: npx playwright install --with-deps chromium
-      - name: Install pinned Vercel CLI
-        if: inputs.self_test != true
-        run: npm install --global vercel@68.6.0 --no-audit --no-fund
-      - name: Reset only the three isolated fixture accounts and seed deterministic rows
-        if: inputs.self_test != true
-        env:
-          POND_TEST_TARGET_KIND: isolated
-          POND_TEST_PROJECT_REF: ${{ vars.POND_TEST_PROJECT_REF }}
-          POND_TEST_SUPABASE_URL: ${{ secrets.POND_TEST_SUPABASE_URL }}
-          POND_TEST_SUPABASE_ANON_KEY: ${{ secrets.POND_TEST_SUPABASE_ANON_KEY }}
-          POND_TEST_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.POND_TEST_SUPABASE_SERVICE_ROLE_KEY }}
-          POND_TEST_USER_A_EMAIL: ${{ secrets.POND_TEST_USER_A_EMAIL }}
-          POND_TEST_USER_A_PASSWORD: ${{ secrets.POND_TEST_USER_A_PASSWORD }}
-          POND_TEST_USER_B_EMAIL: ${{ secrets.POND_TEST_USER_B_EMAIL }}
-          POND_TEST_USER_B_PASSWORD: ${{ secrets.POND_TEST_USER_B_PASSWORD }}
-          POND_TEST_EMPTY_EMAIL: ${{ secrets.POND_TEST_EMPTY_EMAIL }}
-          POND_TEST_EMPTY_PASSWORD: ${{ secrets.POND_TEST_EMPTY_PASSWORD }}
-          POND_TEST_DATA_DISPOSABLE: '1'
-        run: node scripts/regression-infra/seed.mjs
-      - name: Deploy this SHA to a Vercel preview bound to isolated Supabase
-        if: inputs.self_test != true
-        id: deploy
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-          POND_TEST_SUPABASE_URL: ${{ secrets.POND_TEST_SUPABASE_URL }}
-          POND_TEST_SUPABASE_ANON_KEY: ${{ secrets.POND_TEST_SUPABASE_ANON_KEY }}
-        shell: bash
+      - name: Install pinned Supabase CLI and Chromium
         run: |
-          set -euo pipefail
-          missing=()
-          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID POND_TEST_SUPABASE_URL POND_TEST_SUPABASE_ANON_KEY; do
-            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
-          done
-          if ((${#missing[@]})); then
-            printf 'Missing preview deployment settings: %s\n' "${missing[*]}" >&2
-            exit 1
-          fi
-          deployment_url="$(vercel deploy --yes --target=preview --token="$VERCEL_TOKEN" \
-            --build-env "EXPO_PUBLIC_SUPABASE_URL=$POND_TEST_SUPABASE_URL" \
-            --build-env "EXPO_PUBLIC_SUPABASE_ANON_KEY=$POND_TEST_SUPABASE_ANON_KEY" \
-            --build-env "POND_BUILD_SOURCE_REVISION=$GITHUB_SHA" \
-            --meta="sourceRevision=$GITHUB_SHA" --meta="regressionEnvironment=isolated")"
-          case "$deployment_url" in
-            https://*) ;;
-            *) echo 'Vercel did not return an HTTPS preview URL.' >&2; exit 1 ;;
-          esac
-          node -e 'const u = new URL(process.argv[1]); if (u.protocol !== "https:" || !u.hostname.endsWith(".vercel.app")) process.exit(1)' "$deployment_url"
-          printf 'url=%s\n' "$deployment_url" >> "$GITHUB_OUTPUT"
-      - name: Run real-account browser regression against the deployed preview
-        if: inputs.self_test != true
+          npm install --prefix "$RUNNER_TEMP/supabase-cli" --no-save --no-audit --no-fund supabase@3.5.0
+          echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          npx playwright install --with-deps chromium
+      - name: Build the app against a disposable local Supabase stack and run desktop/mobile real-account suite
         env:
-          POND_TEST_TARGET_KIND: isolated
-          POND_TEST_BASE_URL: ${{ steps.deploy.outputs.url }}
-          POND_TEST_PROJECT_REF: ${{ vars.POND_TEST_PROJECT_REF }}
-          POND_TEST_SUPABASE_URL: ${{ secrets.POND_TEST_SUPABASE_URL }}
-          POND_TEST_SUPABASE_ANON_KEY: ${{ secrets.POND_TEST_SUPABASE_ANON_KEY }}
-          POND_TEST_USER_A_EMAIL: ${{ secrets.POND_TEST_USER_A_EMAIL }}
-          POND_TEST_USER_A_PASSWORD: ${{ secrets.POND_TEST_USER_A_PASSWORD }}
-          POND_TEST_USER_B_EMAIL: ${{ secrets.POND_TEST_USER_B_EMAIL }}
-          POND_TEST_USER_B_PASSWORD: ${{ secrets.POND_TEST_USER_B_PASSWORD }}
-          POND_TEST_EMPTY_EMAIL: ${{ secrets.POND_TEST_EMPTY_EMAIL }}
-          POND_TEST_EMPTY_PASSWORD: ${{ secrets.POND_TEST_EMPTY_PASSWORD }}
+          GITHUB_SHA: ${{ github.sha }}
           POND_TEST_SOURCE_REVISION: ${{ github.sha }}
-          PLAYWRIGHT_JUNIT_OUTPUT_FILE: tests/.runtime/playwright-results/regression-junit.xml
-        run: mkdir -p evidence && npm run test:regression -- --reporter=junit
-      - name: Sanitize JUnit and stage vetted screenshots
-        if: always() && inputs.self_test != true
-        env:
-          POND_TEST_USER_A_EMAIL: ${{ secrets.POND_TEST_USER_A_EMAIL }}
-          POND_TEST_USER_A_PASSWORD: ${{ secrets.POND_TEST_USER_A_PASSWORD }}
-          POND_TEST_USER_B_EMAIL: ${{ secrets.POND_TEST_USER_B_EMAIL }}
-          POND_TEST_USER_B_PASSWORD: ${{ secrets.POND_TEST_USER_B_PASSWORD }}
-          POND_TEST_EMPTY_EMAIL: ${{ secrets.POND_TEST_EMPTY_EMAIL }}
-          POND_TEST_EMPTY_PASSWORD: ${{ secrets.POND_TEST_EMPTY_PASSWORD }}
-          POND_TEST_SUPABASE_ANON_KEY: ${{ secrets.POND_TEST_SUPABASE_ANON_KEY }}
-          EVIDENCE_TARGET_ORIGIN: ${{ steps.deploy.outputs.url }}
-          EVIDENCE_SOURCE_SHA: ${{ github.sha }}
-        run: node scripts/regression-infra/sanitize-and-stage-evidence.mjs
+        run: node scripts/regression-infra/ephemeral-e2e.mjs
       - name: Write nonsecret evidence manifest
         if: always()
         env:
-          EVIDENCE_ENVIRONMENT: isolated-preview
-          EVIDENCE_PROJECT_REF: ${{ vars.POND_TEST_PROJECT_REF }}
-          EVIDENCE_PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          EVIDENCE_ENVIRONMENT: ephemeral-local-supabase
+          EVIDENCE_PROJECT_REF: pond-regression-local
+          EVIDENCE_APP_ORIGIN: http://127.0.0.1:4173
+          EVIDENCE_SOURCE_SHA: ${{ github.sha }}
           EVIDENCE_RESULT: ${{ job.status }}
         run: node scripts/regression-infra/write-evidence.mjs
       - name: Upload revision-bound regression evidence
@@ -164,16 +64,50 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  production-read-only-smoke:
-    name: Production read-only availability smoke
-    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
-    runs-on: ubuntu-latest
+  controlled-gate-self-test:
+    name: Controlled failing assertion self-test
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.self_test == true)
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment: pond-production-readonly
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Prove a deliberate test assertion makes Playwright exit nonzero
+        shell: bash
+        run: |
+          set +e
+          POND_GATE_SELF_TEST=1 npx playwright test -c playwright.regression.config.ts --grep 'controlled isolated-target gate assertion' --reporter=list > gate-self-test.log 2>&1
+          status=$?
+          set -e
+          cat gate-self-test.log
+          if [[ "$status" -eq 0 ]]; then
+            echo 'Expected the deliberate assertion to make Playwright exit nonzero.' >&2
+            exit 1
+          fi
+          if ! grep -Fq 'controlled isolated-target gate assertion' gate-self-test.log || ! grep -Eq '[1-9][0-9]* failed' gate-self-test.log; then
+            echo 'Playwright failed without reporting the controlled assertion; the gate self-test is inconclusive.' >&2
+            exit 1
+          fi
+          echo 'Confirmed: the controlled assertion failed and Playwright returned nonzero.'
+
+  production-read-only-smoke:
+    name: Production read-only availability smoke
+    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22

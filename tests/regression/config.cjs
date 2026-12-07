@@ -1,4 +1,5 @@
 const fs = require('node:fs');
+const { isIP } = require('node:net');
 const path = require('node:path');
 
 const REQUIRED_ENV = [
@@ -9,6 +10,9 @@ const REQUIRED_ENV = [
 ];
 const FIXTURE_PATH = path.resolve('tests/.runtime/fixtures.json');
 const PRODUCTION_PROJECT_REF = 'qlknhfwqjmcaanxeldyz';
+const EPHEMERAL_PROJECT_REF = 'pond-regression-local';
+const EPHEMERAL_APP_ORIGIN = 'http://127.0.0.1:4173';
+const EPHEMERAL_SUPABASE_ORIGIN = 'http://127.0.0.1:54321';
 const PRODUCTION_DOMAINS = ['pondsocial.ca', 'pond.social'];
 const BACKEND_PATH = /^\/(?:auth|rest|storage|functions|realtime|graphql)\/v1(?:\/|$)/;
 
@@ -17,7 +21,12 @@ function isProductionHost(hostname) {
   return PRODUCTION_DOMAINS.some(domain => host === domain || host.endsWith(`.${domain}`));
 }
 
-function validateTargetOrigins(baseUrl, supabaseUrl, projectRef) {
+function isLoopbackOrIpHost(hostname) {
+  const host = hostname.toLowerCase().replace(/\.$/, '').replace(/^\[(.*)\]$/, '$1');
+  return host === 'localhost' || host.endsWith('.localhost') || Boolean(isIP(host));
+}
+
+function validateTargetOrigins(baseUrl, supabaseUrl, projectRef, targetKind = 'isolated') {
   let base;
   let supabase;
   try {
@@ -27,12 +36,6 @@ function validateTargetOrigins(baseUrl, supabaseUrl, projectRef) {
     throw new Error('POND_TEST_BASE_URL and POND_TEST_SUPABASE_URL must be absolute URLs.');
   }
 
-  if (base.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(base.hostname)) {
-    throw new Error('Regression target must use HTTPS (localhost is allowed for local preview only).');
-  }
-  if (supabase.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(supabase.hostname)) {
-    throw new Error('Supabase target must use HTTPS (localhost is allowed for local preview only).');
-  }
   for (const [url, name] of [[base, 'POND_TEST_BASE_URL'], [supabase, 'POND_TEST_SUPABASE_URL']]) {
     if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
       throw new Error(`${name} must be a clean origin without credentials, path, query, or fragment.`);
@@ -40,6 +43,19 @@ function validateTargetOrigins(baseUrl, supabaseUrl, projectRef) {
   }
   if (isProductionHost(base.hostname) || supabase.hostname === `${PRODUCTION_PROJECT_REF}.supabase.co`) {
     throw new Error('Refusing to run against the Pond production host.');
+  }
+  if (targetKind === 'ephemeral') {
+    if (projectRef !== EPHEMERAL_PROJECT_REF || base.origin !== EPHEMERAL_APP_ORIGIN || supabase.origin !== EPHEMERAL_SUPABASE_ORIGIN) {
+      throw new Error('Ephemeral mode requires project pond-regression-local, app http://127.0.0.1:4173, and Supabase http://127.0.0.1:54321 exactly.');
+    }
+    return { baseOrigin: base.origin, supabaseOrigin: supabase.origin };
+  }
+  if (targetKind !== 'isolated') throw new Error('POND_TEST_TARGET_KIND must be isolated or ephemeral.');
+  if (base.protocol !== 'https:' || supabase.protocol !== 'https:' || supabase.port) {
+    throw new Error('Hosted isolated targets must use HTTPS; HTTP is reserved for exact ephemeral loopback origins.');
+  }
+  if (isLoopbackOrIpHost(base.hostname)) {
+    throw new Error('Loopback and IP app origins are allowed only in exact ephemeral mode.');
   }
   if (!/^[a-z0-9]{20}$/.test(projectRef || '') || supabase.hostname !== `${projectRef}.supabase.co`) {
     throw new Error('POND_TEST_PROJECT_REF must identify the configured isolated Supabase target.');
@@ -77,6 +93,12 @@ function validateFixtureManifest(fixtures, binding) {
   };
   validateFixtures(fixtures, emailBinding);
   if (fixtures.target?.isolated !== true) throw new Error('Fixture manifest must confirm target.isolated=true.');
+  if (fixtures.target?.kind && fixtures.target.kind !== binding?.targetKind) {
+    throw new Error('Fixture manifest target.kind does not match the configured target mode.');
+  }
+  if (binding?.targetKind === 'ephemeral' && fixtures.target?.kind !== 'ephemeral') {
+    throw new Error('Ephemeral fixture manifest must confirm target.kind=ephemeral.');
+  }
   if (!binding?.projectRef || fixtures.target?.projectRef !== binding.projectRef) {
     throw new Error('Fixture manifest projectRef does not match the configured isolated project.');
   }
@@ -87,6 +109,9 @@ function validateFixtureManifest(fixtures, binding) {
   if (!binding?.supabaseUrl || fixtureOrigin !== new URL(binding.supabaseUrl).origin) {
     throw new Error('Fixture manifest Supabase URL does not match the configured backend.');
   }
+  if (binding.baseUrl && binding.targetKind) {
+    validateTargetOrigins(binding.baseUrl, fixtures.target.supabaseUrl, binding.projectRef, binding.targetKind);
+  }
   return true;
 }
 
@@ -95,10 +120,11 @@ function loadRegressionConfig(env = process.env) {
   if (missing.length) {
     throw new Error(`Regression suite requires isolated preview configuration. Missing: ${missing.join(', ')}.`);
   }
-  if (env.POND_TEST_TARGET_KIND !== 'isolated') {
-    throw new Error('Set POND_TEST_TARGET_KIND=isolated only for a disposable, isolated preview target.');
+  if (!['isolated', 'ephemeral'].includes(env.POND_TEST_TARGET_KIND)) {
+    throw new Error('Set POND_TEST_TARGET_KIND=isolated for a disposable hosted preview or ephemeral for the exact loopback stack.');
   }
-  const origins = validateTargetOrigins(env.POND_TEST_BASE_URL, env.POND_TEST_SUPABASE_URL, env.POND_TEST_PROJECT_REF);
+  const targetKind = env.POND_TEST_TARGET_KIND;
+  const origins = validateTargetOrigins(env.POND_TEST_BASE_URL, env.POND_TEST_SUPABASE_URL, env.POND_TEST_PROJECT_REF, targetKind);
 
   let fixtures;
   try {
@@ -108,6 +134,8 @@ function loadRegressionConfig(env = process.env) {
   }
   validateFixtureManifest(fixtures, {
     projectRef: env.POND_TEST_PROJECT_REF,
+    targetKind,
+    baseUrl: origins.baseOrigin,
     supabaseUrl: origins.supabaseOrigin,
     userAEmail: env.POND_TEST_USER_A_EMAIL,
     userBEmail: env.POND_TEST_USER_B_EMAIL,
@@ -118,6 +146,7 @@ function loadRegressionConfig(env = process.env) {
     baseUrl: origins.baseOrigin,
     supabaseUrl: origins.supabaseOrigin,
     projectRef: env.POND_TEST_PROJECT_REF,
+    targetKind,
     anonKey: env.POND_TEST_SUPABASE_ANON_KEY,
     sourceRevision: env.POND_TEST_SOURCE_REVISION || 'unknown',
     fixtures,
@@ -181,6 +210,10 @@ module.exports = {
   assertAppOrigin,
   validateBackendDestination,
   isProductionHost,
+  isLoopbackOrIpHost,
+  EPHEMERAL_PROJECT_REF,
+  EPHEMERAL_APP_ORIGIN,
+  EPHEMERAL_SUPABASE_ORIGIN,
   REQUIRED_ENV,
   FIXTURE_PATH,
 };

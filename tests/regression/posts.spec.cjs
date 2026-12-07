@@ -28,8 +28,10 @@ async function accessToken(account) {
   return session.access_token;
 }
 
-test('failed retry creates one persisted image post, supports edit/delete, and text-only posts persist', async ({ page, backendGuard }) => {
-  const account = config.accounts.userA;
+test('failed retry creates one persisted image post, supports edit/delete, and text-only posts persist', async ({ page, backendGuard }, testInfo) => {
+  // Each account has four seeded posts for the current local day and a five-post daily limit.
+  // Use a different account per viewport so the UI publication is repeatable in both projects.
+  const account = testInfo.project.name === 'mobile-chromium' ? config.accounts.userB : config.accounts.userA;
   await signIn(page, account, backendGuard);
   const initialText = `Regression moment ${Date.now()}`;
   const editedText = `${initialText} edited`;

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "target": {
     "isolated": true,
+    "kind": "isolated",
     "supabaseUrl": "https://abcdefghijklmnopqrst.supabase.co",
     "projectRef": "abcdefghijklmnopqrst"
   },

@@ -1,8 +1,11 @@
 import { isIP } from 'node:net';
 
 export const PRODUCTION_PROJECT_REF = 'qlknhfwqjmcaanxeldyz';
+export const EPHEMERAL_PROJECT_REF = 'pond-regression-local';
+export const EPHEMERAL_SUPABASE_URL = 'http://127.0.0.1:54321';
 
 export function requireRegressionEnvironment(env = process.env) {
+  const targetKind = env.POND_TEST_TARGET_KIND;
   const required = [
     'POND_TEST_PROJECT_REF',
     'POND_TEST_TARGET_KIND',
@@ -22,14 +25,11 @@ export function requireRegressionEnvironment(env = process.env) {
   if (env.POND_TEST_PROJECT_REF === PRODUCTION_PROJECT_REF) {
     throw new Error('Refusing to reset the production Pond Supabase project.');
   }
-  if (env.POND_TEST_TARGET_KIND !== 'isolated') {
-    throw new Error('Set POND_TEST_TARGET_KIND=isolated only for a dedicated disposable test project.');
-  }
-  if (!/^[a-z0-9]{20}$/.test(env.POND_TEST_PROJECT_REF)) {
-    throw new Error('POND_TEST_PROJECT_REF must be a Supabase project reference.');
+  if (!['isolated', 'ephemeral'].includes(targetKind)) {
+    throw new Error('POND_TEST_TARGET_KIND must be isolated or ephemeral.');
   }
   if (env.POND_TEST_DATA_DISPOSABLE !== '1') {
-    throw new Error('Set POND_TEST_DATA_DISPOSABLE=1 only for a dedicated disposable test project.');
+    throw new Error('Set POND_TEST_DATA_DISPOSABLE=1 only for a disposable regression target.');
   }
   if (env.POND_TEST_USER_A_PASSWORD.length < 16 || env.POND_TEST_USER_B_PASSWORD.length < 16 || env.POND_TEST_EMPTY_PASSWORD.length < 16) {
     throw new Error('Each regression password must be at least 16 characters.');
@@ -47,10 +47,22 @@ export function requireRegressionEnvironment(env = process.env) {
   } catch {
     throw new Error('POND_TEST_SUPABASE_URL must be a valid HTTPS Supabase project URL.');
   }
-  if (target.protocol !== 'https:' || target.hostname !== `${env.POND_TEST_PROJECT_REF}.supabase.co` || target.port || target.username || target.password || target.pathname !== '/' || target.search || target.hash) {
-    throw new Error('POND_TEST_SUPABASE_URL must exactly match the configured test project reference.');
+  if (targetKind === 'ephemeral') {
+    if (env.POND_TEST_PROJECT_REF !== EPHEMERAL_PROJECT_REF || env.POND_TEST_SUPABASE_URL !== EPHEMERAL_SUPABASE_URL || target.origin !== EPHEMERAL_SUPABASE_URL || target.pathname !== '/' || target.username || target.password || target.search || target.hash) {
+      throw new Error('Ephemeral seed mode requires project pond-regression-local and exact local Supabase URL http://127.0.0.1:54321.');
+    }
+    if ([env.POND_TEST_USER_A_EMAIL, env.POND_TEST_USER_B_EMAIL, env.POND_TEST_EMPTY_EMAIL].some((email) => !email.endsWith('@example.test'))) {
+      throw new Error('Ephemeral fixture accounts must use generated example.test addresses.');
+    }
+  } else {
+    if (!/^[a-z0-9]{20}$/.test(env.POND_TEST_PROJECT_REF)) {
+      throw new Error('POND_TEST_PROJECT_REF must be a Supabase project reference.');
+    }
+    if (target.protocol !== 'https:' || target.hostname !== `${env.POND_TEST_PROJECT_REF}.supabase.co` || target.port || target.pathname !== '/') {
+      throw new Error('Hosted isolated POND_TEST_SUPABASE_URL must exactly match the configured test project reference.');
+    }
   }
-  if (isIP(target.hostname)) throw new Error('IP-based Supabase targets are not permitted.');
+  if (targetKind === 'isolated' && isIP(target.hostname)) throw new Error('IP-based hosted Supabase targets are not permitted.');
   if (env.POND_TEST_SUPABASE_SERVICE_ROLE_KEY === env.POND_TEST_SUPABASE_ANON_KEY) {
     throw new Error('A distinct service role key is required for fixture setup.');
   }

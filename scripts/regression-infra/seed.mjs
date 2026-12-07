@@ -192,6 +192,22 @@ async function main() {
     created_at: new Date(now.getTime() - spec.minutesAgo * 60_000).toISOString(),
   })), 'id,user_id,content,image_url,created_at');
   if (!Array.isArray(postRows) || postRows.length !== postSpecs.length) throw new Error('The isolated project did not create all eleven ordered feed posts.');
+  // The production insert trigger counts CURRENT_DATE, even for backdated fixtures.
+  // Reconstruct history only for the two newly created disposable identities.
+  for (const userId of [accounts.userA, accounts.userB]) {
+    await request('/rest/v1/posting_history?user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' });
+    const counts = new Map();
+    for (const post of postRows.filter(row => row.user_id === userId)) {
+      const date = new Date(post.created_at).toISOString().slice(0, 10);
+      counts.set(date, (counts.get(date) || 0) + 1);
+    }
+    const history = [...counts].map(([post_date, post_count]) => ({ user_id: userId, post_date, post_count }));
+    await insert('posting_history', history);
+    const observed = await request('/rest/v1/posting_history?user_id=eq.' + encodeURIComponent(userId) + '&select=post_date,post_count');
+    if (!Array.isArray(observed) || observed.length !== history.length || observed.some(row => counts.get(row.post_date) !== row.post_count)) {
+      throw new Error('Disposable fixture posting history did not match seeded UTC dates.');
+    }
+  }
   const feedEntries = postRows.map((post) => ({ id: post.id, content: post.content, createdAt: new Date(post.created_at).toISOString() }))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const postA = postRows.find((post) => post.user_id === accounts.userA && post.content === 'Feed item 10');
@@ -203,7 +219,7 @@ async function main() {
 
   const manifest = {
     schemaVersion: 1,
-    target: { isolated: true, supabaseUrl: target.baseUrl, projectRef: target.projectRef },
+    target: { isolated: true, kind: process.env.POND_TEST_TARGET_KIND, supabaseUrl: target.baseUrl, projectRef: target.projectRef },
     generatedAt: now.toISOString(),
     accounts: {
       userA: { id: accounts.userA, email: process.env.POND_TEST_USER_A_EMAIL, displayName: 'Regression User A' },
@@ -222,9 +238,9 @@ async function main() {
   await mkdir(dirname(fixturePath), { recursive: true });
   await writeFile(fixturePath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
   const validatorEnv = {
-    POND_TEST_BASE_URL: 'https://fixture-validation.invalid',
+    POND_TEST_BASE_URL: process.env.POND_TEST_TARGET_KIND === 'ephemeral' ? 'http://127.0.0.1:4173' : 'https://fixture-validation.invalid',
     POND_TEST_PROJECT_REF: target.projectRef,
-    POND_TEST_TARGET_KIND: 'isolated',
+    POND_TEST_TARGET_KIND: process.env.POND_TEST_TARGET_KIND,
     POND_TEST_SUPABASE_URL: target.baseUrl,
     POND_TEST_SUPABASE_ANON_KEY: 'fixture-validator-placeholder',
     POND_TEST_USER_A_EMAIL: process.env.POND_TEST_USER_A_EMAIL,

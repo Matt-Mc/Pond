@@ -8,6 +8,7 @@ const evidence = {
   environment: process.env.EVIDENCE_ENVIRONMENT ?? 'isolated-preview',
   project_ref: process.env.EVIDENCE_PROJECT_REF ?? null,
   preview_url: process.env.EVIDENCE_PREVIEW_URL ? new URL(process.env.EVIDENCE_PREVIEW_URL).origin : null,
+  app_origin: process.env.EVIDENCE_APP_ORIGIN ? new URL(process.env.EVIDENCE_APP_ORIGIN).origin : null,
   deployment_url: process.env.EVIDENCE_DEPLOYMENT_URL ? new URL(process.env.EVIDENCE_DEPLOYMENT_URL).origin : null,
   result: process.env.EVIDENCE_RESULT ?? 'unknown',
   recorded_at: new Date().toISOString(),
@@ -22,7 +23,7 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     ['Commit', evidence.commit_sha],
     ['Environment', evidence.environment],
     ['Project ref', evidence.project_ref ?? 'not reached'],
-    ['Preview', evidence.preview_url ?? 'not deployed'],
+    ['Preview / app', evidence.preview_url ?? evidence.app_origin ?? 'not deployed'],
     ['Result', evidence.result],
   ];
   const summary = `## Pond regression evidence\n\n| Item | Value |\n| --- | --- |\n${rows.map(([key, value]) => `| ${key} | ${String(value).replaceAll('|', '\\|')} |`).join('\n')}\n`;

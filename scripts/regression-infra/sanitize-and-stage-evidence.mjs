@@ -7,24 +7,6 @@ const output = resolve('evidence/browser');
 const metadataPath = resolve(source, 'metadata.json');
 const origin = new URL(process.env.EVIDENCE_TARGET_ORIGIN || '').origin;
 const expectedSha = process.env.EVIDENCE_SOURCE_SHA || process.env.GITHUB_SHA;
-const metadata = JSON.parse(await readFile(metadataPath, 'utf8'));
-if (metadata.schemaVersion !== 1 || metadata.targetKind !== 'isolated' || metadata.targetOrigin !== origin || metadata.revision !== expectedSha || !Array.isArray(metadata.captures)) {
-  throw new Error('Screenshot metadata does not match the isolated preview and tested revision.');
-}
-await mkdir(output, { recursive: true });
-const captures = [];
-for (const item of metadata.captures) {
-  const name = item.file;
-  if (typeof name !== 'string' || basename(name) !== name || !/^[a-z0-9-]+\.png$/i.test(name)) throw new Error('Screenshot metadata contains an unsafe filename.');
-  const file = resolve(source, name);
-  const bytes = await readFile(file);
-  if (bytes.length < 8 || !bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) throw new Error('A screenshot is not a valid PNG.');
-  if (createHash('sha256').update(bytes).digest('hex') !== item.sha256) throw new Error('Screenshot SHA-256 does not match the metadata.');
-  await copyFile(file, resolve(output, name));
-  captures.push({ file: name, sha256: item.sha256, project: item.project, viewport: item.viewport, capturedAt: item.capturedAt });
-}
-await writeFile(resolve(output, 'metadata.json'), `${JSON.stringify({ schemaVersion: 1, targetKind: 'isolated-preview', targetOrigin: origin, projectRef: metadata.projectRef, revision: expectedSha, captures }, null, 2)}\n`, { mode: 0o600 });
-
 const junit = resolve('tests/.runtime/playwright-results/regression-junit.xml');
 try {
   let xml = await readFile(junit, 'utf8');
@@ -43,3 +25,23 @@ try {
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
 }
+
+await mkdir(output, { recursive: true });
+let metadata = null;
+try { metadata = JSON.parse(await readFile(metadataPath, 'utf8')); }
+catch (error) { if (error.code !== 'ENOENT') throw new Error('Screenshot metadata is invalid; no screenshots were staged.'); }
+if (metadata && (metadata.schemaVersion !== 1 || !['isolated', 'ephemeral'].includes(metadata.targetKind) || metadata.targetOrigin !== origin || metadata.revision !== expectedSha || !Array.isArray(metadata.captures))) {
+  throw new Error('Screenshot metadata does not match the configured disposable target and tested revision.');
+}
+const captures = [];
+for (const item of metadata?.captures || []) {
+  const name = item.file;
+  if (typeof name !== 'string' || basename(name) !== name || !/^[a-z0-9-]+\.png$/i.test(name)) throw new Error('Screenshot metadata contains an unsafe filename.');
+  const file = resolve(source, name);
+  const bytes = await readFile(file);
+  if (bytes.length < 8 || !bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) throw new Error('A screenshot is not a valid PNG.');
+  if (createHash('sha256').update(bytes).digest('hex') !== item.sha256) throw new Error('Screenshot SHA-256 does not match the metadata.');
+  await copyFile(file, resolve(output, name));
+  captures.push({ file: name, sha256: item.sha256, project: item.project, viewport: item.viewport, capturedAt: item.capturedAt });
+}
+await writeFile(resolve(output, 'metadata.json'), `${JSON.stringify({ schemaVersion: 1, targetKind: metadata?.targetKind || process.env.POND_TEST_TARGET_KIND || 'ephemeral', targetOrigin: origin, projectRef: metadata?.projectRef || process.env.POND_TEST_PROJECT_REF || null, revision: expectedSha, captures }, null, 2)}\n`, { mode: 0o600 });
