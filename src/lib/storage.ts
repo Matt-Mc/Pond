@@ -1,99 +1,33 @@
-import { supabase } from './supabase';
 import { Platform } from 'react-native';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { supabase } from './supabase';
 
-/**
- * Compress and resize an image before upload
- * @param uri - The local URI of the image
- * @returns The URI of the compressed image
- */
 async function compressImage(uri: string): Promise<string> {
   try {
-    // Get original size for stats
-    let originalSize = 0;
-    try {
-      const response = await fetch(uri);
-      const blob = await response.blob();
-      originalSize = blob.size;
-    } catch (e) {
-      console.warn('Failed to get original image size:', e);
-    }
-
-    const result = await manipulateAsync(
-      uri,
-      [{ resize: { width: 1080 } }], // Max width 1080px, maintains aspect ratio
-      { compress: 0.85, format: SaveFormat.JPEG } // 85% quality, JPEG format
-    );
-
-    // Get new size for stats
-    try {
-      const response = await fetch(result.uri);
-      const blob = await response.blob();
-      const compressedSize = blob.size;
-
-      if (originalSize > 0) {
-        const savings = ((originalSize - compressedSize) / originalSize) * 100;
-        console.log('Image Compression details:', {
-          originalSize: `${(originalSize / 1024).toFixed(2)} KB`,
-          compressedSize: `${(compressedSize / 1024).toFixed(2)} KB`,
-          savings: `${savings.toFixed(2)}%`,
-          dimensions: result.width ? `${result.width}x${result.height}` : 'unknown'
-        });
-      }
-    } catch (e) {
-      console.warn('Failed to log compression stats:', e);
-    }
-
-    return result.uri;
-  } catch (error) {
-    console.error('Error compressing image:', error);
-    // If compression fails, return original URI
+    const res = await manipulateAsync(uri, [{ resize: { width: 1080 } }], { compress: 0.85, format: SaveFormat.JPEG });
+    return res.uri;
+  } catch (e) {
+    console.error('Error compressing image:', e);
     return uri;
   }
 }
 
-/**
- * Upload an image to Supabase Storage
- * @param uri - The local URI of the image
- * @param userId - The ID of the user uploading the image
- * @returns The object path of the uploaded post photo
- */
 export async function uploadPostImage(uri: string, userId: string): Promise<string> {
-  try {
-    // Compress the image
-    const compressedUri = await compressImage(uri);
-
-    // Generate a unique filename
-    const timestamp = Date.now();
-    const random = Math.random().toString(36).substring(7);
-    const fileExt = 'jpg'; // We're always converting to JPEG
-    const fileName = `${userId}/${timestamp}_${random}.${fileExt}`;
-
-    const response = await fetch(compressedUri);
-    const file = Platform.OS === 'web' ? await response.blob() : await response.arrayBuffer();
-    const { error } = await supabase.storage.from('post-images').upload(fileName, file, {
-      contentType: 'image/jpeg',
-      cacheControl: '0',
-      upsert: false,
-    });
-
-    if (error) {
-      throw error;
-    }
-
-    return fileName;
-  } catch (error) {
-    console.error('Error uploading image:', error);
-    throw error;
-  }
+  const compressed = await compressImage(uri);
+  const fileName = `${userId}/${Date.now()}_${Math.random().toString(36).substring(7)}.jpg`;
+  const res = await fetch(compressed);
+  const file = Platform.OS === 'web' ? await res.blob() : await res.arrayBuffer();
+  const { error } = await supabase.storage.from('post-images').upload(fileName, file, {
+    contentType: 'image/jpeg', cacheControl: '0', upsert: false,
+  });
+  if (error) throw error;
+  return fileName;
 }
 
-// Older clients stored the public URL. Only interpret URLs from this project's bucket.
 export function postPhotoPath(reference: string): string {
   const prefix = process.env.EXPO_PUBLIC_SUPABASE_URL + '/storage/v1/object/public/post-images/';
   const path = reference.startsWith(prefix) ? decodeURIComponent(reference.slice(prefix.length)) : reference;
-  if (!/^[a-f0-9-]{36}\/[^?#:%\\]+$/i.test(path) ||
-      path.split('/').some(part => !part || part === '.' || part === '..')) {
+  if (!/^[a-f0-9-]{36}\/[^?#:%\\]+$/i.test(path) || path.split('/').some(p => !p || p === '.' || p === '..')) {
     throw new Error('Invalid post photo reference');
   }
   return path;
@@ -103,14 +37,14 @@ export async function downloadPostPhoto(reference: string, signal: AbortSignal):
   const path = postPhotoPath(reference).split('/').map(encodeURIComponent).join('/');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('Sign in to view this photo');
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL + '/storage/v1/object/authenticated/post-images/' + path;
-  const response = await fetch(url, {
+  const url = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/authenticated/post-images/${path}`;
+  const res = await fetch(url, {
     headers: { Authorization: 'Bearer ' + session.access_token, apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY! },
     cache: 'no-store',
     signal,
   });
-  if (!response.ok) throw new Error('Photo unavailable');
-  return response.blob();
+  if (!res.ok) throw new Error('Photo unavailable');
+  return res.blob();
 }
 
 export async function deletePostImage(reference: string, userId: string): Promise<void> {
@@ -120,88 +54,20 @@ export async function deletePostImage(reference: string, userId: string): Promis
   if (error) throw error;
 }
 
-/**
- * Upload a profile picture to Supabase Storage
- * @param uri - The local URI of the image
- * @param userId - The ID of the user uploading the image
- * @returns The public URL of the uploaded profile picture
- */
 export async function uploadProfileImage(uri: string, userId: string): Promise<string> {
-  try {
-    // Compress the image
-    const compressedUri = await compressImage(uri);
-
-    // Generate a unique filename
-    const timestamp = Date.now();
-    const fileExt = 'jpg'; // We're always converting to JPEG
-    const fileName = `${userId}/avatar_${timestamp}.${fileExt}`;
-
-    let file: Blob | File;
-
-    if (Platform.OS === 'web') {
-      // For web, fetch the blob from the URI
-      const response = await fetch(compressedUri);
-      file = await response.blob();
-    } else {
-      // For mobile, we need to convert the URI to a blob
-      // file:// URIs on mobile might need to be read differently if not using fetch, but fetch usually works for file:// in RN.
-      // However, expo-image-manipulator returns a uri that can be fetched.
-      const response = await fetch(compressedUri);
-      const blob = await response.blob();
-      file = blob;
-    }
-
-    // Upload to Supabase Storage
-    const { data, error } = await supabase.storage
-      .from('profile-pictures')
-      .upload(fileName, file, {
-        contentType: `image/${fileExt}`,
-        cacheControl: '3600',
-        upsert: true, // Allow overwriting old profile pictures
-      });
-
-    if (error) {
-      throw error;
-    }
-
-    // Get the public URL
-    const { data: { publicUrl } } = supabase.storage
-      .from('profile-pictures')
-      .getPublicUrl(fileName);
-
-    return publicUrl;
-  } catch (error) {
-    console.error('Error uploading profile image:', error);
-    throw error;
-  }
+  const compressed = await compressImage(uri);
+  const fileName = `${userId}/avatar_${Date.now()}.jpg`;
+  const file = await (await fetch(compressed)).blob();
+  const { error } = await supabase.storage.from('profile-pictures').upload(fileName, file, {
+    contentType: 'image/jpeg', cacheControl: '3600', upsert: true,
+  });
+  if (error) throw error;
+  return supabase.storage.from('profile-pictures').getPublicUrl(fileName).data.publicUrl;
 }
 
-/**
- * Delete a profile picture from Supabase Storage
- * @param imageUrl - The public URL of the profile picture to delete
- * @param userId - The ID of the user who owns the profile picture
- */
 export async function deleteProfileImage(imageUrl: string, userId: string): Promise<void> {
-  try {
-    // Extract the file path from the URL
-    const url = new URL(imageUrl);
-    const pathParts = url.pathname.split('/');
-    const fileName = pathParts.slice(-2).join('/'); // Gets "userId/avatar_timestamp.jpg"
-
-    // Only delete if the file belongs to this user
-    if (!fileName.startsWith(userId)) {
-      throw new Error('Unauthorized to delete this profile picture');
-    }
-
-    const { error } = await supabase.storage
-      .from('profile-pictures')
-      .remove([fileName]);
-
-    if (error) {
-      throw error;
-    }
-  } catch (error) {
-    console.error('Error deleting profile picture:', error);
-    throw error;
-  }
+  const fileName = new URL(imageUrl).pathname.split('/').slice(-2).join('/');
+  if (!fileName.startsWith(userId)) throw new Error('Unauthorized to delete this profile picture');
+  const { error } = await supabase.storage.from('profile-pictures').remove([fileName]);
+  if (error) throw error;
 }
