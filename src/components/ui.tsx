@@ -131,14 +131,14 @@ export const FormControl = ({ className = '', ...p }: ViewProps & { className?: 
 export const FormControlLabel = ({ className = '', ...p }: ViewProps & { className?: string }) => <View className={`flex-row items-center mb-1 ${className}`} {...p} />;
 export const FormControlLabelText = ({ className = '', ...p }: TextProps & { className?: string }) => <Text className={`font-medium text-pond-text ${className}`} {...p} />;
 
-export const Pressable = RNPressable;
+export const Pressable = ({ accessibilityRole = 'button', ...p }: PressableProps) => <RNPressable accessibilityRole={accessibilityRole} {...p} />;
 export const Switch = RNSwitch;
 
 export function BackHeader({ label, onBack, right }: { label: string; onBack: () => void; right?: React.ReactNode }) {
   return (
     <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4 flex-row items-center justify-between">
-      <TouchableOpacity accessibilityRole="button" onPress={onBack} className="flex-row items-center min-h-[44px]">
-        <Text className="text-pond-on-header text-lg mr-2">←</Text>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} onPress={onBack} className="flex-row items-center min-h-[44px]">
+        <Text aria-hidden className="text-pond-on-header text-lg mr-2">←</Text>
         <Text className="text-pond-on-header text-base">{label}</Text>
       </TouchableOpacity>
       {right}

@@ -1,0 +1,142 @@
+name: Pond regression release
+
+on:
+  pull_request:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      self_test:
+        description: Run only the controlled failing assertion without Supabase, credentials, or deployment
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  secretless-ephemeral-regression:
+    name: Secretless ephemeral regression
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.self_test != true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency:
+      group: pond-ephemeral-regression-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Typecheck and existing behavioral checks
+        run: npm run typecheck && npm run test:feed && npm run test:social && npm run test:writing && npm run test:events && npm run test:appearance
+      - name: Validate the empty-database baseline and migration chain
+        run: node scripts/regression-infra/test-baseline-migrations.cjs && node --test scripts/regression-infra/test-safe-diagnostics.cjs
+      - name: Install pinned Supabase CLI and Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/supabase-cli" --no-save --no-audit --no-fund supabase@3.5.0
+          echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          npx playwright install --with-deps chromium
+      - name: Build the app against a disposable local Supabase stack and run desktop/mobile real-account suite
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          POND_TEST_SOURCE_REVISION: ${{ github.sha }}
+        run: node scripts/regression-infra/ephemeral-e2e.mjs
+      - name: Write nonsecret evidence manifest
+        if: always()
+        env:
+          EVIDENCE_ENVIRONMENT: ephemeral-local-supabase
+          EVIDENCE_PROJECT_REF: pond-regression-local
+          EVIDENCE_APP_ORIGIN: http://127.0.0.1:4173
+          EVIDENCE_SOURCE_SHA: ${{ github.sha }}
+          EVIDENCE_RESULT: ${{ job.status }}
+        run: node scripts/regression-infra/write-evidence.mjs
+      - name: Upload revision-bound regression evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pond-regression-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30
+
+  controlled-gate-self-test:
+    name: Controlled failing assertion self-test
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.self_test == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Prove a deliberate test assertion makes Playwright exit nonzero
+        shell: bash
+        run: |
+          set +e
+          POND_GATE_SELF_TEST=1 npx playwright test -c playwright.regression.config.ts --grep 'controlled isolated-target gate assertion' --reporter=list > gate-self-test.log 2>&1
+          status=$?
+          set -e
+          cat gate-self-test.log
+          if [[ "$status" -eq 0 ]]; then
+            echo 'Expected the deliberate assertion to make Playwright exit nonzero.' >&2
+            exit 1
+          fi
+          if ! grep -Fq 'controlled isolated-target gate assertion' gate-self-test.log || ! grep -Eq '[1-9][0-9]* failed' gate-self-test.log; then
+            echo 'Playwright failed without reporting the controlled assertion; the gate self-test is inconclusive.' >&2
+            exit 1
+          fi
+          echo 'Confirmed: the controlled assertion failed and Playwright returned nonzero.'
+
+  production-read-only-smoke:
+    name: Production read-only availability smoke
+    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Install production smoke dependencies
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Check production app entry point using GET only
+        env:
+          POND_PRODUCTION_BASE_URL: ${{ vars.POND_PRODUCTION_BASE_URL }}
+          POND_DEPLOYMENT_STATUS: ${{ github.event.deployment_status.state }}
+          POND_DEPLOYMENT_ENVIRONMENT: ${{ github.event.deployment.environment }}
+          POND_DEPLOYMENT_REF: ${{ github.event.deployment.ref }}
+          POND_DEPLOYMENT_SHA: ${{ github.event.deployment.sha }}
+          POND_DEPLOYMENT_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment.environment_url }}
+        run: node scripts/regression-infra/production-smoke.mjs
+      - name: Write nonsecret evidence manifest
+        if: always()
+        env:
+          EVIDENCE_ENVIRONMENT: production-read-only
+          EVIDENCE_SOURCE_SHA: ${{ github.event.deployment.sha }}
+          EVIDENCE_DEPLOYMENT_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment.environment_url }}
+          EVIDENCE_RESULT: ${{ job.status }}
+        run: node scripts/regression-infra/write-evidence.mjs
+      - name: Upload revision-bound smoke evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pond-production-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30

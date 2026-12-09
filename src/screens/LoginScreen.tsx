@@ -122,6 +122,7 @@ export default function LoginScreen({ navigation, route }: ScreenProps<'Login'>)
         })}
 
         <TouchableOpacity
+          accessibilityRole="button"
           onPress={() => void handleEmailAuth()} disabled={isBusy}
           style={{ backgroundColor: palette.action, borderRadius: 999, minHeight: 54, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, opacity: isBusy ? 0.7 : 1 }}
         >

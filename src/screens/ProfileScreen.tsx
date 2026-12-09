@@ -225,10 +225,10 @@ export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
                             placeholder="Post content..." placeholderTextColor={palette.subtextLight}
                           />
                           <View className="flex-row gap-2 mt-2">
-                            <TouchableOpacity onPress={() => !savingPost.current && setEditing(null)} disabled={isSavingPost} className="flex-1 border border-pond-sand px-3 py-2 rounded-full">
+                            <TouchableOpacity accessibilityRole="button" onPress={() => !savingPost.current && setEditing(null)} disabled={isSavingPost} className="flex-1 border border-pond-sand px-3 py-2 rounded-full">
                               <Text className="text-pond-text text-sm text-center">Cancel</Text>
                             </TouchableOpacity>
-                            <TouchableOpacity onPress={handleSaveEdit} disabled={isSavingPost} className="flex-1 bg-pond-action px-3 py-2 rounded-full" style={{ backgroundColor: palette.action }}>
+                            <TouchableOpacity accessibilityRole="button" onPress={handleSaveEdit} disabled={isSavingPost} className="flex-1 bg-pond-action px-3 py-2 rounded-full" style={{ backgroundColor: palette.action }}>
                               <Text className="text-pond-on-accent text-sm font-semibold text-center">Save Changes</Text>
                             </TouchableOpacity>
                           </View>
