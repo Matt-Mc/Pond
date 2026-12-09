@@ -1,6 +1,6 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Button, ButtonText } from '../../components/ui/button';
+import { Button, ButtonText } from "./ui";
 
 export default function RequestNotice({ message, onRetry, busy = false }: {
   message: string; onRetry: () => void; busy?: boolean;

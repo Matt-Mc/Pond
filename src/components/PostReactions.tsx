@@ -1,102 +1,76 @@
 import React, { useState } from 'react';
 import { View, Text, Platform } from 'react-native';
 import ReactionPicker from './ReactionPicker';
-import { ReactionGroup } from '../types/database';
 import ReactionUsersModal from './ReactionUsersModal';
-import ReactionTooltip from './ReactionTooltip';
-import { Pressable } from '@/components/ui/pressable';
+import { ReactionGroup } from '../types/database';
+import { usePondTheme } from '../lib/theme/PondThemeContext';
+import { Pressable } from './ui';
 
-interface PostReactionsProps {
-  postId: string;
-  reactions: ReactionGroup[];
-  onAddReaction: (emoji: string) => void;
-  onRemoveReaction: (emoji: string) => void;
+function ReactionTooltip({ userNames, totalCount }: { userNames: string[]; totalCount: number }) {
+  const { palette } = usePondTheme();
+  if (!userNames.length) return null;
+  const shown = userNames.slice(0, 5);
+  const rest = totalCount - shown.length;
+  return (
+    <View
+      className="absolute bottom-full mb-2 rounded-xl px-4 py-2.5 shadow-soft-md z-50"
+      style={{ minWidth: 150, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, elevation: 5 }}
+    >
+      {shown.map((name, i) => <Text key={i} className="text-sm py-0.5" style={{ color: palette.text }}>{name}</Text>)}
+      {rest > 0 && <Text className="text-sm py-0.5" style={{ color: palette.subtext }}>+{rest} more</Text>}
+      <View style={{ position: 'absolute', bottom: -6, left: '50%', marginLeft: -6, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 6, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: palette.surface }} />
+    </View>
+  );
 }
 
-export default function PostReactions({
-  postId,
-  reactions,
-  onAddReaction,
-  onRemoveReaction,
-}: PostReactionsProps) {
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-  const [selectedReaction, setSelectedReaction] = useState<ReactionGroup | null>(null);
-  const [showUsersModal, setShowUsersModal] = useState(false);
-  const [hoveredReaction, setHoveredReaction] = useState<string | null>(null);
+export default function PostReactions({ postId, reactions, onAddReaction, onRemoveReaction }: {
+  postId: string; reactions: ReactionGroup[]; onAddReaction: (emoji: string) => void; onRemoveReaction: (emoji: string) => void;
+}) {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [selected, setSelected] = useState<ReactionGroup | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
 
-  const handleEmojiPress = (emoji: string) => {
-    const reaction = reactions.find((r) => r.emoji === emoji);
-    if (reaction?.userHasReacted) {
-      onRemoveReaction(emoji);
-    } else {
-      onAddReaction(emoji);
-    }
-  };
-
-  const handlePickerEmojiPress = (emoji: string) => {
-    setShowEmojiPicker(false);
-    handleEmojiPress(emoji);
-  };
-
-  const handleLongPress = (reaction: ReactionGroup) => {
-    setSelectedReaction(reaction);
-    setShowUsersModal(true);
+  const toggle = (emoji: string) => {
+    const r = reactions.find(x => x.emoji === emoji);
+    r?.userHasReacted ? onRemoveReaction(emoji) : onAddReaction(emoji);
   };
 
   return (
     <View>
       <View className="flex-row flex-wrap items-center gap-1.5">
-        {reactions.map((reaction) => (
-          <View key={reaction.emoji} className={`relative flex-row items-center rounded-full border ${reaction.userHasReacted
-            ? 'bg-pond-accent-light border-pond-accent' : 'bg-pond-surface border-pond-border-light'}`}>
+        {reactions.map(r => (
+          <View key={r.emoji} className={`relative flex-row items-center rounded-full border ${r.userHasReacted ? 'bg-pond-accent-light border-pond-accent' : 'bg-pond-surface border-pond-border-light'}`}>
             <Pressable
-              accessibilityLabel={reaction.emoji + ", " + reaction.count + " reactions"}
-              accessibilityState={{ selected: reaction.userHasReacted }}
-              onPress={() => handleEmojiPress(reaction.emoji)}
-              onLongPress={() => handleLongPress(reaction)}
-              // @ts-ignore - web-only hover events
-              onMouseEnter={() => setHoveredReaction(reaction.emoji)}
-              onMouseLeave={() => setHoveredReaction(null)}
+              accessibilityLabel={`${r.emoji}, ${r.count} reactions`}
+              accessibilityState={{ selected: r.userHasReacted }}
+              onPress={() => toggle(r.emoji)}
+              onLongPress={() => setSelected(r)}
+              {...({ onMouseEnter: () => setHovered(r.emoji), onMouseLeave: () => setHovered(null) } as any)}
               className="w-11 h-11 items-center justify-center rounded-full hover:bg-pond-accent-light active:bg-pond-accent-subtle"
             >
-              <Text className="text-xl">{reaction.emoji}</Text>
+              <Text className="text-xl">{r.emoji}</Text>
             </Pressable>
             <View className="w-px h-4 bg-pond-border" />
-            <Pressable accessibilityLabel={'View people who reacted with ' + reaction.emoji}
+            <Pressable
+              accessibilityLabel={`View people who reacted with ${r.emoji}`}
               {...(Platform.OS === 'web' ? { title: 'See who reacted' } : {})}
-              onPress={() => handleLongPress(reaction)} className="min-w-[44px] h-11 px-2 items-center justify-center rounded-full hover:bg-pond-accent-light active:bg-pond-accent-subtle">
-              <Text className={`text-sm font-semibold text-pond-text-soft ${reaction.userHasReacted ? 'underline' : ''}`}>{reaction.count}</Text>
+              onPress={() => setSelected(r)}
+              className="min-w-[44px] h-11 px-2 items-center justify-center rounded-full hover:bg-pond-accent-light active:bg-pond-accent-subtle"
+            >
+              <Text className={`text-sm font-semibold text-pond-text-soft ${r.userHasReacted ? 'underline' : ''}`}>{r.count}</Text>
             </Pressable>
-            {hoveredReaction === reaction.emoji && reaction.recentUserNames && (
-              <ReactionTooltip
-                userNames={reaction.recentUserNames}
-                totalCount={reaction.count}
-              />
-            )}
+            {hovered === r.emoji && r.recentUserNames && <ReactionTooltip userNames={r.recentUserNames} totalCount={r.count} />}
           </View>
         ))}
 
-        <Pressable
-          onPress={() => setShowEmojiPicker(true)}
-          accessibilityLabel="Add a reaction"
-          className="h-11 min-w-[44px] px-3 flex-row gap-1.5 items-center justify-center rounded-full hover:bg-pond-accent-light active:bg-pond-accent-subtle"
-        >
+        <Pressable onPress={() => setPickerOpen(true)} accessibilityLabel="Add a reaction" className="h-11 min-w-[44px] px-3 flex-row gap-1.5 items-center justify-center rounded-full hover:bg-pond-accent-light active:bg-pond-accent-subtle">
           <Text className="text-xl text-pond-subtext">+</Text>
           {!reactions.length && <Text className="text-sm font-medium text-pond-text-soft">React</Text>}
         </Pressable>
       </View>
 
-      <ReactionPicker open={showEmojiPicker} onClose={() => setShowEmojiPicker(false)}
-        onSelect={handlePickerEmojiPress}
-        selected={reactions.filter(reaction => reaction.userHasReacted).map(reaction => reaction.emoji)} />
-
-      <ReactionUsersModal
-        visible={showUsersModal}
-        onClose={() => setShowUsersModal(false)}
-        emoji={selectedReaction?.emoji || ''}
-        postId={postId}
-        count={reactions.find(reaction => reaction.emoji === selectedReaction?.emoji)?.count || 0}
-      />
+      <ReactionPicker open={pickerOpen} onClose={() => setPickerOpen(false)} onSelect={e => { setPickerOpen(false); toggle(e); }} selected={reactions.filter(r => r.userHasReacted).map(r => r.emoji)} />
+      <ReactionUsersModal visible={!!selected} onClose={() => setSelected(null)} emoji={selected?.emoji || ''} postId={postId} count={reactions.find(r => r.emoji === selected?.emoji)?.count || 0} />
     </View>
   );
 }

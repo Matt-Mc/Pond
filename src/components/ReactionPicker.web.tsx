@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Modal, ModalBackdrop, ModalContent } from '@/components/ui/modal';
+import { Modal, ModalBackdrop, ModalContent } from "./ui";
 import { tones, toneNames, useReactionPicker, type ReactionPickerProps } from '../lib/useReactionPicker';
 
 function PickerContents({ onClose, onSelect, selected }: Omit<ReactionPickerProps, 'open'>) {
