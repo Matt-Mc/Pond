@@ -83,6 +83,7 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
   await expect(page.getByTestId('feed-timeline').getByText(note, { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Logout', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Log in', exact: true })).toBeVisible();
   await signIn(page, config.accounts.userB, backendGuard);
   await expect(page.getByTestId('feed-timeline').getByText(note, { exact: true })).toBeVisible();
 });

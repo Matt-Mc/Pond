@@ -156,7 +156,7 @@ function WritingSpace({ userId, onPostCreated, startExpanded = false }: { onPost
       let done = 0;
       const imageUrls = await Promise.all(active.imageUris.map(async u => { const url = await uploadPostImage(u, userId); setUploadProgress(++done); return url; }));
       const audience = active.audience ? { pond_id: active.audience.pondId, recipient_ids: active.audience.recipientIds } : {};
-      const { data, error } = await supabase.from('posts').insert({ user_id: userId, content: active.content.trim(), image_url: imageUrls.length ? imageUrls : null, ...event, ...audience }).select('id').single();
+      const { data, error } = await supabase.from('posts').insert({ user_id: userId, content: active.content.trim(), image_url: imageUrls.length ? imageUrls : null, ...event, ...audience }).select().single();
       if (error) throw error;
       try { await drafts.remove(active.id); } catch { toast.showWarning('Posted, but the saved draft could not be cleared on this device.'); }
       setPreview(false); setPanel(null); setOpened(false); setTodayCount((count || 0) + 1);
