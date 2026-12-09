@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 import PrivatePostImage from './PrivatePostImage';
-import { Pressable } from '../../components/ui/pressable';
-import { Modal, ModalBackdrop, ModalContent, ModalCloseButton } from '../../components/ui/modal';
+import { Pressable } from "./ui";
+import { Modal, ModalBackdrop, ModalContent, ModalCloseButton } from "./ui";
 
 interface ImageGalleryProps {
   imageUrls: string[];
