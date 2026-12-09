@@ -130,8 +130,11 @@ function AccountFeed({ navigation, accountId }: ScreenProps<'Feed'> & { accountI
     const t = setTimeout(() => setShowRefreshButton(true), 60_000);
     return () => clearTimeout(t);
   }, [posts]);
+  const seenFocus = useRef(false);
   useEffect(() => navigation.addListener('focus', () => {
-    if (tourOpen) { setTourOpen(false); void fetchPosts(true); }
+    if (tourOpen) setTourOpen(false);
+    if (seenFocus.current) void fetchPosts(true, 0);
+    else seenFocus.current = true;
   }), [navigation, tourOpen, fetchPosts]);
 
   const onRefresh = useCallback(async () => {
