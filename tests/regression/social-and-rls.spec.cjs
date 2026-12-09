@@ -47,14 +47,14 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
   await page.getByRole('button', { name: 'View full profile', exact: true }).click();
   await expect(page.getByText('Friends ✓', { exact: true })).toBeVisible();
   await expect(page.getByText(friend.email, { exact: true })).toHaveCount(0);
-  await expect(page.getByText(config.fixtures.posts.userB.content, { exact: true })).toBeVisible();
+  await expect(page.getByText(config.fixtures.posts.userB.content, { exact: true }).locator('visible=true')).toBeVisible();
 
   await page.getByRole('button', { name: 'Back to Feed', exact: true }).click();
   backendGuard.addCleanup('reaction', () => deleteOwnedRows(config, userAToken, 'post_reactions', {
     post_id: `eq.${config.fixtures.posts.userB.id}`,
     user_id: `eq.${config.accounts.userA.id}`,
   }));
-  const post = page.getByText(config.fixtures.posts.userB.content, { exact: true })
+  const post = page.getByTestId('feed-timeline').getByText(config.fixtures.posts.userB.content, { exact: true })
     .locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
   await post.getByRole('button', { name: 'Add a reaction', exact: true }).click();
   await page.getByRole('textbox', { name: 'Search emoji', exact: true }).fill('red heart');
@@ -62,7 +62,7 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
   const heart = post.getByRole('button', { name: /❤️, 1 reactions/ });
   await expect(heart).toBeVisible();
   await page.reload();
-  const persistedHeart = page.getByText(config.fixtures.posts.userB.content, { exact: true })
+  const persistedHeart = page.getByTestId('feed-timeline').getByText(config.fixtures.posts.userB.content, { exact: true })
     .locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]')
     .getByRole('button', { name: /❤️, 1 reactions/ });
   await expect(persistedHeart).toBeVisible();
@@ -74,7 +74,7 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
     user_id: `eq.${config.accounts.userA.id}`,
     content: `eq.${note}`,
   }));
-  const commentPost = page.getByText(config.fixtures.posts.userB.content, { exact: true })
+  const commentPost = page.getByTestId('feed-timeline').getByText(config.fixtures.posts.userB.content, { exact: true })
     .locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
   await commentPost.getByPlaceholder('Add a comment...', { exact: true }).fill(note);
   await commentPost.getByPlaceholder('Add a comment...', { exact: true }).press('Enter');
