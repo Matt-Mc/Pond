@@ -50,3 +50,6 @@ yarn-error.*
 !/supabase/config.toml
 !/supabase/functions/
 pond/
+
+# Isolated real-account browser regression data and evidence
+tests/.runtime/
