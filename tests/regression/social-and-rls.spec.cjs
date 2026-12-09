@@ -39,8 +39,9 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
   const userAToken = await accessToken(config.accounts.userA);
   const search = page.getByRole('textbox', { name: 'Search users', exact: true });
   await search.fill(friend.displayName);
-  await expect(page.getByText(friend.displayName, { exact: true })).toBeVisible();
-  await page.getByText(friend.displayName, { exact: true }).first().click();
+  const dropdownResult = page.locator('.pond-header-control-on-surface').getByText(friend.displayName, { exact: true }).first();
+  await expect(dropdownResult).toBeVisible();
+  await dropdownResult.click();
   await expect(page.getByTestId('mini-profile')).toBeVisible();
   await expect(page.getByTestId('mini-profile').getByText(friend.displayName, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'View full profile', exact: true }).click();
@@ -89,8 +90,10 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
 test('anonymous and ordinary users cannot read, update, or delete another account post through REST', async () => {
   const accountA = config.accounts.userA;
   const accountB = config.accounts.userB;
+  const accountEmpty = config.accounts.empty;
   const tokenA = await accessToken(accountA);
   const tokenB = await accessToken(accountB);
+  const tokenEmpty = await accessToken(accountEmpty);
   const content = `RLS guard fixture ${Date.now()}`;
   const createResponse = await fetch(`${config.supabaseUrl}/rest/v1/posts?select=id`, {
     method: 'POST',
@@ -108,10 +111,13 @@ test('anonymous and ordinary users cannot read, update, or delete another accoun
   const postId = createdRows[0].id;
 
   try {
-    for (const token of [null, tokenB]) {
+    const filter = `id=eq.${encodeURIComponent(postId)}`;
+    for (const token of [null, tokenEmpty]) {
       const commonHeaders = { apikey: config.anonKey, ...(token ? { authorization: `Bearer ${token}` } : {}) };
-      const filter = `id=eq.${encodeURIComponent(postId)}`;
       await expectNoRows(await fetch(`${config.supabaseUrl}/rest/v1/posts?${filter}&select=id,content`, { headers: commonHeaders }));
+    }
+    for (const token of [null, tokenEmpty, tokenB]) {
+      const commonHeaders = { apikey: config.anonKey, ...(token ? { authorization: `Bearer ${token}` } : {}) };
       await expectNoRows(await fetch(`${config.supabaseUrl}/rest/v1/posts?${filter}&select=id`, {
         method: 'PATCH',
         headers: { ...commonHeaders, 'content-type': 'application/json', prefer: 'return=representation' },

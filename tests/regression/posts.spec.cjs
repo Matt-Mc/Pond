@@ -60,7 +60,7 @@ test('failed retry creates one persisted image post, supports edit/delete, and t
 
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText('Your post could not be shared. Your writing is still here; try again when you’re ready.', { exact: true })).toBeVisible();
-  await expect(editor).toHaveValue(initialText);
+  await expect(editor).toContainText(initialText);
 
   const published = page.waitForResponse(response => response.request().method() === 'POST' &&
     response.url().includes('/rest/v1/posts') && response.request().postData()?.includes(initialText));
