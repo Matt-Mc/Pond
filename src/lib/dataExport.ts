@@ -1,8 +1,8 @@
-import { supabase } from './supabase';
-import { Post, Profile, ProfileSettings, Reaction, Friendship } from '../types/database';
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { supabase } from './supabase';
+import { Post, Profile, ProfileSettings, Reaction } from '../types/database';
 import { showAlert } from './alerts';
 
 interface UserData {
@@ -12,176 +12,59 @@ interface UserData {
   posts: Post[];
   personalPonds: { id: string; name: string; recipient_ids: string[] }[];
   reactions: Reaction[];
-  friendships: {
-    friends: string[];
-    pendingRequests: { sent: string[]; received: string[] };
-  };
+  friendships: { friends: string[]; pendingRequests: { sent: string[]; received: string[] } };
   exportDate: string;
 }
 
-/**
- * Exports all user data from the database
- * Only includes the user's own data, not other users' personal information
- */
 export async function exportUserData(userId: string): Promise<UserData> {
-  // Fetch profile
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', userId)
-    .single();
+  const [prof, sett, posts, ponds, cp, reacts, frs] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', userId).single(),
+    supabase.from('profile_settings').select('*').eq('user_id', userId).single(),
+    supabase.from('posts').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+    supabase.from('personal_pond_choices').select('id,name,recipient_ids').eq('owner_id', userId),
+    supabase.from('catchup_checkpoints').select('read_through').eq('user_id', userId).maybeSingle(),
+    supabase.from('post_reactions').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+    supabase.from('friendships').select('*').or(`user_id_1.eq.${userId},user_id_2.eq.${userId}`),
+  ]);
+  if (ponds.error && !['42P01', 'PGRST205'].includes(ponds.error.code)) throw ponds.error;
+  if (cp.error && !['42P01', 'PGRST205'].includes(cp.error.code)) throw cp.error;
 
-  if (profileError && profileError.code !== 'PGRST116') {
-    console.error('Error fetching profile:', profileError);
+  const friends: string[] = [], sent: string[] = [], received: string[] = [];
+  for (const f of frs.data || []) {
+    const other = f.user_id_1 === userId ? f.user_id_2 : f.user_id_1;
+    if (f.status === 'accepted') friends.push(other);
+    else if (f.status === 'pending') (f.requester_id === userId ? sent : received).push(other);
   }
-
-  // Fetch profile settings
-  const { data: profileSettings, error: settingsError } = await supabase
-    .from('profile_settings')
-    .select('*')
-    .eq('user_id', userId)
-    .single();
-
-  if (settingsError && settingsError.code !== 'PGRST116') {
-    console.error('Error fetching profile settings:', settingsError);
-  }
-
-  // Fetch user's posts
-  const { data: posts, error: postsError } = await supabase
-    .from('posts')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false });
-
-  if (postsError) {
-    console.error('Error fetching posts:', postsError);
-  }
-
-  const { data: personalPonds, error: pondError } = await supabase.from('personal_pond_choices')
-    .select('id,name,recipient_ids').eq('owner_id', userId);
-  // Older installations have no Ponds to include yet.
-  if (pondError && !['42P01', 'PGRST205'].includes(pondError.code)) throw pondError;
-
-  const checkpoint = await supabase.from('catchup_checkpoints').select('read_through').eq('user_id', userId).maybeSingle();
-  if (checkpoint.error && !['42P01', 'PGRST205'].includes(checkpoint.error.code)) throw checkpoint.error;
-
-  // Fetch user's reactions (reactions they made on any posts)
-  const { data: reactions, error: reactionsError } = await supabase
-    .from('post_reactions')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false });
-
-  if (reactionsError) {
-    console.error('Error fetching reactions:', reactionsError);
-  }
-
-  // Fetch friendships
-  const { data: friendships, error: friendshipsError } = await supabase
-    .from('friendships')
-    .select('*')
-    .or(`user_id_1.eq.${userId},user_id_2.eq.${userId}`);
-
-  if (friendshipsError) {
-    console.error('Error fetching friendships:', friendshipsError);
-  }
-
-  // Process friendships into a more readable format
-  const friends: string[] = [];
-  const pendingSent: string[] = [];
-  const pendingReceived: string[] = [];
-
-  if (friendships) {
-    for (const friendship of friendships) {
-      const otherUserId = friendship.user_id_1 === userId
-        ? friendship.user_id_2
-        : friendship.user_id_1;
-
-      if (friendship.status === 'accepted') {
-        friends.push(otherUserId);
-      } else if (friendship.status === 'pending') {
-        if (friendship.requester_id === userId) {
-          pendingSent.push(otherUserId);
-        } else {
-          pendingReceived.push(otherUserId);
-        }
-      }
-    }
-  }
-
   return {
-    profile: profile || null,
-    profileSettings: profileSettings || null,
-    caughtUpThrough: checkpoint.data?.read_through || null,
-    posts: posts || [],
-    personalPonds: personalPonds || [],
-    reactions: reactions || [],
-    friendships: {
-      friends,
-      pendingRequests: {
-        sent: pendingSent,
-        received: pendingReceived,
-      },
-    },
+    profile: prof.data || null, profileSettings: sett.data || null,
+    caughtUpThrough: cp.data?.read_through || null,
+    posts: posts.data || [], personalPonds: ponds.data || [], reactions: reacts.data || [],
+    friendships: { friends, pendingRequests: { sent, received } },
     exportDate: new Date().toISOString(),
   };
 }
 
-/**
- * Downloads user data as a JSON file
- * Works cross-platform (Web and Mobile)
- */
-export async function downloadUserDataAsJson(userId: string, displayName: string = 'user'): Promise<void> {
-  const userData = await exportUserData(userId);
-  const jsonString = JSON.stringify(userData, null, 2);
+export async function downloadUserDataAsJson(userId: string, displayName = 'user'): Promise<void> {
+  const json = JSON.stringify(await exportUserData(userId), null, 2);
   const fileName = `pond-data-${displayName}-${new Date().toISOString().split('T')[0]}.json`;
-
   if (Platform.OS === 'web') {
-    // Web: Use DOM APIs to trigger download
-    const blob = new Blob([jsonString], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: fileName });
+    document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(url);
-  } else {
-    // Mobile: Use Expo FileSystem and Sharing
-    try {
-      // Check if sharing is available on this device
-      const isAvailable = await Sharing.isAvailableAsync();
-
-      if (!isAvailable) {
-        showAlert(
-          'Sharing Not Available',
-          'File sharing is not available on this device. Please try on another device or use the web version.'
-        );
-        return;
-      }
-
-      // Write file to cache directory
-      const fileUri = `${(FileSystem as any).cacheDirectory}${fileName}`;
-      await (FileSystem as any).writeAsStringAsync(fileUri, jsonString, {
-        encoding: (FileSystem as any).EncodingType.UTF8,
-      });
-
-      // Share the file
-      await Sharing.shareAsync(fileUri, {
-        mimeType: 'application/json',
-        dialogTitle: 'Save Your Pond Data',
-        UTI: 'public.json',
-      });
-
-      // Note: File will be cleaned up automatically from cache
-    } catch (error: any) {
-      console.error('Error exporting data on mobile:', error);
-      showAlert(
-        'Export Failed',
-        'Failed to export your data. Please try again.'
-      );
-      throw error;
+    return;
+  }
+  try {
+    if (!(await Sharing.isAvailableAsync())) {
+      showAlert('Sharing Not Available', 'File sharing is not available on this device. Please try on another device or use the web version.');
+      return;
     }
+    const fileUri = `${(FileSystem as any).cacheDirectory}${fileName}`;
+    await (FileSystem as any).writeAsStringAsync(fileUri, json, { encoding: (FileSystem as any).EncodingType.UTF8 });
+    await Sharing.shareAsync(fileUri, { mimeType: 'application/json', dialogTitle: 'Save Your Pond Data', UTI: 'public.json' });
+  } catch (e) {
+    console.error('Error exporting data on mobile:', e);
+    showAlert('Export Failed', 'Failed to export your data. Please try again.');
+    throw e;
   }
 }

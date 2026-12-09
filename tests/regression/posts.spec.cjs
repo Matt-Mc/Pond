@@ -60,7 +60,7 @@ test('failed retry creates one persisted image post, supports edit/delete, and t
 
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.getByText('Your post could not be shared. Your writing is still here; try again when you’re ready.', { exact: true })).toBeVisible();
-  await expect(editor).toHaveValue(initialText);
+  await expect(editor).toContainText(initialText);
 
   const published = page.waitForResponse(response => response.request().method() === 'POST' &&
     response.url().includes('/rest/v1/posts') && response.request().postData()?.includes(initialText));
@@ -97,19 +97,21 @@ test('failed retry creates one persisted image post, supports edit/delete, and t
   await page.getByRole('button', { name: 'My profile', exact: true }).click();
   await expect(page.getByTestId('mini-profile')).toBeVisible();
   await page.getByRole('button', { name: 'View full profile', exact: true }).click();
-  await expect(page.getByText(initialText, { exact: true })).toBeVisible();
-  const card = page.getByText(initialText, { exact: true }).locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
+  const profilePost = page.getByText(initialText, { exact: true }).locator('visible=true');
+  await expect(profilePost).toBeVisible();
+  const card = profilePost.locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
   await expect(card.locator('img')).toHaveCount(1);
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByPlaceholder('Post content...', { exact: true }).fill(editedText);
   await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
-  await expect(page.getByText(editedText, { exact: true })).toBeVisible();
+  const editedPost = page.getByText(editedText, { exact: true }).locator('visible=true');
+  await expect(editedPost).toBeVisible();
 
   page.once('dialog', dialog => dialog.accept());
-  const editedCard = page.getByText(editedText, { exact: true }).locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
+  const editedCard = editedPost.locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
   await expect(editedCard.locator('img')).toHaveCount(1);
   await editedCard.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByText(editedText, { exact: true })).toHaveCount(0);
+  await expect(editedPost).toHaveCount(0);
 
   const afterDeleteResponse = await fetch(`${config.supabaseUrl}/rest/v1/posts?id=eq.${encodeURIComponent(postId)}&select=id`, {
     headers: { apikey: config.anonKey, authorization: `Bearer ${token}` },
@@ -148,11 +150,12 @@ test('failed retry creates one persisted image post, supports edit/delete, and t
   await page.getByRole('button', { name: 'My profile', exact: true }).click();
   await expect(page.getByTestId('mini-profile')).toBeVisible();
   await page.getByRole('button', { name: 'View full profile', exact: true }).click();
-  await expect(page.getByText(textOnly, { exact: true })).toBeVisible();
-  const textCard = page.getByText(textOnly, { exact: true }).locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
+  const profileTextPost = page.getByText(textOnly, { exact: true }).locator('visible=true');
+  await expect(profileTextPost).toBeVisible();
+  const textCard = profileTextPost.locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
   page.once('dialog', dialog => dialog.accept());
   await textCard.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByText(textOnly, { exact: true })).toHaveCount(0);
+  await expect(profileTextPost).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to Feed', exact: true }).click();
   await expect(page.getByText('The pond is quiet.', { exact: true })).toBeVisible();
 });

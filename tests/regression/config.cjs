@@ -79,7 +79,9 @@ function validateBackendDestination(requestUrl, expectedOrigin) {
   const expected = new URL(expectedOrigin);
   const backendDestination = BACKEND_PATH.test(actual.pathname) || actual.hostname.endsWith('.supabase.co');
   if (!backendDestination) return false;
-  if (actual.origin !== expected.origin) {
+  const wsProtocol = expected.protocol === 'https:' ? 'wss:' : 'ws:';
+  const sameBackend = actual.origin === expected.origin || (actual.protocol === wsProtocol && actual.host === expected.host);
+  if (!sameBackend) {
     throw new Error(`Unexpected backend destination blocked before request (${actual.origin}).`);
   }
   return true;

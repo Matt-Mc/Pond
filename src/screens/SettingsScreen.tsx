@@ -1,14 +1,14 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, Linking, Platform } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import QRCode from 'react-native-qrcode-svg';
 import AppearanceSettings from '../components/AppearanceSettings';
 import DeleteAccountSection from '../components/DeleteAccountSection';
 import PondScreen, { PondScrollView } from '../components/PondScreen';
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, Alert, Linking, Platform } from 'react-native';
 import Avatar from '../components/Avatar';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
-import QRCode from 'react-native-qrcode-svg';
-import { useAuth } from '../lib/AuthContext';
 import LoadingFrog from '../components/LoadingFrog';
+import { BackHeader, Button, ButtonText, FormControl, FormControlLabel, FormControlLabelText, Input, InputField, Switch, Textarea, TextareaInput } from '../components/ui';
+import { useAuth } from '../lib/AuthContext';
 import { uploadProfileImage, deleteProfileImage } from '../lib/storage';
 import { supabase } from '../lib/supabase';
 import { downloadUserDataAsJson } from '../lib/dataExport';
@@ -16,538 +16,274 @@ import { showConfirm } from '../lib/alerts';
 import { isAdmin } from '../lib/admin';
 import { useToast } from '../lib/ToastContext';
 import { ScreenProps } from '../navigation/types';
-// Gluestack UI components
-import { Button, ButtonText } from '@/components/ui/button';
-import { Input, InputField } from '@/components/ui/input';
-import { Textarea, TextareaInput } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
-import { FormControl, FormControlLabel, FormControlLabelText } from '@/components/ui/form-control';
 import { usePondTheme } from '../lib/theme/PondThemeContext';
+
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <View className="mb-8">
+    <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">{title}</Text>
+    <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">{children}</View>
+  </View>
+);
+
+const ToggleRow = ({ title, desc, value, onChange, disabled, trackColor, className = '' }: {
+  title: string; desc: string; value: boolean; onChange: (v: boolean) => void;
+  disabled?: boolean; trackColor: { false: string; true: string }; className?: string;
+}) => (
+  <View className={`flex-row items-center justify-between ${className}`}>
+    <View className="flex-1 mr-4">
+      <Text className="text-pond-text font-medium mb-1">{title}</Text>
+      <Text className="text-pond-subtext text-sm">{desc}</Text>
+    </View>
+    <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={trackColor} thumbColor="#fff" />
+  </View>
+);
 
 export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
   const { user, signOut, refreshProfile, setCachedProfile } = useAuth();
   const toast = useToast();
   const { palette } = usePondTheme();
+  const track = { false: palette.border, true: palette.accent };
+
   const [displayName, setDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [originalDisplayName, setOriginalDisplayName] = useState(user?.user_metadata?.display_name || '');
   const [email, setEmail] = useState(user?.email || '');
   const [bio, setBio] = useState('');
-  const [showOwnPostsInFeed, setShowOwnPostsInFeed] = useState(false);
-  const [showEmail, setShowEmail] = useState(false);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [notifyFriendRequests, setNotifyFriendRequests] = useState(true);
-  const [notifyComments, setNotifyComments] = useState(true);
+  const [prefs, setPrefs] = useState({ showOwn: false, showEmail: false, notify: true, friendReq: true, comments: true });
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [profileLoading, setProfileLoading] = useState(true);
-  const [profileLoadError, setProfileLoadError] = useState(false);
+  const [status, setStatus] = useState({ uploading: false, saving: false, loading: true, loadErr: false, exporting: false, admin: false });
+  const [mfa, setMfa] = useState<{ enabled: boolean; loading: boolean; busy: boolean; setup: boolean; uri: string | null; secret: string | null; factorId: string | null; code: string }>({
+    enabled: false, loading: false, busy: false, setup: false, uri: null, secret: null, factorId: null, code: '',
+  });
   const savedAvatar = useRef<string | null>(null);
-  const saving = useRef(false);
-  const [isExportingData, setIsExportingData] = useState(false);
-  const [isAdminUser, setIsAdminUser] = useState(false);
-  const switchTrackColor = { false: palette.border, true: palette.accent };
-
-  // 2FA states
-  const [has2FA, setHas2FA] = useState(false);
-  const [show2FASetup, setShow2FASetup] = useState(false);
-  const [totpUri, setTotpUri] = useState<string | null>(null);
-  const [totpSecret, setTotpSecret] = useState<string | null>(null);
-  const [factorId, setFactorId] = useState<string | null>(null);
-  const [verificationCode, setVerificationCode] = useState('');
-  const [isEnrolling2FA, setIsEnrolling2FA] = useState(false);
-  const [isVerifying2FA, setIsVerifying2FA] = useState(false);
-  const [isDisabling2FA, setIsDisabling2FA] = useState(false);
-  const [isLoading2FA, setIsLoading2FA] = useState(false);
-
-  // Check admin status
-  useEffect(() => {
-    if (user?.id) {
-      checkAdminStatus();
-    }
-  }, [user?.id]);
-
-  // Load current profile data
-  useEffect(() => {
-    if (user?.id) {
-      loadProfile();
-    }
-  }, [user?.id]);
-
-  // Check 2FA status
-  useEffect(() => {
-    if (user?.id) {
-      check2FAStatus();
-    }
-  }, [user?.id]);
-
-  const checkAdminStatus = async () => {
-    if (!user?.id) return;
-    const adminStatus = await isAdmin(user.id, user.email);
-    setIsAdminUser(adminStatus);
-  };
+  const savingRef = useRef(false);
 
   const loadProfile = async () => {
-    setProfileLoading(true);
-    setProfileLoadError(false);
+    setStatus(s => ({ ...s, loading: true, loadErr: false }));
     try {
-      // Load profile data (public info)
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
-        .select('avatar_url, bio, display_name')
-        .eq('id', user?.id)
-        .single();
-
-      if (profileError) {
-        throw profileError;
-      } else {
-        savedAvatar.current = profileData?.avatar_url || null;
-        setAvatarUrl(profileData?.avatar_url || null);
-        setBio(profileData?.bio || '');
-        setDisplayName(profileData?.display_name || '');
-        setOriginalDisplayName(profileData?.display_name || '');
-      }
-
-      // Load settings data (private info)
-      const { data: settingsData, error: settingsError } = await supabase
-        .from('profile_settings')
-        .select('show_own_posts_in_feed, show_email, notifications_enabled, notify_friend_requests, notify_comments')
-        .eq('user_id', user?.id)
-        .single();
-
-      if (settingsError) {
-        throw settingsError;
-      } else {
-        if (settingsData?.show_own_posts_in_feed !== undefined) {
-          setShowOwnPostsInFeed(settingsData.show_own_posts_in_feed);
-        }
-        if (settingsData?.show_email !== undefined) {
-          setShowEmail(settingsData.show_email);
-        }
-        if (settingsData?.notifications_enabled !== undefined) {
-          setNotificationsEnabled(settingsData.notifications_enabled);
-        }
-        if (settingsData?.notify_friend_requests !== undefined) {
-          setNotifyFriendRequests(settingsData.notify_friend_requests);
-        }
-        if (settingsData?.notify_comments !== undefined) {
-          setNotifyComments(settingsData.notify_comments);
-        }
-      }
+      const [{ data: p, error: pe }, { data: s, error: se }] = await Promise.all([
+        supabase.from('profiles').select('avatar_url, bio, display_name').eq('id', user?.id).single(),
+        supabase.from('profile_settings').select('show_own_posts_in_feed, show_email, notifications_enabled, notify_friend_requests, notify_comments').eq('user_id', user?.id).single(),
+      ]);
+      if (pe) throw pe;
+      if (se) throw se;
+      savedAvatar.current = p?.avatar_url || null;
+      setAvatarUrl(p?.avatar_url || null);
+      setBio(p?.bio || '');
+      setDisplayName(p?.display_name || '');
+      setOriginalDisplayName(p?.display_name || '');
+      setPrefs(cur => ({
+        showOwn: s?.show_own_posts_in_feed ?? cur.showOwn,
+        showEmail: s?.show_email ?? cur.showEmail,
+        notify: s?.notifications_enabled ?? cur.notify,
+        friendReq: s?.notify_friend_requests ?? cur.friendReq,
+        comments: s?.notify_comments ?? cur.comments,
+      }));
     } catch (error) {
       console.error('Error loading profile:', error);
-      setProfileLoadError(true);
+      setStatus(s => ({ ...s, loadErr: true }));
     } finally {
-      setProfileLoading(false);
+      setStatus(s => ({ ...s, loading: false }));
     }
   };
 
-  const handleSaveProfile = async () => {
-    if (!user?.id || saving.current || isUploading || profileLoading || profileLoadError) return;
-
-    saving.current = true;
-    setIsSaving(true);
+  const check2FA = async () => {
+    setMfa(m => ({ ...m, loading: true }));
     try {
-      const updates: Promise<any>[] = [
-        supabase
-          .from('profiles')
-          .update({
-            display_name: displayName,
-            bio: bio,
-            avatar_url: avatarUrl,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', user.id).select('id').single() as any,
-        supabase
-          .from('profile_settings')
-          .update({
-            show_own_posts_in_feed: showOwnPostsInFeed,
-            show_email: showEmail,
-            notifications_enabled: notificationsEnabled,
-            notify_friend_requests: notifyFriendRequests,
-            notify_comments: notifyComments,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('user_id', user.id).select('user_id').single() as any
+      const { data, error } = await supabase.auth.mfa.listFactors();
+      if (error) throw error;
+      setMfa(m => ({ ...m, enabled: (data?.totp || []).some(f => f.status === 'verified') }));
+    } catch (e) { console.error('Error checking 2FA status:', e); }
+    finally { setMfa(m => ({ ...m, loading: false })); }
+  };
+
+  useEffect(() => {
+    if (!user?.id) return;
+    void isAdmin(user.id, user.email).then(admin => setStatus(s => ({ ...s, admin })));
+    void loadProfile();
+    void check2FA();
+  }, [user?.id]);
+
+  const handleSaveProfile = async () => {
+    if (!user?.id || savingRef.current || status.uploading || status.loading || status.loadErr) return;
+    savingRef.current = true;
+    setStatus(s => ({ ...s, saving: true }));
+    try {
+      const now = new Date().toISOString();
+      const tasks: Promise<any>[] = [
+        supabase.from('profiles').update({ display_name: displayName, bio, avatar_url: avatarUrl, updated_at: now }).eq('id', user.id).select('id').single() as any,
+        supabase.from('profile_settings').update({
+          show_own_posts_in_feed: prefs.showOwn, show_email: prefs.showEmail,
+          notifications_enabled: prefs.notify, notify_friend_requests: prefs.friendReq,
+          notify_comments: prefs.comments, updated_at: now,
+        }).eq('user_id', user.id).select('user_id').single() as any,
       ];
-
-      if (displayName !== originalDisplayName) {
-        updates.push(
-          supabase.auth.updateUser({
-            data: { display_name: displayName }
-          })
-        );
-      }
-
-      const results = await Promise.allSettled(updates);
-      const profileResult = results[0];
-      const settingsResult = results[1];
-      const metadataResult = results[2];
-
-      const profileError = profileResult.status === 'rejected'
-        ? profileResult.reason
-        : (profileResult.value as any).error;
-      const settingsError = settingsResult.status === 'rejected'
-        ? settingsResult.reason
-        : (settingsResult.value as any).error;
-      const metadataError = metadataResult && metadataResult.status === 'rejected'
-        ? metadataResult.reason
-        : metadataResult ? (metadataResult.value as any).error : null;
-
-      if (!profileError) {
-        const previousAvatar = savedAvatar.current;
+      if (displayName !== originalDisplayName) tasks.push(supabase.auth.updateUser({ data: { display_name: displayName } }));
+      const [pRes, sRes, mRes] = await Promise.allSettled(tasks);
+      const errOf = (r?: PromiseSettledResult<any>) => !r ? null : r.status === 'rejected' ? r.reason : r.value?.error;
+      const [pErr, sErr, mErr] = [errOf(pRes), errOf(sRes), errOf(mRes)];
+      if (!pErr) {
+        const prev = savedAvatar.current;
         savedAvatar.current = avatarUrl;
-        if (previousAvatar && previousAvatar !== avatarUrl) {
-          try { await deleteProfileImage(previousAvatar, user.id); }
+        if (prev && prev !== avatarUrl) {
+          try { await deleteProfileImage(prev, user.id); }
           catch { toast.showWarning('Profile saved, but the old stored photo could not be removed.'); }
         }
       }
-
-      if (profileError && settingsError) {
-        throw new Error('Failed to update profile and settings');
-      }
-
-      if (profileError || settingsError || metadataError) {
-        const failedUpdates: string[] = [];
-        if (profileError) failedUpdates.push('profile database');
-        if (settingsError) failedUpdates.push('settings database');
-        if (metadataError) failedUpdates.push('authentication metadata');
-
-        toast.showWarning(`Some changes could not be saved: ${failedUpdates.join(', ')}. Your edits are still here; please retry.`);
+      if (pErr && sErr) throw new Error('Failed to update profile and settings');
+      if (pErr || sErr || mErr) {
+        const failed = [pErr && 'profile database', sErr && 'settings database', mErr && 'authentication metadata'].filter(Boolean);
+        toast.showWarning(`Some changes could not be saved: ${failed.join(', ')}. Your edits are still here; please retry.`);
         return;
       }
-
       setOriginalDisplayName(displayName);
-      setCachedProfile({
-        display_name: displayName,
-        bio,
-        avatar_url: avatarUrl || undefined,
-        updated_at: new Date().toISOString(),
-      });
+      setCachedProfile({ display_name: displayName, bio, avatar_url: avatarUrl || undefined, updated_at: now });
       await refreshProfile();
       toast.showSuccess('Profile settings saved successfully!');
-    } catch (error) {
-      console.error('Error saving profile:', error);
+    } catch (e) {
+      console.error('Error saving profile:', e);
       toast.showError('Failed to save profile settings. Please try again.');
     } finally {
-      saving.current = false;
-      setIsSaving(false);
+      savingRef.current = false;
+      setStatus(s => ({ ...s, saving: false }));
     }
   };
 
   const pickImage = async () => {
-    if (saving.current || isUploading) return;
+    if (!user?.id || savingRef.current || status.uploading) return;
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        toast.showWarning('Sorry, we need camera roll permissions to upload a profile picture.');
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        await uploadImage(result.assets[0].uri);
-      }
-    } catch (error) {
-      console.error('Error picking image:', error);
+      const { status: perm } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (perm !== 'granted') return toast.showWarning('Sorry, we need camera roll permissions to upload a profile picture.');
+      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+      if (res.canceled || !res.assets[0]) return;
+      setStatus(s => ({ ...s, uploading: true }));
+      try {
+        setAvatarUrl(await uploadProfileImage(res.assets[0].uri, user.id));
+        toast.showSuccess('Profile picture uploaded! Remember to click "Save Changes" to save your changes.');
+      } catch (e) {
+        console.error('Error uploading profile picture:', e);
+        toast.showError('Failed to upload profile picture. Please try again.');
+      } finally { setStatus(s => ({ ...s, uploading: false })); }
+    } catch (e) {
+      console.error('Error picking image:', e);
       toast.showError('Failed to pick image. Please try again.');
     }
   };
 
-  const uploadImage = async (uri: string) => {
-    if (!user?.id) return;
-
-    setIsUploading(true);
-    try {
-      const publicUrl = await uploadProfileImage(uri, user.id);
-      setAvatarUrl(publicUrl);
-
-      toast.showSuccess('Profile picture uploaded! Remember to click "Save Changes" to save your changes.');
-    } catch (error) {
-      console.error('Error uploading profile picture:', error);
-      toast.showError('Failed to upload profile picture. Please try again.');
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const removeProfilePicture = async () => {
-    if (!user?.id || !avatarUrl || saving.current || isUploading) return;
-
-    const confirmed = await showConfirm(
-      'Remove Profile Picture',
-      'Remove this picture from your profile? Choose Save Changes to update your profile. Pond then tries to delete the previously saved file. Its public link can still work if file removal fails.'
-    );
-
-    if (!confirmed) return;
-
-    setIsUploading(true);
-    try {
-      // The saved photo remains available until Save Changes succeeds.
-      setAvatarUrl(null);
-
-      toast.showSuccess('Choose Save Changes to finish removing your profile picture.');
-    } catch (error) {
-      console.error('Error removing profile picture:', error);
-      toast.showError('Failed to remove profile picture. Please try again.');
-    } finally {
-      setIsUploading(false);
-    }
+  const removePicture = async () => {
+    if (!user?.id || !avatarUrl || savingRef.current || status.uploading) return;
+    const ok = await showConfirm('Remove Profile Picture', 'Remove this picture from your profile? Choose Save Changes to update your profile. Pond then tries to delete the previously saved file. Its public link can still work if file removal fails.');
+    if (!ok) return;
+    setAvatarUrl(null);
+    toast.showSuccess('Choose Save Changes to finish removing your profile picture.');
   };
 
   const handleDownloadData = async () => {
     if (!user?.id) return;
-
-    setIsExportingData(true);
+    setStatus(s => ({ ...s, exporting: true }));
     try {
       await downloadUserDataAsJson(user.id, displayName || 'user');
       toast.showSuccess('Your data has been downloaded successfully!');
-    } catch (error) {
-      console.error('Error downloading data:', error);
+    } catch (e) {
+      console.error('Error downloading data:', e);
       toast.showError('Failed to download data. Please try again.');
-    } finally {
-      setIsExportingData(false);
-    }
+    } finally { setStatus(s => ({ ...s, exporting: false })); }
   };
 
   const handleClearCache = async () => {
-    const confirmed = await showConfirm(
-      'Clear Cache?',
-      'This clears downloaded app files and reloads the app. Your login, drafts, appearance, and reading progress will be kept.'
-    );
-
-    if (!confirmed) return;
-
+    if (!(await showConfirm('Clear Cache?', 'This clears downloaded app files and reloads the app. Your login, drafts, appearance, and reading progress will be kept.'))) return;
     try {
       if (Platform.OS === 'web' && 'caches' in window) {
-        const cacheNames = await caches.keys();
-        await Promise.all(cacheNames.filter(name => name.startsWith('pond-')).map(name => caches.delete(name)));
+        const names = await caches.keys();
+        await Promise.all(names.filter(n => n.startsWith('pond-')).map(n => caches.delete(n)));
       }
-
       toast.showSuccess('Cache cleared! Reloading app...');
-
-      setTimeout(() => {
-        if (Platform.OS === 'web') {
-          window.location.reload();
-        }
-      }, 1000);
-    } catch (error) {
-      console.error('Error clearing cache:', error);
+      setTimeout(() => { if (Platform.OS === 'web') window.location.reload(); }, 1000);
+    } catch (e) {
+      console.error('Error clearing cache:', e);
       toast.showError('Failed to clear cache. Please try again.');
     }
   };
 
-  // 2FA Functions
-  const check2FAStatus = async () => {
+  const toggle2FA = async () => {
+    setMfa(m => ({ ...m, busy: true }));
     try {
-      setIsLoading2FA(true);
-      const { data, error } = await supabase.auth.mfa.listFactors();
-
-      if (error) throw error;
-
-      const totpFactors = data?.totp || [];
-      const hasVerifiedFactor = totpFactors.some(factor => factor.status === 'verified');
-
-      setHas2FA(hasVerifiedFactor);
-    } catch (error) {
-      console.error('Error checking 2FA status:', error);
-    } finally {
-      setIsLoading2FA(false);
-    }
-  };
-
-  const handleStart2FAEnrollment = async () => {
-    setIsEnrolling2FA(true);
-    try {
-      const { data: existingFactors, error: listError } = await supabase.auth.mfa.listFactors();
-
-      if (!listError && existingFactors?.totp) {
-        const unverifiedFactors = existingFactors.totp.filter(factor => factor.status === 'unverified');
-
-        for (const factor of unverifiedFactors) {
-          try {
-            await supabase.auth.mfa.unenroll({ factorId: factor.id });
-          } catch (err) {
-            // Silently continue if cleanup fails
-          }
-        }
-      }
-
-      const { data, error } = await supabase.auth.mfa.enroll({
-        factorType: 'totp',
-        friendlyName: `${displayName || 'User'}'s Authenticator`,
-      });
-
-      if (error) throw error;
-
-      if (data) {
-        setTotpUri(data.totp.uri);
-        setTotpSecret(data.totp.secret);
-        setFactorId(data.id);
-        setShow2FASetup(true);
-      }
-    } catch (error: any) {
-      console.error('Error enrolling in 2FA:', error);
-      toast.showError('Failed to start 2FA enrollment: ' + (error.message || 'Please try again.'));
-    } finally {
-      setIsEnrolling2FA(false);
-    }
-  };
-
-  const handleVerify2FA = async () => {
-    if (!verificationCode || !factorId) {
-      toast.showError('Please enter the verification code from your authenticator app');
-      return;
-    }
-
-    setIsVerifying2FA(true);
-    try {
-      const { data: challengeData, error: challengeError } = await supabase.auth.mfa.challenge({
-        factorId,
-      });
-
-      if (challengeError) throw challengeError;
-
-      const { data: verifyData, error: verifyError } = await supabase.auth.mfa.verify({
-        factorId,
-        challengeId: challengeData.id,
-        code: verificationCode,
-      });
-
-      if (verifyError) throw verifyError;
-
-      toast.showSuccess('Two-factor authentication has been enabled successfully!');
-
-      setShow2FASetup(false);
-      setVerificationCode('');
-      setTotpUri(null);
-      setTotpSecret(null);
-      setFactorId(null);
-      await check2FAStatus();
-    } catch (error: any) {
-      console.error('Error verifying 2FA code:', error);
-      toast.showError('Invalid verification code. Please try again.');
-    } finally {
-      setIsVerifying2FA(false);
-    }
-  };
-
-  const handleDisable2FA = async () => {
-    const confirmed = await showConfirm(
-      'Disable 2FA',
-      'Are you sure you want to disable two-factor authentication? This will make your account less secure.'
-    );
-
-    if (!confirmed) return;
-
-    setIsDisabling2FA(true);
-    try {
-      const { data: factorsData, error: listError } = await supabase.auth.mfa.listFactors();
-
-      if (listError) throw listError;
-
-      const totpFactors = factorsData?.totp || [];
-
-      for (const factor of totpFactors) {
-        const { error } = await supabase.auth.mfa.unenroll({
-          factorId: factor.id,
-        });
+      if (mfa.enabled) {
+        if (!(await showConfirm('Disable 2FA', 'Are you sure you want to disable two-factor authentication? This will make your account less secure.'))) return;
+        const { data, error } = await supabase.auth.mfa.listFactors();
         if (error) throw error;
+        for (const f of data?.totp || []) {
+          const { error: ue } = await supabase.auth.mfa.unenroll({ factorId: f.id });
+          if (ue) throw ue;
+        }
+        toast.showSuccess('Two-factor authentication has been disabled.');
+        await check2FA();
+      } else {
+        const { data: existing } = await supabase.auth.mfa.listFactors();
+        for (const f of (existing?.totp || []).filter(x => x.status === 'unverified')) {
+          await supabase.auth.mfa.unenroll({ factorId: f.id }).catch(() => {});
+        }
+        const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: `${displayName || 'User'}'s Authenticator` });
+        if (error) throw error;
+        if (data) setMfa(m => ({ ...m, uri: data.totp.uri, secret: data.totp.secret, factorId: data.id, setup: true }));
       }
-
-      toast.showSuccess('Two-factor authentication has been disabled.');
-
-      await check2FAStatus();
-    } catch (error: any) {
-      console.error('Error disabling 2FA:', error);
-      toast.showError('Failed to disable 2FA: ' + (error.message || 'Please try again.'));
-    } finally {
-      setIsDisabling2FA(false);
-    }
+    } catch (e: any) {
+      console.error('2FA error:', e);
+      toast.showError(`Failed to ${mfa.enabled ? 'disable' : 'start'} 2FA: ${e.message || 'Please try again.'}`);
+    } finally { setMfa(m => ({ ...m, busy: false })); }
   };
 
-  const handleCancel2FASetup = async () => {
-    if (factorId) {
-      try {
-        await supabase.auth.mfa.unenroll({ factorId });
-      } catch (error) {
-        // Silently continue if unenroll fails
-      }
-    }
-
-    setShow2FASetup(false);
-    setVerificationCode('');
-    setTotpUri(null);
-    setTotpSecret(null);
-    setFactorId(null);
-
-    await check2FAStatus();
+  const verify2FA = async () => {
+    if (!mfa.code || !mfa.factorId) return toast.showError('Please enter the verification code from your authenticator app');
+    setMfa(m => ({ ...m, busy: true }));
+    try {
+      const { data: ch, error: ce } = await supabase.auth.mfa.challenge({ factorId: mfa.factorId });
+      if (ce) throw ce;
+      const { error: ve } = await supabase.auth.mfa.verify({ factorId: mfa.factorId, challengeId: ch.id, code: mfa.code });
+      if (ve) throw ve;
+      toast.showSuccess('Two-factor authentication has been enabled successfully!');
+      setMfa(m => ({ ...m, setup: false, code: '', uri: null, secret: null, factorId: null }));
+      await check2FA();
+    } catch (e) {
+      console.error('Error verifying 2FA code:', e);
+      toast.showError('Invalid verification code. Please try again.');
+    } finally { setMfa(m => ({ ...m, busy: false })); }
   };
 
-  const Container = PondScreen;
+  const cancel2FA = async () => {
+    if (mfa.factorId) await supabase.auth.mfa.unenroll({ factorId: mfa.factorId }).catch(() => {});
+    setMfa(m => ({ ...m, setup: false, code: '', uri: null, secret: null, factorId: null }));
+    await check2FA();
+  };
 
-  const profileUnavailable = profileLoading ? <LoadingFrog message="Loading your settings..." /> : profileLoadError ? <View className="py-6">
-    <Text accessibilityRole="alert" className="text-pond-text mb-4">Your settings couldn’t be loaded. Please retry before editing.</Text>
-    <Button onPress={() => void loadProfile()}><ButtonText>Retry loading settings</ButtonText></Button>
-    {user && <DeleteAccountSection key={user.id} userId={user.id} />}
-  </View> : null;
+  const unavailable = status.loading ? <LoadingFrog message="Loading your settings..." /> : status.loadErr ? (
+    <View className="py-6">
+      <Text accessibilityRole="alert" className="text-pond-text mb-4">Your settings couldn’t be loaded. Please retry before editing.</Text>
+      <Button onPress={() => void loadProfile()}><ButtonText>Retry loading settings</ButtonText></Button>
+      {user && <DeleteAccountSection key={user.id} userId={user.id} />}
+    </View>
+  ) : null;
 
   return (
-    <Container className="flex-1 bg-pond-page">
-      {/* Header with back button */}
-      <View className="pond-header bg-pond-header border-b border-pond-border py-3 px-4">
-        <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()} className="flex-row items-center min-h-[44px]">
-          <Text className="text-pond-on-header text-lg mr-2">←</Text>
-          <Text className="text-pond-on-header text-base">Back to Profile</Text>
-        </TouchableOpacity>
-      </View>
-
+    <PondScreen className="flex-1 bg-pond-page">
+      <BackHeader label="Back to Profile" onBack={() => navigation.goBack()} />
       <PondScrollView className="flex-1">
         <View className="w-full max-w-3xl mx-auto px-4 py-6">
           <Text className="text-3xl font-heading font-bold text-pond-text mb-8">Account Settings</Text>
-
           <AppearanceSettings />
-
-          {profileUnavailable ?? <>
-          {/* Profile & Privacy Settings - Combined */}
-          <View className="mb-8">
-            <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Profile & Privacy</Text>
-
-            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
-              {/* Profile Picture */}
+          {unavailable ?? <>
+            <Section title="Profile & Privacy">
               <Text className="text-pond-text font-medium mb-3">Profile Picture</Text>
               <Text className="text-pond-subtext text-sm mb-3">Anyone can view an uploaded profile picture without signing in.</Text>
               <View className="flex-row items-center mb-4">
                 <Avatar avatarUrl={avatarUrl} displayName={displayName} size="lg" className="mr-4" />
-
                 <View className="flex-1">
-                  <TouchableOpacity
-                    onPress={pickImage}
-                    disabled={isUploading}
-                    className="bg-pond-sand/20 border border-pond-sand/50 px-4 py-2 mb-2 rounded-full"
-                  >
-                    {isUploading ? (
-                      <View className="flex-row items-center justify-center">
-                        <LoadingFrog size={40} showQuote={false} message="Uploading..." />
-                      </View>
-                    ) : (
-                      <Text className="text-pond-text text-center font-medium text-sm">
-                        {avatarUrl ? 'Change Picture' : 'Upload Picture'}
-                      </Text>
-                    )}
+                  <TouchableOpacity onPress={pickImage} disabled={status.uploading} className="bg-pond-sand/20 border border-pond-sand/50 px-4 py-2 mb-2 rounded-full">
+                    {status.uploading
+                      ? <View className="flex-row items-center justify-center"><LoadingFrog size={40} showQuote={false} message="Uploading..." /></View>
+                      : <Text className="text-pond-text text-center font-medium text-sm">{avatarUrl ? 'Change Picture' : 'Upload Picture'}</Text>}
                   </TouchableOpacity>
-
-                  {avatarUrl && !isUploading && (
-                    <TouchableOpacity
-                      onPress={removeProfilePicture}
-                      className="bg-pond-danger-light border border-pond-danger/30 px-4 py-2 rounded-full"
-                    >
+                  {avatarUrl && !status.uploading && (
+                    <TouchableOpacity onPress={removePicture} className="bg-pond-danger-light border border-pond-danger/30 px-4 py-2 rounded-full">
                       <Text className="text-pond-danger text-center font-medium text-sm">Remove Picture</Text>
                     </TouchableOpacity>
                   )}
@@ -555,356 +291,122 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
               </View>
 
               <FormControl className="mb-4">
-                <FormControlLabel>
-                  <FormControlLabelText className="text-pond-text font-medium">Display Name</FormControlLabelText>
-                </FormControlLabel>
-                <Input className="border-pond-sand bg-pond-page">
-                  <InputField
-                    placeholder="Your display name"
-                    value={displayName}
-                    onChangeText={setDisplayName}
-                    className="text-pond-text"
-                  />
-                </Input>
+                <FormControlLabel><FormControlLabelText>Display Name</FormControlLabelText></FormControlLabel>
+                <Input className="border-pond-sand bg-pond-page"><InputField placeholder="Your display name" value={displayName} onChangeText={setDisplayName} /></Input>
               </FormControl>
-
               <FormControl className="mb-4">
-                <FormControlLabel>
-                  <FormControlLabelText className="text-pond-text font-medium">Email</FormControlLabelText>
-                </FormControlLabel>
-                <Input className="border-pond-sand bg-pond-page">
-                  <InputField
-                    placeholder="your@email.com"
-                    value={email}
-                    onChangeText={setEmail}
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    className="text-pond-text"
-                  />
-                </Input>
+                <FormControlLabel><FormControlLabelText>Email</FormControlLabelText></FormControlLabel>
+                <Input className="border-pond-sand bg-pond-page"><InputField placeholder="your@email.com" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" /></Input>
               </FormControl>
-
               <FormControl className="mb-2">
-                <FormControlLabel>
-                  <FormControlLabelText className="text-pond-text font-medium">Bio</FormControlLabelText>
-                </FormControlLabel>
-                <Textarea className="border-pond-sand bg-pond-page">
-                  <TextareaInput
-                    placeholder="Tell us about yourself..."
-                    value={bio}
-                    onChangeText={setBio}
-                    maxLength={200}
-                    className="text-pond-text min-h-[80px]"
-                  />
-                </Textarea>
+                <FormControlLabel><FormControlLabelText>Bio</FormControlLabelText></FormControlLabel>
+                <Textarea className="border-pond-sand bg-pond-page"><TextareaInput placeholder="Tell us about yourself..." value={bio} onChangeText={setBio} maxLength={200} className="min-h-[80px]" /></Textarea>
               </FormControl>
-              <Text className="text-pond-subtext text-xs mb-6 text-right">
-                {bio.length}/200 characters
-              </Text>
+              <Text className="text-pond-subtext text-xs mb-6 text-right">{bio.length}/200 characters</Text>
 
-              {/* Privacy Settings */}
               <View className="border-t border-pond-sand/30 pt-4 mb-4">
                 <Text className="text-pond-text font-semibold mb-3 text-base">Privacy Settings</Text>
-
-                <View className="flex-row items-center justify-between mb-4">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-pond-text font-medium mb-1">Show Email on Profile</Text>
-                    <Text className="text-pond-subtext text-sm">Display your email address on your profile</Text>
-                  </View>
-                  <Switch
-                    value={showEmail}
-                    onValueChange={setShowEmail}
-                    trackColor={switchTrackColor}
-                    thumbColor={'#fff'}
-                  />
-                </View>
+                <ToggleRow title="Show Email on Profile" desc="Display your email address on your profile" value={prefs.showEmail} onChange={v => setPrefs(p => ({ ...p, showEmail: v }))} trackColor={track} className="mb-4" />
               </View>
-
-              {/* Feed Settings */}
               <View className="border-t border-pond-sand/30 pt-4 mb-6">
                 <Text className="text-pond-text font-semibold mb-3 text-base">Feed Settings</Text>
-
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-pond-text font-medium mb-1">Show My Posts in Feed</Text>
-                    <Text className="text-pond-subtext text-sm">Include your own posts in your feed</Text>
-                  </View>
-                  <Switch
-                    value={showOwnPostsInFeed}
-                    onValueChange={setShowOwnPostsInFeed}
-                    trackColor={switchTrackColor}
-                    thumbColor={'#fff'}
-                  />
-                </View>
+                <ToggleRow title="Show My Posts in Feed" desc="Include your own posts in your feed" value={prefs.showOwn} onChange={v => setPrefs(p => ({ ...p, showOwn: v }))} trackColor={track} />
               </View>
-
-              {/* Notification Settings */}
               <View className="border-t border-pond-sand/30 pt-4 mb-6">
                 <Text className="text-pond-text font-semibold mb-3 text-base">Notification Settings</Text>
-
-                <View className="flex-row items-center justify-between mb-4">
-                  <View className="flex-1 mr-4">
-                    <Text className="text-pond-text font-medium mb-1">Enable Notifications</Text>
-                    <Text className="text-pond-subtext text-sm">Turn on notifications for Pond</Text>
-                  </View>
-                  <Switch
-                    value={notificationsEnabled}
-                    onValueChange={setNotificationsEnabled}
-                    trackColor={switchTrackColor}
-                    thumbColor={'#fff'}
-                  />
-                </View>
-
-                <View className={`pl-4 border-l-2 border-pond-sand/30 ${!notificationsEnabled ? 'opacity-50' : ''}`}>
-                  <View className="flex-row items-center justify-between mb-4">
-                    <View className="flex-1 mr-4">
-                      <Text className="text-pond-text font-medium mb-1">Friend Requests</Text>
-                      <Text className="text-pond-subtext text-sm">When someone sends or accepts a friend request</Text>
-                    </View>
-                    <Switch
-                      value={notifyFriendRequests}
-                      onValueChange={setNotifyFriendRequests}
-                      disabled={!notificationsEnabled}
-                      trackColor={switchTrackColor}
-                      thumbColor={'#fff'}
-                    />
-                  </View>
-
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-1 mr-4">
-                      <Text className="text-pond-text font-medium mb-1">Comments</Text>
-                      <Text className="text-pond-subtext text-sm">When someone comments on your posts</Text>
-                    </View>
-                    <Switch
-                      value={notifyComments}
-                      onValueChange={setNotifyComments}
-                      disabled={!notificationsEnabled}
-                      trackColor={switchTrackColor}
-                      thumbColor={'#fff'}
-                    />
-                  </View>
+                <ToggleRow title="Enable Notifications" desc="Turn on notifications for Pond" value={prefs.notify} onChange={v => setPrefs(p => ({ ...p, notify: v }))} trackColor={track} className="mb-4" />
+                <View className={`pl-4 border-l-2 border-pond-sand/30 ${!prefs.notify ? 'opacity-50' : ''}`}>
+                  <ToggleRow title="Friend Requests" desc="When someone sends or accepts a friend request" value={prefs.friendReq} onChange={v => setPrefs(p => ({ ...p, friendReq: v }))} disabled={!prefs.notify} trackColor={track} className="mb-4" />
+                  <ToggleRow title="Comments" desc="When someone comments on your posts" value={prefs.comments} onChange={v => setPrefs(p => ({ ...p, comments: v }))} disabled={!prefs.notify} trackColor={track} />
                 </View>
               </View>
-
-              {/* Save Button at Bottom */}
-              <Button
-                onPress={handleSaveProfile}
-                isDisabled={isSaving || isUploading}
-                className="rounded-full"
-              >
-                {isSaving ? (
+              <Button onPress={handleSaveProfile} isDisabled={status.saving || status.uploading} className="rounded-full">
+                {status.saving ? (
                   <View className="flex-row items-center justify-center">
                     <LoadingFrog size={20} showQuote={false} message="" />
-                    <ButtonText className="font-semibold text-base ml-2">Saving Changes...</ButtonText>
+                    <ButtonText className="ml-2">Saving Changes...</ButtonText>
                   </View>
-                ) : (
-                  <ButtonText className="font-semibold text-base">Save Changes</ButtonText>
-                )}
+                ) : <ButtonText>Save Changes</ButtonText>}
               </Button>
-            </View>
-          </View>
+            </Section>
 
-          {/* Security Section */}
-          <View className="mb-8">
-            <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Security</Text>
-
-            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
-              {/* Connected Account Info */}
+            <Section title="Security">
               <View className="py-3 border-b border-pond-sand/30">
                 <Text className="text-pond-text text-base font-medium">Connected Account</Text>
-                <Text className="text-pond-subtext text-sm mt-1">
-                  Your account is connected via {user?.app_metadata?.provider === 'apple' ? 'Apple' : 'Google'}. 
-                  Manage your account security through your provider.
-                </Text>
+                <Text className="text-pond-subtext text-sm mt-1">Your account is connected via {user?.app_metadata?.provider === 'apple' ? 'Apple' : 'Google'}. Manage your account security through your provider.</Text>
               </View>
-
-              {/* Two-Factor Authentication */}
-              <TouchableOpacity
-                onPress={() => {
-                  if (has2FA) {
-                    handleDisable2FA();
-                  } else {
-                    handleStart2FAEnrollment();
-                  }
-                }}
-                disabled={isEnrolling2FA || isDisabling2FA || isLoading2FA}
-                className="py-3 border-b border-pond-sand/30"
-              >
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-1">
-                    <Text className="text-pond-text text-base font-medium">Two-Factor Authentication</Text>
-                    <Text className="text-pond-subtext text-sm mt-1">
-                      {isLoading2FA
-                        ? 'Checking status...'
-                        : has2FA
-                          ? 'Enabled'
-                          : 'Add an extra layer of security to your account'}
-                    </Text>
-                  </View>
-                  <Switch
-                    value={has2FA}
-                    onValueChange={() => {
-                      if (has2FA) {
-                        handleDisable2FA();
-                      } else {
-                        handleStart2FAEnrollment();
-                      }
-                    }}
-                    disabled={isEnrolling2FA || isDisabling2FA || isLoading2FA}
-                    trackColor={switchTrackColor}
-                    thumbColor={'#fff'}
-                  />
-                </View>
+              <TouchableOpacity onPress={toggle2FA} disabled={mfa.busy || mfa.loading} className="py-3 border-b border-pond-sand/30">
+                <ToggleRow
+                  title="Two-Factor Authentication"
+                  desc={mfa.loading ? 'Checking status...' : mfa.enabled ? 'Enabled' : 'Add an extra layer of security to your account'}
+                  value={mfa.enabled} onChange={() => void toggle2FA()} disabled={mfa.busy || mfa.loading} trackColor={track}
+                />
               </TouchableOpacity>
-
-              {/* 2FA Setup Modal/View */}
-              {show2FASetup && (
+              {mfa.setup && (
                 <View className="py-4">
                   <View className="bg-pond-sand/10 p-4 rounded-xl mb-4 border border-pond-sand/30">
                     <Text className="text-pond-text font-semibold mb-2">Setup Authenticator App</Text>
-
-                    <View className="items-center mb-6 bg-white p-4 rounded-xl self-center">
-                      {totpUri && <QRCode value={totpUri} size={200} />}
-                    </View>
-
-                    <Text className="text-pond-text text-center mb-2">
-                      Scan this QR code with your authenticator app (like Google Authenticator or Authy).
-                    </Text>
-                    <Text className="text-pond-subtext text-center text-xs mb-4 select-all">
-                      Secret: {totpSecret}
-                    </Text>
-
+                    <View className="items-center mb-6 bg-white p-4 rounded-xl self-center">{mfa.uri && <QRCode value={mfa.uri} size={200} />}</View>
+                    <Text className="text-pond-text text-center mb-2">Scan this QR code with your authenticator app (like Google Authenticator or Authy).</Text>
+                    <Text className="text-pond-subtext text-center text-xs mb-4 select-all">Secret: {mfa.secret}</Text>
                     <FormControl className="mb-6">
-                      <FormControlLabel>
-                        <FormControlLabelText className="text-pond-text font-medium">Verification Code</FormControlLabelText>
-                      </FormControlLabel>
+                      <FormControlLabel><FormControlLabelText>Verification Code</FormControlLabelText></FormControlLabel>
                       <Input className="border-pond-sand bg-pond-page">
-                        <InputField
-                          placeholder="000000"
-                          value={verificationCode}
-                          onChangeText={setVerificationCode}
-                          keyboardType="number-pad"
-                          maxLength={6}
-                          className="text-pond-text text-center tracking-widest font-mono"
-                        />
+                        <InputField placeholder="000000" value={mfa.code} onChangeText={c => setMfa(m => ({ ...m, code: c }))} keyboardType="number-pad" maxLength={6} className="text-center tracking-widest font-mono" />
                       </Input>
                     </FormControl>
-
                     <View className="flex-row gap-2">
-                      <Button
-                        onPress={handleVerify2FA}
-                        isDisabled={isVerifying2FA}
-                        className="flex-1 rounded-full"
-                      >
-                        {isVerifying2FA ? (
-                          <View className="flex-row items-center justify-center">
-                            <LoadingFrog size={20} showQuote={false} message="" />
-                            <ButtonText className="font-medium text-sm ml-2">Verifying...</ButtonText>
-                          </View>
-                        ) : (
-                          <ButtonText className="font-medium text-sm">Verify & Enable</ButtonText>
-                        )}
+                      <Button onPress={verify2FA} isDisabled={mfa.busy} className="flex-1 rounded-full">
+                        <ButtonText className="text-sm">{mfa.busy ? 'Verifying...' : 'Verify & Enable'}</ButtonText>
                       </Button>
-
-                      <Button
-                        onPress={handleCancel2FASetup}
-                        isDisabled={isVerifying2FA}
-                        variant="outline"
-                        className="flex-1 border-outline-200 rounded-full"
-                      >
-                        <ButtonText className="text-pond-text font-medium text-sm">Cancel</ButtonText>
+                      <Button onPress={cancel2FA} isDisabled={mfa.busy} variant="outline" className="flex-1 border-pond-border rounded-full">
+                        <ButtonText className="text-sm">Cancel</ButtonText>
                       </Button>
                     </View>
                   </View>
                 </View>
               )}
+              <TouchableOpacity onPress={signOut} className="py-3"><Text className="text-pond-text text-base">Sign Out</Text></TouchableOpacity>
+            </Section>
 
-              <TouchableOpacity
-                onPress={signOut}
-                className="py-3"
-              >
-                <Text className="text-pond-text text-base">Sign Out</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Community */}
-          <View className="mb-8">
-            <Text className="text-2xl font-heading font-semibold text-pond-text mb-4">Community</Text>
-
-            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
-              <TouchableOpacity
-                onPress={() => Linking.openURL('https://discord.gg/f5D5hhB7tq')}
-                className="py-3"
-              >
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-1">
-                    <Text className="text-pond-text text-base font-medium">Join us on Discord</Text>
-                    <Text className="text-pond-subtext text-sm mt-1">Connect with other Pond users, share feedback, and get support.</Text>
-                  </View>
-                  <Text className="text-2xl">💬</Text>
+            <Section title="Community">
+              <TouchableOpacity onPress={() => Linking.openURL('https://discord.gg/f5D5hhB7tq')} className="py-3 flex-row items-center justify-between">
+                <View className="flex-1">
+                  <Text className="text-pond-text text-base font-medium">Join us on Discord</Text>
+                  <Text className="text-pond-subtext text-sm mt-1">Connect with other Pond users, share feedback, and get support.</Text>
                 </View>
+                <Text className="text-2xl">💬</Text>
               </TouchableOpacity>
-            </View>
-          </View>
+            </Section>
 
-          {/* Data & Storage */}
-          <View className="mb-8">
-            <Text className="text-xl font-heading font-semibold text-pond-text mb-4">Data & Storage</Text>
-
-            <View className="bg-pond-surface border border-pond-sand/50 rounded-3xl p-6 shadow-soft-xs">
-              <TouchableOpacity
-                onPress={handleDownloadData}
-                disabled={isExportingData}
-                className="py-3 border-b border-pond-sand/30"
-              >
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-1">
-                    <Text className="text-pond-text text-base font-medium">Download My Data</Text>
-                    <Text className="text-pond-subtext text-sm mt-1">
-                      {isExportingData ? 'Preparing download...' : 'Get a copy of your posts and profile data'}
-                    </Text>
-                  </View>
-                  {isExportingData && <LoadingFrog size={20} showQuote={false} message="" />}
+            <Section title="Data & Storage">
+              <TouchableOpacity onPress={handleDownloadData} disabled={status.exporting} className="py-3 border-b border-pond-sand/30 flex-row items-center justify-between">
+                <View className="flex-1">
+                  <Text className="text-pond-text text-base font-medium">Download My Data</Text>
+                  <Text className="text-pond-subtext text-sm mt-1">{status.exporting ? 'Preparing download...' : 'Get a copy of your posts and profile data'}</Text>
                 </View>
+                {status.exporting && <LoadingFrog size={20} showQuote={false} message="" />}
               </TouchableOpacity>
+              {Platform.OS === 'web' && (
+                <TouchableOpacity onPress={handleClearCache} className="py-3">
+                  <Text className="text-pond-text text-base font-medium">Clear Cache</Text>
+                  <Text className="text-pond-subtext text-sm mt-1">Free up space and fix loading issues</Text>
+                </TouchableOpacity>
+              )}
+            </Section>
 
-              {Platform.OS === 'web' && <TouchableOpacity
-                onPress={handleClearCache}
-                className="py-3"
-              >
-                <View className="flex-row items-center justify-between">
-                  <View className="flex-1">
-                    <Text className="text-pond-text text-base font-medium">Clear Cache</Text>
-                    <Text className="text-pond-subtext text-sm mt-1">Free up space and fix loading issues</Text>
-                  </View>
-                </View>
-              </TouchableOpacity>}
-            </View>
-          </View>
-
-          {user && <DeleteAccountSection key={user.id} userId={user.id} />}
-
-          {/* Admin Dashboard Link (if admin) */}
-          {isAdminUser && (
-            <View className="mb-8">
-              <TouchableOpacity
-                onPress={() => navigation.navigate('AdminDashboard')}
-                className="bg-pond-action py-3 rounded-full"
-              >
-                <Text className="text-pond-on-accent text-center font-bold">Admin Dashboard</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          <View className="items-center mb-8">
-            <Text className="text-pond-subtext text-xs">
-              Pond v1.0.0 • Built with Expo & Supabase
-            </Text>
-          </View>
+            {user && <DeleteAccountSection key={user.id} userId={user.id} />}
+            {status.admin && (
+              <View className="mb-8">
+                <TouchableOpacity onPress={() => navigation.navigate('AdminDashboard')} className="bg-pond-action py-3 rounded-full">
+                  <Text className="text-pond-on-accent text-center font-bold">Admin Dashboard</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            <View className="items-center mb-8"><Text className="text-pond-subtext text-xs">Pond v1.0.0 • Built with Expo & Supabase</Text></View>
           </>}
         </View>
       </PondScrollView>
-    </Container>
+    </PondScreen>
   );
 }

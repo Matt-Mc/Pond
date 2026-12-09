@@ -17,8 +17,8 @@ interface PondThemeContextValue extends PondThemeState {
 
 const defaultNow = () => new Date();
 const defaultTheme = getPondThemeState(defaultNow());
-const restoreError = 'Appearance could not be restored on this device.';
-const saveError = 'Your appearance changed, but could not be saved on this device.';
+const RESTORE_ERR = 'Appearance could not be restored on this device.';
+const SAVE_ERR = 'Your appearance changed, but could not be saved on this device.';
 const isWeb = Platform.OS === 'web' && typeof window !== 'undefined';
 const useBrowserLayoutEffect = isWeb ? useLayoutEffect : useEffect;
 const PondThemeContext = createContext<PondThemeContextValue>({
@@ -27,17 +27,11 @@ const PondThemeContext = createContext<PondThemeContextValue>({
 });
 
 function readInitialAppearance() {
-  try {
-    const value = isWeb ? window.localStorage.getItem(APPEARANCE_KEY) : null;
-    return { appearance: parseAppearance(value), appearanceError: null };
-  } catch {
-    return { appearance: DEFAULT_APPEARANCE, appearanceError: restoreError };
-  }
+  try { return { appearance: parseAppearance(isWeb ? window.localStorage.getItem(APPEARANCE_KEY) : null), appearanceError: null }; }
+  catch { return { appearance: DEFAULT_APPEARANCE, appearanceError: RESTORE_ERR }; }
 }
 
-export function PondThemeProvider({ children, nowProvider = defaultNow }: {
-  children: React.ReactNode; nowProvider?: () => Date;
-}) {
+export function PondThemeProvider({ children, nowProvider = defaultNow }: { children: React.ReactNode; nowProvider?: () => Date }) {
   const [now, setNow] = useState(nowProvider);
   const [initial] = useState(readInitialAppearance);
   const [appearance, setPreferences] = useState(initial.appearance);
@@ -49,100 +43,81 @@ export function PondThemeProvider({ children, nowProvider = defaultNow }: {
   const preferences = useRef(appearance);
   const writes = useRef(Promise.resolve());
 
-  function save(next: AppearancePreferences) {
-    const value = JSON.stringify(next);
+  const save = (next: AppearancePreferences) => {
+    const raw = JSON.stringify(next);
     if (isWeb) {
-      try {
-        window.localStorage.setItem(APPEARANCE_KEY, value);
-        setAppearanceError(null);
-      } catch {
-        setAppearanceError(saveError);
-      }
+      try { window.localStorage.setItem(APPEARANCE_KEY, raw); setAppearanceError(null); }
+      catch { setAppearanceError(SAVE_ERR); }
       return;
     }
-    writes.current = writes.current.then(() => AsyncStorage.setItem(APPEARANCE_KEY, value))
-      .then(() => setAppearanceError(null), () => setAppearanceError(saveError));
-  }
+    writes.current = writes.current.then(() => AsyncStorage.setItem(APPEARANCE_KEY, raw))
+      .then(() => setAppearanceError(null), () => setAppearanceError(SAVE_ERR));
+  };
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
     let mounted = true;
-    function finishRestore(saved: AppearancePreferences) {
+    const finish = (saved: AppearancePreferences) => {
       if (!mounted) return;
-      const edits = pending.current;
-      pending.current = null;
+      const edits = pending.current; pending.current = null;
       const next = { ...saved, ...edits };
-      preferences.current = next;
-      setPreferences(next);
-      setReady(true);
+      preferences.current = next; setPreferences(next); setReady(true);
       if (edits && Object.keys(edits).length) save(next);
-    }
-    AsyncStorage.getItem(APPEARANCE_KEY).then(value => finishRestore(parseAppearance(value)), () => {
-      if (mounted) setAppearanceError(restoreError);
-      finishRestore(DEFAULT_APPEARANCE);
+    };
+    AsyncStorage.getItem(APPEARANCE_KEY).then(v => finish(parseAppearance(v)), () => {
+      if (mounted) setAppearanceError(RESTORE_ERR);
+      finish(DEFAULT_APPEARANCE);
     });
     return () => { mounted = false; };
   }, []);
 
   useEffect(() => {
     let mounted = true;
-    const update = () => setNow(nowProvider());
-    const interval = setInterval(() => {
-      if (isWeb ? !document.hidden : AppState.currentState === 'active') update();
-    }, 30000);
+    const tick = () => setNow(nowProvider());
+    const timer = setInterval(() => { if (isWeb ? !document.hidden : AppState.currentState === 'active') tick(); }, 30_000);
     if (isWeb) {
-      const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-      const motion = () => setReducedMotion(query.matches);
-      const visibility = () => {
-        setActive(!document.hidden);
-        if (!document.hidden) update();
-      };
-      motion();
-      visibility();
-      query.addEventListener('change', motion);
-      document.addEventListener('visibilitychange', visibility);
-      return () => {
-        clearInterval(interval);
-        query.removeEventListener('change', motion);
-        document.removeEventListener('visibilitychange', visibility);
-      };
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const onMotion = () => setReducedMotion(mq.matches);
+      const onVis = () => { setActive(!document.hidden); if (!document.hidden) tick(); };
+      onMotion(); onVis();
+      mq.addEventListener('change', onMotion);
+      document.addEventListener('visibilitychange', onVis);
+      return () => { clearInterval(timer); mq.removeEventListener('change', onMotion); document.removeEventListener('visibilitychange', onVis); };
     }
-    const app = AppState.addEventListener('change', state => {
-      setActive(state === 'active');
-      if (state === 'active') update();
-    });
-    AccessibilityInfo.isReduceMotionEnabled().then(value => { if (mounted) setReducedMotion(value); }).catch(() => {});
-    const accessibility = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
-    return () => { mounted = false; clearInterval(interval); app.remove(); accessibility.remove(); };
+    const app = AppState.addEventListener('change', s => { setActive(s === 'active'); if (s === 'active') tick(); });
+    AccessibilityInfo.isReduceMotionEnabled().then(v => mounted && setReducedMotion(v)).catch(() => {});
+    const acc = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
+    return () => { mounted = false; clearInterval(timer); app.remove(); acc.remove(); };
   }, [nowProvider]);
 
   const automatic = useMemo(() => getPondThemeState(now), [now]);
-  const fixed = useMemo(() => appearance.lighting === 'automatic' ? null : getPondThemeState(new Date(0), appearance.lighting),
-    [appearance.lighting]);
+  const fixed = useMemo(() => appearance.lighting === 'automatic' ? null : getPondThemeState(new Date(0), appearance.lighting), [appearance.lighting]);
   const theme = fixed ?? automatic;
   const motionScale = getMotionScale(appearance.atmosphere, reducedMotion, active);
   const cssVars = useMemo(() => buildPondCssVars(theme.palette), [theme.palette]);
+
   useBrowserLayoutEffect(() => {
     if (!isWeb) return;
-    Object.entries(cssVars).forEach(([key, value]) => document.documentElement.style.setProperty(key, value));
+    Object.entries(cssVars).forEach(([k, v]) => document.documentElement.style.setProperty(k, v));
     document.documentElement.dataset.pondMotion = motionScale ? 'on' : 'off';
     document.documentElement.style.colorScheme = theme.isDarkStatusBar ? 'light' : 'dark';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.palette.page);
   }, [cssVars, motionScale, theme.isDarkStatusBar, theme.palette.page]);
 
   if (!ready) return null;
-  return <PondThemeContext.Provider value={{
-    ...theme, automaticSky: automatic.sky, appearance, reducedMotion, motionScale, appearanceError,
-    setAppearance: update => {
-      const next = { ...preferences.current, ...update };
-      preferences.current = next;
-      setPreferences(next);
-      if (pending.current) pending.current = { ...pending.current, ...update };
-      else save(next);
-    },
-  }}>
-    <View style={[vars(cssVars), { flex: 1, backgroundColor: theme.palette.page }]}>{children}</View>
-  </PondThemeContext.Provider>;
+  return (
+    <PondThemeContext.Provider value={{
+      ...theme, automaticSky: automatic.sky, appearance, reducedMotion, motionScale, appearanceError,
+      setAppearance: update => {
+        const next = { ...preferences.current, ...update };
+        preferences.current = next; setPreferences(next);
+        if (pending.current) pending.current = { ...pending.current, ...update };
+        else save(next);
+      },
+    }}>
+      <View style={[vars(cssVars), { flex: 1, backgroundColor: theme.palette.page }]}>{children}</View>
+    </PondThemeContext.Provider>
+  );
 }
 
-export function usePondTheme() { return useContext(PondThemeContext); }
+export const usePondTheme = () => useContext(PondThemeContext);

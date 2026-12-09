@@ -39,21 +39,22 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
   const userAToken = await accessToken(config.accounts.userA);
   const search = page.getByRole('textbox', { name: 'Search users', exact: true });
   await search.fill(friend.displayName);
-  await expect(page.getByText(friend.displayName, { exact: true })).toBeVisible();
-  await page.getByText(friend.displayName, { exact: true }).first().click();
+  const dropdownResult = page.locator('.pond-header-control-on-surface').getByText(friend.displayName, { exact: true }).first();
+  await expect(dropdownResult).toBeVisible();
+  await dropdownResult.click();
   await expect(page.getByTestId('mini-profile')).toBeVisible();
   await expect(page.getByTestId('mini-profile').getByText(friend.displayName, { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'View full profile', exact: true }).click();
   await expect(page.getByText('Friends ✓', { exact: true })).toBeVisible();
   await expect(page.getByText(friend.email, { exact: true })).toHaveCount(0);
-  await expect(page.getByText(config.fixtures.posts.userB.content, { exact: true })).toBeVisible();
+  await expect(page.getByText(config.fixtures.posts.userB.content, { exact: true }).locator('visible=true')).toBeVisible();
 
   await page.getByRole('button', { name: 'Back to Feed', exact: true }).click();
   backendGuard.addCleanup('reaction', () => deleteOwnedRows(config, userAToken, 'post_reactions', {
     post_id: `eq.${config.fixtures.posts.userB.id}`,
     user_id: `eq.${config.accounts.userA.id}`,
   }));
-  const post = page.getByText(config.fixtures.posts.userB.content, { exact: true })
+  const post = page.getByTestId('feed-timeline').getByText(config.fixtures.posts.userB.content, { exact: true })
     .locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
   await post.getByRole('button', { name: 'Add a reaction', exact: true }).click();
   await page.getByRole('textbox', { name: 'Search emoji', exact: true }).fill('red heart');
@@ -61,7 +62,7 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
   const heart = post.getByRole('button', { name: /❤️, 1 reactions/ });
   await expect(heart).toBeVisible();
   await page.reload();
-  const persistedHeart = page.getByText(config.fixtures.posts.userB.content, { exact: true })
+  const persistedHeart = page.getByTestId('feed-timeline').getByText(config.fixtures.posts.userB.content, { exact: true })
     .locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]')
     .getByRole('button', { name: /❤️, 1 reactions/ });
   await expect(persistedHeart).toBeVisible();
@@ -73,7 +74,7 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
     user_id: `eq.${config.accounts.userA.id}`,
     content: `eq.${note}`,
   }));
-  const commentPost = page.getByText(config.fixtures.posts.userB.content, { exact: true })
+  const commentPost = page.getByTestId('feed-timeline').getByText(config.fixtures.posts.userB.content, { exact: true })
     .locator('xpath=ancestor::div[contains(@class,"bg-pond-surface")][1]');
   await commentPost.getByPlaceholder('Add a comment...', { exact: true }).fill(note);
   await commentPost.getByPlaceholder('Add a comment...', { exact: true }).press('Enter');
@@ -82,6 +83,7 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
   await expect(page.getByTestId('feed-timeline').getByText(note, { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Logout', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Log in', exact: true })).toBeVisible();
   await signIn(page, config.accounts.userB, backendGuard);
   await expect(page.getByTestId('feed-timeline').getByText(note, { exact: true })).toBeVisible();
 });
@@ -89,8 +91,10 @@ test('search opens the seeded friend profile and honors hidden email privacy', a
 test('anonymous and ordinary users cannot read, update, or delete another account post through REST', async () => {
   const accountA = config.accounts.userA;
   const accountB = config.accounts.userB;
+  const accountEmpty = config.accounts.empty;
   const tokenA = await accessToken(accountA);
   const tokenB = await accessToken(accountB);
+  const tokenEmpty = await accessToken(accountEmpty);
   const content = `RLS guard fixture ${Date.now()}`;
   const createResponse = await fetch(`${config.supabaseUrl}/rest/v1/posts?select=id`, {
     method: 'POST',
@@ -108,10 +112,13 @@ test('anonymous and ordinary users cannot read, update, or delete another accoun
   const postId = createdRows[0].id;
 
   try {
-    for (const token of [null, tokenB]) {
+    const filter = `id=eq.${encodeURIComponent(postId)}`;
+    for (const token of [null, tokenEmpty]) {
       const commonHeaders = { apikey: config.anonKey, ...(token ? { authorization: `Bearer ${token}` } : {}) };
-      const filter = `id=eq.${encodeURIComponent(postId)}`;
       await expectNoRows(await fetch(`${config.supabaseUrl}/rest/v1/posts?${filter}&select=id,content`, { headers: commonHeaders }));
+    }
+    for (const token of [null, tokenEmpty, tokenB]) {
+      const commonHeaders = { apikey: config.anonKey, ...(token ? { authorization: `Bearer ${token}` } : {}) };
       await expectNoRows(await fetch(`${config.supabaseUrl}/rest/v1/posts?${filter}&select=id`, {
         method: 'PATCH',
         headers: { ...commonHeaders, 'content-type': 'application/json', prefer: 'return=representation' },

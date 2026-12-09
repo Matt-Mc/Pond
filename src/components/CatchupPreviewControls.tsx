@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { Button, ButtonText } from '../../components/ui/button';
+import { Button, ButtonText } from "./ui";
 import { usePondTheme } from '../lib/theme/PondThemeContext';
 
 export function CatchupPreviewEntry({ canResume, disabled, onResume, onStart }: {
